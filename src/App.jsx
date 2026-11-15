@@ -1,121 +1,106 @@
 import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import Admin from './pages/Admin.jsx'
+import Dashboard from './pages/Dashboard.jsx'
+import Header from './components/Header.jsx'
+import Sidebar from './components/Sidebar.jsx'
 import './App.css'
 
+const STORAGE_KEY = 'orangeRecords'
+
+function loadOrangeRecords() {
+  try {
+    const savedRecords = window.localStorage.getItem(STORAGE_KEY)
+
+    if (savedRecords === null) {
+      return { records: [], error: '' }
+    }
+
+    const records = JSON.parse(savedRecords)
+    const hasValidRecords =
+      Array.isArray(records) &&
+      records.every(
+        (record) =>
+          record &&
+          typeof record.id === 'string' &&
+          typeof record.name === 'string',
+      )
+
+    if (!hasValidRecords) {
+      throw new Error('Stored orange records must contain string ids and names.')
+    }
+
+    return { records, error: '' }
+  } catch (error) {
+    console.error('Unable to load orange records from localStorage.', error)
+    return {
+      records: [],
+      error: 'Saved records could not be loaded. Add a record to replace the invalid saved data.',
+    }
+  }
+}
+
 function App() {
-  const [count, setCount] = useState(0)
+  const [storedState, setStoredState] = useState(loadOrangeRecords)
+  const { records, error } = storedState
+  const { pathname } = useLocation()
+  const pageTitle = pathname === '/admin' ? 'Manage oranges' : 'Dashboard'
+
+  function saveRecords(nextRecords) {
+    setStoredState({ records: nextRecords, error: '' })
+
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(nextRecords))
+    } catch (storageError) {
+      console.error('Unable to save orange records to localStorage.', storageError)
+      setStoredState({
+        records: nextRecords,
+        error: 'Changes are visible now but could not be saved in this browser.',
+      })
+    }
+  }
+
+  function addOrange(name) {
+    saveRecords([...records, { id: window.crypto.randomUUID(), name }])
+  }
+
+  function editOrange(id, name) {
+    saveRecords(records.map((record) => (record.id === id ? { ...record, name } : record)))
+  }
+
+  function deleteOrange(id) {
+    saveRecords(records.filter((record) => record.id !== id))
+  }
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>hi </h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+    <div className="app-shell">
+      <Sidebar />
+      <div className="main-column">
+        <Header title={pageTitle} />
+        <main className="page-content">
+          {error && (
+            <p className="storage-message" role="alert">
+              {error}
+            </p>
+          )}
+          <Routes>
+            <Route path="/" element={<Dashboard oranges={records} />} />
+            <Route
+              path="/admin"
+              element={
+                <Admin
+                  oranges={records}
+                  onAdd={addOrange}
+                  onEdit={editOrange}
+                  onDelete={deleteOrange}
+                />
+              }
+            />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </main>
+      </div>
+    </div>
   )
 }
 
