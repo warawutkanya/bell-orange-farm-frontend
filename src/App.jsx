@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import Admin from './pages/Admin.jsx'
 import Dashboard from './pages/Dashboard.jsx'
@@ -6,70 +6,78 @@ import Header from './components/Header.jsx'
 import Sidebar from './components/Sidebar.jsx'
 import './App.css'
 
-const STORAGE_KEY = 'orangeRecords'
+const orangesApiUrl = (import.meta.env.VITE_API_URL || '/api/oranges').replace(/\/+$/, '')
 
-function loadOrangeRecords() {
-  try {
-    const savedRecords = window.localStorage.getItem(STORAGE_KEY)
+async function requestOranges(path = '', options = {}) {
+  const response = await fetch(`${orangesApiUrl}${path}`, options)
+  const responseData = response.status === 204 ? null : await response.json()
 
-    if (savedRecords === null) {
-      return { records: [], error: '' }
-    }
-
-    const records = JSON.parse(savedRecords)
-    const hasValidRecords =
-      Array.isArray(records) &&
-      records.every(
-        (record) =>
-          record &&
-          typeof record.id === 'string' &&
-          typeof record.name === 'string',
-      )
-
-    if (!hasValidRecords) {
-      throw new Error('Stored orange records must contain string ids and names.')
-    }
-
-    return { records, error: '' }
-  } catch (error) {
-    console.error('Unable to load orange records from localStorage.', error)
-    return {
-      records: [],
-      error: 'Saved records could not be loaded. Add a record to replace the invalid saved data.',
-    }
+  if (!response.ok) {
+    throw new Error(responseData?.error || `Request failed with status ${response.status}.`)
   }
+
+  return responseData
 }
 
 function App() {
-  const [storedState, setStoredState] = useState(loadOrangeRecords)
-  const { records, error } = storedState
+  const [oranges, setOranges] = useState([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const { pathname } = useLocation()
   const pageTitle = pathname === '/admin' ? 'Manage oranges' : 'Dashboard'
 
-  function saveRecords(nextRecords) {
-    setStoredState({ records: nextRecords, error: '' })
+  useEffect(() => {
+    let isCurrent = true
 
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(nextRecords))
-    } catch (storageError) {
-      console.error('Unable to save orange records to localStorage.', storageError)
-      setStoredState({
-        records: nextRecords,
-        error: 'Changes are visible now but could not be saved in this browser.',
-      })
+    async function loadOranges() {
+      try {
+        const records = await requestOranges()
+        if (!Array.isArray(records)) {
+          throw new Error('The server returned an invalid orange list.')
+        }
+        if (isCurrent) {
+          setOranges(records)
+        }
+      } catch (error) {
+        if (isCurrent) {
+          setLoadError(error instanceof Error ? error.message : 'Unable to load orange records.')
+        }
+      } finally {
+        if (isCurrent) {
+          setIsLoading(false)
+        }
+      }
     }
+
+    loadOranges()
+    return () => {
+      isCurrent = false
+    }
+  }, [])
+
+  async function addOrange(name) {
+    const orange = await requestOranges('', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+    })
+    setOranges((currentOranges) => [...currentOranges, orange])
   }
 
-  function addOrange(name) {
-    saveRecords([...records, { id: window.crypto.randomUUID(), name }])
+  async function editOrange(id, name) {
+    const orange = await requestOranges(`/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+    })
+    setOranges((currentOranges) =>
+      currentOranges.map((currentOrange) => (currentOrange.id === id ? orange : currentOrange)),
+    )
   }
 
-  function editOrange(id, name) {
-    saveRecords(records.map((record) => (record.id === id ? { ...record, name } : record)))
-  }
-
-  function deleteOrange(id) {
-    saveRecords(records.filter((record) => record.id !== id))
+  async function deleteOrange(id) {
+    await requestOranges(`/${id}`, { method: 'DELETE' })
+    setOranges((currentOranges) => currentOranges.filter((orange) => orange.id !== id))
   }
 
   return (
@@ -78,26 +86,31 @@ function App() {
       <div className="main-column">
         <Header title={pageTitle} />
         <main className="page-content">
-          {error && (
-            <p className="storage-message" role="alert">
-              {error}
+          {isLoading ? (
+            <p className="empty-state" role="status">
+              Loading orange records...
             </p>
+          ) : loadError ? (
+            <p className="storage-message" role="alert">
+              Could not load orange records: {loadError} Start the backend and reload this page.
+            </p>
+          ) : (
+            <Routes>
+              <Route path="/" element={<Dashboard oranges={oranges} />} />
+              <Route
+                path="/admin"
+                element={
+                  <Admin
+                    oranges={oranges}
+                    onAdd={addOrange}
+                    onEdit={editOrange}
+                    onDelete={deleteOrange}
+                  />
+                }
+              />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
           )}
-          <Routes>
-            <Route path="/" element={<Dashboard oranges={records} />} />
-            <Route
-              path="/admin"
-              element={
-                <Admin
-                  oranges={records}
-                  onAdd={addOrange}
-                  onEdit={editOrange}
-                  onDelete={deleteOrange}
-                />
-              }
-            />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
         </main>
       </div>
     </div>

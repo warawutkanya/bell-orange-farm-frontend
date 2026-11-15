@@ -1,0 +1,83 @@
+import process from 'node:process'
+import express from 'express'
+import orangeRoutes from './routes/orangeRoutes.js'
+import pool from './config/database.js'
+
+const app = express()
+const port = Number(process.env.PORT || 3000)
+const allowedOrigins = new Set([
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  ...(process.env.CORS_ORIGINS || '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean),
+])
+
+if (!Number.isInteger(port) || port < 1 || port > 65535) {
+  throw new Error('PORT must be a valid TCP port number.')
+}
+
+app.use((req, res, next) => {
+  const origin = req.get('Origin')
+  if (!origin) {
+    return next()
+  }
+
+  if (!allowedOrigins.has(origin)) {
+    return res.status(403).json({ error: 'Origin not allowed.' })
+  }
+
+  res.setHeader('Access-Control-Allow-Origin', origin)
+  res.setHeader('Vary', 'Origin')
+
+  if (req.method === 'OPTIONS') {
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS')
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
+    return res.sendStatus(204)
+  }
+
+  return next()
+})
+
+app.use(express.json({ limit: '10kb' }))
+app.use('/api/oranges', orangeRoutes)
+
+app.use((req, res) => {
+  res.status(404).json({ error: 'Route not found.' })
+})
+
+app.use((error, req, res, next) => {
+  if (res.headersSent) {
+    return next(error)
+  }
+
+  console.error(error)
+
+  if (error.code === 'ER_DUP_ENTRY') {
+    return res.status(409).json({ error: 'An orange with this name already exists.' })
+  }
+
+  if (error.type === 'entity.parse.failed') {
+    return res.status(400).json({ error: 'Request body must be valid JSON.' })
+  }
+
+  return res.status(500).json({ error: 'Internal server error.' })
+})
+
+async function startServer() {
+  try {
+    const connection = await pool.getConnection()
+    connection.release()
+
+    app.listen(port, () => {
+      console.log(`Orange Farm API listening on port ${port}.`)
+    })
+  } catch (error) {
+    console.error('Unable to connect to the configured MySQL database.', error)
+    await pool.end()
+    process.exitCode = 1
+  }
+}
+
+startServer()

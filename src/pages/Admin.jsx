@@ -4,14 +4,19 @@ function Admin({ oranges, onAdd, onEdit, onDelete }) {
   const [name, setName] = useState('')
   const [editingId, setEditingId] = useState(null)
   const [validationError, setValidationError] = useState('')
+  const [actionError, setActionError] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [deletingId, setDeletingId] = useState(null)
+  const isBusy = isSubmitting || deletingId !== null
 
   function resetForm() {
     setName('')
     setEditingId(null)
     setValidationError('')
+    setActionError('')
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault()
     const trimmedName = name.trim()
 
@@ -31,25 +36,41 @@ function Admin({ oranges, onAdd, onEdit, onDelete }) {
       return
     }
 
-    if (editingId) {
-      onEdit(editingId, trimmedName)
-    } else {
-      onAdd(trimmedName)
+    setActionError('')
+    setIsSubmitting(true)
+    try {
+      if (editingId) {
+        await onEdit(editingId, trimmedName)
+      } else {
+        await onAdd(trimmedName)
+      }
+      resetForm()
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : 'Unable to save this orange.')
+    } finally {
+      setIsSubmitting(false)
     }
-
-    resetForm()
   }
 
   function startEditing(orange) {
     setEditingId(orange.id)
     setName(orange.name)
     setValidationError('')
+    setActionError('')
   }
 
-  function handleDelete(id) {
-    onDelete(id)
-    if (editingId === id) {
-      resetForm()
+  async function handleDelete(id) {
+    setActionError('')
+    setDeletingId(id)
+    try {
+      await onDelete(id)
+      if (editingId === id) {
+        resetForm()
+      }
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : 'Unable to delete this orange.')
+    } finally {
+      setDeletingId(null)
     }
   }
 
@@ -70,19 +91,26 @@ function Admin({ oranges, onAdd, onEdit, onDelete }) {
               name="name"
               type="text"
               value={name}
+              disabled={isBusy}
               onChange={(event) => {
                 setName(event.target.value)
                 setValidationError('')
+                setActionError('')
               }}
               placeholder="e.g. Valencia"
               aria-invalid={Boolean(validationError)}
               aria-describedby={validationError ? 'name-error' : undefined}
             />
-            <button className="primary-button" type="submit">
-              {editingId ? 'Save changes' : 'Add orange'}
+            <button className="primary-button" type="submit" disabled={isBusy}>
+              {isSubmitting ? 'Saving...' : editingId ? 'Save changes' : 'Add orange'}
             </button>
             {editingId && (
-              <button className="secondary-button" type="button" onClick={resetForm}>
+              <button
+                className="secondary-button"
+                type="button"
+                onClick={resetForm}
+                disabled={isBusy}
+              >
                 Cancel
               </button>
             )}
@@ -90,6 +118,11 @@ function Admin({ oranges, onAdd, onEdit, onDelete }) {
           {validationError && (
             <p className="form-error" id="name-error" role="alert">
               {validationError}
+            </p>
+          )}
+          {actionError && (
+            <p className="form-error" role="alert">
+              {actionError}
             </p>
           )}
         </form>
@@ -119,6 +152,7 @@ function Admin({ oranges, onAdd, onEdit, onDelete }) {
                     type="button"
                     onClick={() => startEditing(orange)}
                     aria-label={`Edit ${orange.name}`}
+                    disabled={isBusy}
                   >
                     Edit
                   </button>
@@ -127,8 +161,9 @@ function Admin({ oranges, onAdd, onEdit, onDelete }) {
                     type="button"
                     onClick={() => handleDelete(orange.id)}
                     aria-label={`Delete ${orange.name}`}
+                    disabled={isBusy}
                   >
-                    Delete
+                    {deletingId === orange.id ? 'Deleting...' : 'Delete'}
                   </button>
                 </div>
               </li>

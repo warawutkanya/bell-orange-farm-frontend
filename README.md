@@ -1,16 +1,24 @@
-# React + Vite
+# Orange Farm
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React/Vite frontend with an Express API and a MySQL-compatible database.
 
-Currently, two official plugins are available:
+## Run locally
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+1. Install frontend dependencies from the repository root with `npm install`.
+2. In `backend`, run `npm install`, copy `.env.example` to `.env`, and set the local MySQL values.
+3. Run `backend/sql/schema.sql` against your local MySQL database.
+4. Start the API with `npm run dev` from `backend`, then start the frontend with `npm run dev` from the repository root.
 
-## React Compiler
+The Vite development server proxies `/api` requests to `http://127.0.0.1:3000`.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Deploy with Vercel, Render, and TiDB Cloud
 
-## Expanding the ESLint configuration
+TiDB Cloud Starter's MySQL-compatible plan is suitable for trying this app without a payment card when the spending limit is set to `$0`. It includes monthly quotas; if a quota is reached, new connections are denied until the quota resets. See the [TiDB Starter plan limits](https://docs.pingcap.com/tidbcloud/select-cluster-tier/#starter).
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+1. Create a **MySQL-compatible TiDB Cloud Starter** instance with a `$0` spending limit. Save its generated password securely, then run `backend/sql/schema.sql` in TiDB Cloud's SQL editor.
+2. Create a Render **Web Service** from this repository with root directory `backend`, build command `npm ci`, and start command `npm start`.
+3. In the Render service's **Connect > Outbound** page, copy its outbound IP ranges and add them to the TiDB public endpoint firewall. The initial Render deploy might fail until this firewall rule is in place.
+4. In Render's environment settings, add `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, and `DB_SSL=true` using TiDB's connection details. Set `CORS_ORIGINS` to `https://bell-orange-farm-frontend.vercel.app`, then redeploy the service.
+5. In Vercel's environment settings, set `VITE_API_URL` to `https://<your-render-service>.onrender.com/api/oranges`, then redeploy the frontend.
+
+Keep database credentials in the hosting providers' environment settings, never in Git or frontend variables. Render's free web services sleep after 15 minutes without traffic and can take about a minute to wake up; free service limits are documented [here](https://render.com/docs/free).
