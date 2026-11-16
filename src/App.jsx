@@ -6,14 +6,53 @@ import Header from './components/Header.jsx'
 import Sidebar from './components/Sidebar.jsx'
 import './App.css'
 
-const orangesApiUrl = (import.meta.env.VITE_API_URL || '/api/oranges').replace(/\/+$/, '')
+const apiBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim().replace(/\/+$/, '')
+const orangesApiUrl = apiBaseUrl
+  ? `${apiBaseUrl}/api/oranges`
+  : import.meta.env.DEV
+    ? '/api/oranges'
+    : null
 
 async function requestOranges(path = '', options = {}) {
-  const response = await fetch(`${orangesApiUrl}${path}`, options)
-  const responseData = response.status === 204 ? null : await response.json()
+  if (!orangesApiUrl) {
+    throw new Error('VITE_API_BASE_URL is not configured.')
+  }
+
+  const requestUrl = `${orangesApiUrl}${path}`
+  console.info(`[Orange Farm API] ${options.method || 'GET'} ${requestUrl}`)
+
+  let response
+  try {
+    response = await fetch(requestUrl, options)
+  } catch (error) {
+    const detail = error instanceof Error ? ` ${error.message}` : ''
+    throw new Error(`Unable to reach ${requestUrl}.${detail}`, { cause: error })
+  }
+
+  let responseData = null
+  const contentType = response.headers.get('content-type') || ''
+  const isJson = contentType.toLowerCase().includes('application/json')
+  if (response.status !== 204 && isJson) {
+    try {
+      responseData = await response.json()
+    } catch {
+      throw new Error(
+        `The API returned invalid JSON for ${requestUrl} (HTTP ${response.status}, ${contentType}).`,
+      )
+    }
+  }
 
   if (!response.ok) {
-    throw new Error(responseData?.error || `Request failed with status ${response.status}.`)
+    throw new Error(
+      responseData?.error ||
+        `The API returned HTTP ${response.status} (${contentType || 'unknown content type'}).`,
+    )
+  }
+
+  if (response.status !== 204 && !isJson) {
+    throw new Error(
+      `The API returned ${contentType || 'an unknown content type'} instead of JSON (HTTP ${response.status}).`,
+    )
   }
 
   return responseData
@@ -92,7 +131,7 @@ function App() {
             </p>
           ) : loadError ? (
             <p className="storage-message" role="alert">
-              Could not load orange records: {loadError} Start the backend and reload this page.
+              Could not load orange records: {loadError} Check the API configuration and reload this page.
             </p>
           ) : (
             <Routes>
