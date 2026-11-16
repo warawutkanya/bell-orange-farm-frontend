@@ -23,3 +23,5 @@ TiDB Cloud Starter's MySQL-compatible plan is suitable for trying this app witho
 5. In Vercel's environment settings, set `VITE_API_BASE_URL` to `https://<your-render-service>.onrender.com` (without `/api/oranges`), then redeploy the frontend.
 
 Keep database credentials in the hosting providers' environment settings, never in Git or frontend variables. Render's free web services sleep after 15 minutes without traffic and can take about a minute to wake up; free service limits are documented [here](https://render.com/docs/free).
+
+Orange changes are broadcast over a WebSocket at `/api/oranges/events` and clients reload the current list after a change or reconnect. Keep the frontend origin in Render's `CORS_ORIGINS` setting so the realtime connection is accepted.

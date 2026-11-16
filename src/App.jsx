@@ -12,6 +12,11 @@ const orangesApiUrl = apiBaseUrl
   : import.meta.env.DEV
     ? '/api/oranges'
     : null
+const orangesWebSocketUrl = apiBaseUrl
+  ? `${apiBaseUrl.replace(/^http/, 'ws')}/api/oranges/events`
+  : import.meta.env.DEV
+    ? `${window.location.origin.replace(/^http/, 'ws')}/api/oranges/events`
+    : null
 
 async function requestOranges(path = '', options = {}) {
   if (!orangesApiUrl) {
@@ -67,30 +72,90 @@ function App() {
 
   useEffect(() => {
     let isCurrent = true
+    let hasLoaded = false
+    let latestLoad = 0
+    let reconnectDelay = 1000
+    let reconnectTimer
+    let socket
 
     async function loadOranges() {
+      const requestId = ++latestLoad
       try {
         const records = await requestOranges()
         if (!Array.isArray(records)) {
           throw new Error('The server returned an invalid orange list.')
         }
-        if (isCurrent) {
+        if (isCurrent && requestId === latestLoad) {
+          hasLoaded = true
           setOranges(records)
+          setLoadError('')
         }
       } catch (error) {
-        if (isCurrent) {
-          setLoadError(error instanceof Error ? error.message : 'Unable to load orange records.')
+        if (isCurrent && requestId === latestLoad) {
+          if (hasLoaded) {
+            console.error('[Orange Farm API] Failed to refresh orange records.', error)
+          } else {
+            setLoadError(error instanceof Error ? error.message : 'Unable to load orange records.')
+          }
         }
       } finally {
-        if (isCurrent) {
+        if (isCurrent && requestId === latestLoad) {
           setIsLoading(false)
         }
       }
     }
 
+    function connectWebSocket() {
+      if (!isCurrent || !orangesWebSocketUrl) {
+        return
+      }
+
+      console.info(`[Orange Farm Realtime] Connecting ${orangesWebSocketUrl}`)
+      const currentSocket = new WebSocket(orangesWebSocketUrl)
+      socket = currentSocket
+
+      currentSocket.addEventListener('open', () => {
+        reconnectDelay = 1000
+        console.info('[Orange Farm Realtime] Connected.')
+        loadOranges()
+      })
+
+      currentSocket.addEventListener('message', (event) => {
+        let message
+        try {
+          message = JSON.parse(event.data)
+        } catch (error) {
+          console.error('[Orange Farm Realtime] Received an invalid event.', error)
+          return
+        }
+
+        if (message?.type === 'oranges:changed') {
+          loadOranges()
+        }
+      })
+
+      currentSocket.addEventListener('close', () => {
+        if (!isCurrent) {
+          return
+        }
+
+        console.warn(`[Orange Farm Realtime] Disconnected; retrying in ${reconnectDelay}ms.`)
+        reconnectTimer = window.setTimeout(connectWebSocket, reconnectDelay)
+        reconnectDelay = Math.min(reconnectDelay * 2, 30000)
+      })
+
+      currentSocket.addEventListener('error', () => {
+        console.error(`[Orange Farm Realtime] Connection failed: ${orangesWebSocketUrl}`)
+        currentSocket.close()
+      })
+    }
+
     loadOranges()
+    connectWebSocket()
     return () => {
       isCurrent = false
+      window.clearTimeout(reconnectTimer)
+      socket?.close()
     }
   }, [])
 

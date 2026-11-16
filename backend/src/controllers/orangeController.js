@@ -1,4 +1,5 @@
 import pool from '../config/database.js'
+import orangeEvents from '../events/orangeEvents.js'
 
 function parseOrangeId(value) {
   if (!/^\d+$/.test(value)) {
@@ -38,6 +39,7 @@ export async function createOrange(req, res, next) {
 
   try {
     const [result] = await pool.execute('INSERT INTO oranges (name) VALUES (?)', [name])
+    orangeEvents.emit('changed')
     return res.status(201).json({ id: result.insertId, name })
   } catch (error) {
     return next(error)
@@ -67,6 +69,7 @@ export async function updateOrange(req, res, next) {
       }
     }
 
+    orangeEvents.emit('changed')
     return res.status(200).json({ id, name })
   } catch (error) {
     return next(error)
@@ -85,6 +88,7 @@ export async function deleteOrange(req, res, next) {
       return res.status(404).json({ error: 'Orange record not found.' })
     }
 
+    orangeEvents.emit('changed')
     return res.status(204).end()
   } catch (error) {
     return next(error)

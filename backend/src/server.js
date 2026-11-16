@@ -1,9 +1,14 @@
+import { createServer } from 'node:http'
 import process from 'node:process'
 import express from 'express'
+import { WebSocket, WebSocketServer } from 'ws'
 import orangeRoutes from './routes/orangeRoutes.js'
 import pool from './config/database.js'
+import orangeEvents from './events/orangeEvents.js'
 
 const app = express()
+const server = createServer(app)
+const webSocketServer = new WebSocketServer({ noServer: true, maxPayload: 1024 })
 const port = Number(process.env.PORT || 3000)
 const allowedOrigins = new Set([
   'http://localhost:5173',
@@ -13,6 +18,64 @@ const allowedOrigins = new Set([
     .map((origin) => origin.trim())
     .filter(Boolean),
 ])
+
+server.on('upgrade', (request, socket, head) => {
+  const pathname = new URL(request.url || '/', 'http://localhost').pathname
+  const origin = request.headers.origin
+  if (pathname !== '/api/oranges/events' || !origin || !allowedOrigins.has(origin)) {
+    socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n')
+    return
+  }
+
+  webSocketServer.handleUpgrade(request, socket, head, (client) => {
+    webSocketServer.emit('connection', client, request)
+  })
+})
+
+webSocketServer.on('connection', (client) => {
+  client.isAlive = true
+  client.on('pong', () => {
+    client.isAlive = true
+  })
+  client.on('error', (error) => {
+    console.error('[Orange Farm Realtime] WebSocket client error.', error)
+  })
+})
+
+const heartbeatInterval = setInterval(() => {
+  for (const client of webSocketServer.clients) {
+    if (client.readyState !== WebSocket.OPEN) {
+      continue
+    }
+
+    if (client.isAlive === false) {
+      client.terminate()
+      continue
+    }
+
+    client.isAlive = false
+    client.ping()
+  }
+}, 30000)
+heartbeatInterval.unref()
+
+server.on('close', () => {
+  clearInterval(heartbeatInterval)
+})
+
+orangeEvents.on('changed', () => {
+  const message = JSON.stringify({ type: 'oranges:changed' })
+  for (const client of webSocketServer.clients) {
+    if (client.readyState === WebSocket.OPEN) {
+      client.send(message, (error) => {
+        if (error) {
+          console.error('[Orange Farm Realtime] Failed to broadcast an update.', error)
+          client.terminate()
+        }
+      })
+    }
+  }
+})
 
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error('PORT must be a valid TCP port number.')
@@ -70,7 +133,7 @@ async function startServer() {
     const connection = await pool.getConnection()
     connection.release()
 
-    app.listen(port, () => {
+    server.listen(port, () => {
       console.log(`Orange Farm API listening on port ${port}.`)
     })
   } catch (error) {
