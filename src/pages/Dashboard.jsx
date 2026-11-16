@@ -5,7 +5,7 @@ function Dashboard({ oranges }) {
         <div>
           <p className="eyebrow">FARM OVERVIEW</p>
           <h2>Your orange records at a glance</h2>
-          <p>Keep track of the orange varieties in your farm.</p>
+          <p>Keep track of the orange varieties in your farm</p>
         </div>
         <span className="orange-illustration" aria-hidden="true">
           🍊
