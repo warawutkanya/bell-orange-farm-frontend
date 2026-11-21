@@ -3,21 +3,21 @@ function Dashboard({ oranges }) {
     <div className="dashboard-page">
       <section className="welcome-panel">
         <div>
-          <p className="eyebrow">FARM OVERVIEW</p>
-          <h2>Your orange records at a glance</h2>
-          <p>Keep track of the orange varieties in your farm</p>
+          <p className="eyebrow">ภาพรวมสวนส้ม</p>
+          <h2>ภาพรวมข้อมูลส้ม</h2>
+          <p>จัดการและติดตามข้อมูลส้มในสวน</p>
         </div>
         <span className="orange-illustration" aria-hidden="true">
           🍊
         </span>
       </section>
 
-      <section className="stat-card" aria-label="Orange record total">
+      <section className="stat-card" aria-label="จำนวนรายการส้ม">
         <div className="stat-icon" aria-hidden="true">
           🍃
         </div>
         <div>
-          <p className="stat-label">TOTAL ORANGE RECORDS</p>
+          <p className="stat-label">จำนวนรายการส้ม</p>
           <p className="stat-value">{oranges.length}</p>
         </div>
       </section>
@@ -25,13 +25,13 @@ function Dashboard({ oranges }) {
       <section className="records-section">
         <div className="section-heading">
           <div>
-            <h2>Orange varieties</h2>
-            <p>All orange names currently in your records.</p>
+            <h2>รายการส้ม</h2>
+            <p>ข้อมูลส้มทั้งหมดในระบบ</p>
           </div>
-          <span className="count-badge">{oranges.length} records</span>
+          <span className="count-badge">{oranges.length} รายการ</span>
         </div>
         {oranges.length === 0 ? (
-          <p className="empty-state">No orange records yet. Add one from the Admin page.</p>
+          <p className="empty-state">ยังไม่มีข้อมูลส้ม เพิ่มรายการได้ที่เมนูจัดการข้อมูล</p>
         ) : (
           <ul className="orange-list">
             {oranges.map((orange) => (

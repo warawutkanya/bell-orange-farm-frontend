@@ -8,14 +8,14 @@ function Header({ title, onLogout }) {
     try {
       await onLogout()
     } catch (logoutError) {
-      setError(logoutError instanceof Error ? logoutError.message : 'Unable to sign out.')
+      setError(logoutError instanceof Error ? logoutError.message : 'ออกจากระบบไม่สำเร็จ')
     }
   }
 
   return (
     <header className="page-header">
       <div>
-        <p className="eyebrow">ORANGE FARM SYSTEM</p>
+        <p className="eyebrow">ระบบจัดการสวนส้ม</p>
         <h1>{title}</h1>
       </div>
       <div className="header-actions">
@@ -25,7 +25,7 @@ function Header({ title, onLogout }) {
           </p>
         )}
         <button className="logout-button" type="button" onClick={handleLogout}>
-          Sign out
+          ออกจากระบบ
         </button>
       </div>
     </header>

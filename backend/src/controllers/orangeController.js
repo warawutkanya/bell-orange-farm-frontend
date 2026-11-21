@@ -33,7 +33,7 @@ export async function createOrange(req, res, next) {
   const name = validateOrangeName(req.body?.name)
   if (name === null) {
     return res.status(400).json({
-      error: 'Name must be a non-empty string with at most 100 characters.',
+      error: 'ชื่อส้มต้องไม่เว้นว่างและต้องมีความยาวไม่เกิน 100 ตัวอักษร',
     })
   }
 
@@ -49,13 +49,13 @@ export async function createOrange(req, res, next) {
 export async function updateOrange(req, res, next) {
   const id = parseOrangeId(req.params.id)
   if (id === null) {
-    return res.status(400).json({ error: 'Orange id must be a positive integer.' })
+    return res.status(400).json({ error: 'รหัสรายการส้มต้องเป็นจำนวนเต็มบวก' })
   }
 
   const name = validateOrangeName(req.body?.name)
   if (name === null) {
     return res.status(400).json({
-      error: 'Name must be a non-empty string with at most 100 characters.',
+      error: 'ชื่อส้มต้องไม่เว้นว่างและต้องมีความยาวไม่เกิน 100 ตัวอักษร',
     })
   }
 
@@ -65,7 +65,7 @@ export async function updateOrange(req, res, next) {
     if (result.affectedRows === 0) {
       const [existingRows] = await pool.execute('SELECT id FROM oranges WHERE id = ?', [id])
       if (existingRows.length === 0) {
-        return res.status(404).json({ error: 'Orange record not found.' })
+        return res.status(404).json({ error: 'ไม่พบรายการส้ม' })
       }
     }
 
@@ -79,13 +79,13 @@ export async function updateOrange(req, res, next) {
 export async function deleteOrange(req, res, next) {
   const id = parseOrangeId(req.params.id)
   if (id === null) {
-    return res.status(400).json({ error: 'Orange id must be a positive integer.' })
+    return res.status(400).json({ error: 'รหัสรายการส้มต้องเป็นจำนวนเต็มบวก' })
   }
 
   try {
     const [result] = await pool.execute('DELETE FROM oranges WHERE id = ?', [id])
     if (result.affectedRows === 0) {
-      return res.status(404).json({ error: 'Orange record not found.' })
+      return res.status(404).json({ error: 'ไม่พบรายการส้ม' })
     }
 
     orangeEvents.emit('changed')

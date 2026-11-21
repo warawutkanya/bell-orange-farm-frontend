@@ -10,7 +10,7 @@ const router = Router()
 
 router.post('/login', (request, response) => {
   if (!validateCredentials(request.body)) {
-    return response.status(401).json({ error: 'Incorrect username or password.' })
+    return response.status(401).json({ error: 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง' })
   }
 
   setSessionCookie(response)

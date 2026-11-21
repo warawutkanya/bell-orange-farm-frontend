@@ -93,7 +93,7 @@ export function clearSessionCookie(response) {
 
 export function requireAuth(request, response, next) {
   if (!isAuthenticatedRequest(request)) {
-    return response.status(401).json({ error: 'Authentication required.' })
+    return response.status(401).json({ error: 'กรุณาเข้าสู่ระบบก่อน' })
   }
   return next()
 }

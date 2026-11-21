@@ -13,10 +13,10 @@ function Login({ onLogin }) {
     try {
       const didLogin = await onLogin(username, password)
       if (!didLogin) {
-        setError('Incorrect username or password. Please try again.')
+        setError('ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง กรุณาลองใหม่')
       }
     } catch (loginError) {
-      setError(loginError instanceof Error ? loginError.message : 'Unable to sign in.')
+      setError(loginError instanceof Error ? loginError.message : 'เข้าสู่ระบบไม่สำเร็จ')
     } finally {
       setIsSubmitting(false)
     }
@@ -24,13 +24,13 @@ function Login({ onLogin }) {
 
   return (
     <main className="login-page">
-      <section className="login-card" aria-label="Orange Farm sign in">
+      <section className="login-card" aria-label="เข้าสู่ระบบจัดการสวนส้ม">
         <div className="login-form-panel">
-          <p className="login-eyebrow">ORANGE FARM SYSTEM</p>
-          <h1>Sign in</h1>
+          <p className="login-eyebrow">ระบบจัดการสวนส้ม</p>
+          <h1>เข้าสู่ระบบ</h1>
 
           <form className="login-form" onSubmit={handleSubmit}>
-            <label htmlFor="login-username">Username</label>
+            <label htmlFor="login-username">ชื่อผู้ใช้</label>
             <input
               id="login-username"
               className="login-input"
@@ -44,7 +44,7 @@ function Login({ onLogin }) {
               required
             />
 
-            <label htmlFor="login-password">Password</label>
+            <label htmlFor="login-password">รหัสผ่าน</label>
             <input
               id="login-password"
               className="login-input"
@@ -65,7 +65,7 @@ function Login({ onLogin }) {
             )}
 
             <button className="login-button" type="submit" disabled={isSubmitting}>
-              {isSubmitting ? 'Signing in...' : 'Sign in'}
+              {isSubmitting ? 'กำลังเข้าสู่ระบบ...' : 'เข้าสู่ระบบ'}
             </button>
           </form>
         </div>

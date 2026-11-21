@@ -21,7 +21,7 @@ function Admin({ oranges, onAdd, onEdit, onDelete }) {
     const trimmedName = name.trim()
 
     if (!trimmedName) {
-      setValidationError('Enter an orange name.')
+      setValidationError('กรุณากรอกชื่อส้ม')
       return
     }
 
@@ -32,7 +32,7 @@ function Admin({ oranges, onAdd, onEdit, onDelete }) {
     )
 
     if (duplicate) {
-      setValidationError('An orange with this name already exists.')
+      setValidationError('มีชื่อส้มนี้อยู่แล้ว')
       return
     }
 
@@ -46,7 +46,7 @@ function Admin({ oranges, onAdd, onEdit, onDelete }) {
       }
       resetForm()
     } catch (error) {
-      setActionError(error instanceof Error ? error.message : 'Unable to save this orange.')
+      setActionError(error instanceof Error ? error.message : 'บันทึกข้อมูลส้มไม่สำเร็จ')
     } finally {
       setIsSubmitting(false)
     }
@@ -68,7 +68,7 @@ function Admin({ oranges, onAdd, onEdit, onDelete }) {
         resetForm()
       }
     } catch (error) {
-      setActionError(error instanceof Error ? error.message : 'Unable to delete this orange.')
+      setActionError(error instanceof Error ? error.message : 'ลบข้อมูลส้มไม่สำเร็จ')
     } finally {
       setDeletingId(null)
     }
@@ -79,12 +79,12 @@ function Admin({ oranges, onAdd, onEdit, onDelete }) {
       <section className="form-card">
         <div className="section-heading">
           <div>
-            <h2>{editingId ? 'Edit orange' : 'Add an orange'}</h2>
-            <p>Manage the orange names in your farm records.</p>
+            <h2>{editingId ? 'แก้ไขข้อมูลส้ม' : 'เพิ่มข้อมูลส้ม'}</h2>
+            <p>จัดการรายการส้มในสวน</p>
           </div>
         </div>
         <form className="orange-form" onSubmit={handleSubmit} noValidate>
-          <label htmlFor="orange-name">Orange name</label>
+          <label htmlFor="orange-name">ชื่อส้ม</label>
           <div className="form-controls">
             <input
               id="orange-name"
@@ -97,12 +97,12 @@ function Admin({ oranges, onAdd, onEdit, onDelete }) {
                 setValidationError('')
                 setActionError('')
               }}
-              placeholder="e.g. Valencia"
+              placeholder="เช่น วาเลนเซีย"
               aria-invalid={Boolean(validationError)}
               aria-describedby={validationError ? 'name-error' : undefined}
             />
             <button className="primary-button" type="submit" disabled={isBusy}>
-              {isSubmitting ? 'Saving...' : editingId ? 'Save changes' : 'Add orange'}
+              {isSubmitting ? 'กำลังบันทึก...' : editingId ? 'บันทึกการแก้ไข' : 'เพิ่มรายการ'}
             </button>
             {editingId && (
               <button
@@ -111,7 +111,7 @@ function Admin({ oranges, onAdd, onEdit, onDelete }) {
                 onClick={resetForm}
                 disabled={isBusy}
               >
-                Cancel
+                ยกเลิก
               </button>
             )}
           </div>
@@ -131,13 +131,13 @@ function Admin({ oranges, onAdd, onEdit, onDelete }) {
       <section className="records-section">
         <div className="section-heading">
           <div>
-            <h2>Orange records</h2>
-            <p>Edit or remove a name from the list.</p>
+            <h2>รายการส้ม</h2>
+            <p>แก้ไขหรือลบรายการส้ม</p>
           </div>
-          <span className="count-badge">{oranges.length} records</span>
+          <span className="count-badge">{oranges.length} รายการ</span>
         </div>
         {oranges.length === 0 ? (
-          <p className="empty-state">Your list is empty. Add your first orange above.</p>
+          <p className="empty-state">ยังไม่มีข้อมูล เพิ่มรายการแรกได้จากแบบฟอร์มด้านบน</p>
         ) : (
           <ul className="admin-list">
             {oranges.map((orange) => (
@@ -151,19 +151,19 @@ function Admin({ oranges, onAdd, onEdit, onDelete }) {
                     className="text-button"
                     type="button"
                     onClick={() => startEditing(orange)}
-                    aria-label={`Edit ${orange.name}`}
+                    aria-label={`แก้ไข ${orange.name}`}
                     disabled={isBusy}
                   >
-                    Edit
+                    แก้ไข
                   </button>
                   <button
                     className="text-button delete-button"
                     type="button"
                     onClick={() => handleDelete(orange.id)}
-                    aria-label={`Delete ${orange.name}`}
+                    aria-label={`ลบ ${orange.name}`}
                     disabled={isBusy}
                   >
-                    {deletingId === orange.id ? 'Deleting...' : 'Delete'}
+                    {deletingId === orange.id ? 'กำลังลบ...' : 'ลบ'}
                   </button>
                 </div>
               </li>

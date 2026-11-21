@@ -93,7 +93,7 @@ app.use((req, res, next) => {
   const originHost = URL.canParse(origin) ? new URL(origin).host : ''
   const isSameOrigin = originHost === req.get('host')
   if (!isSameOrigin && !allowedOrigins.has(origin)) {
-    return res.status(403).json({ error: 'Origin not allowed.' })
+    return res.status(403).json({ error: 'ไม่อนุญาตให้เรียกใช้งานจากแหล่งที่มานี้' })
   }
 
   if (!isSameOrigin) {
@@ -123,7 +123,7 @@ app.use('/api/auth', authRoutes)
 app.use('/api/oranges', requireAuth, orangeRoutes)
 
 app.use((req, res) => {
-  res.status(404).json({ error: 'Route not found.' })
+  res.status(404).json({ error: 'ไม่พบเส้นทางที่เรียกใช้งาน' })
 })
 
 app.use((error, req, res, next) => {
@@ -134,14 +134,14 @@ app.use((error, req, res, next) => {
   console.error(error)
 
   if (error.code === 'ER_DUP_ENTRY') {
-    return res.status(409).json({ error: 'An orange with this name already exists.' })
+    return res.status(409).json({ error: 'มีชื่อส้มนี้อยู่แล้ว' })
   }
 
   if (error.type === 'entity.parse.failed') {
-    return res.status(400).json({ error: 'Request body must be valid JSON.' })
+    return res.status(400).json({ error: 'รูปแบบข้อมูลที่ส่งมาไม่ถูกต้อง' })
   }
 
-  return res.status(500).json({ error: 'Internal server error.' })
+  return res.status(500).json({ error: 'ระบบขัดข้องภายในเซิร์ฟเวอร์' })
 })
 
 async function startServer() {

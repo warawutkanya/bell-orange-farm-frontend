@@ -5,25 +5,25 @@ function Sidebar() {
     <aside className="sidebar">
       <Link className="brand" to="/">
         <span className="brand-mark" aria-hidden="true">
-          O
+          ส
         </span>
-        <span>Orange Farm</span>
+        <span>สวนส้ม</span>
       </Link>
-      <p className="nav-caption">WORKSPACE</p>
-      <nav className="main-nav" aria-label="Main navigation">
+      <p className="nav-caption">เมนู</p>
+      <nav className="main-nav" aria-label="เมนูหลัก">
         <NavLink to="/" end className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}>
           <span aria-hidden="true">⌂</span>
-          Dashboard
+          ภาพรวม
         </NavLink>
         <NavLink
           to="/admin"
           className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}
         >
           <span aria-hidden="true">＋</span>
-          Admin
+          จัดการข้อมูล
         </NavLink>
       </nav>
-      <p className="sidebar-footer">Orange Farm Management</p>
+      <p className="sidebar-footer">ระบบจัดการสวนส้ม</p>
     </aside>
   )
 }

@@ -17,7 +17,7 @@ const orangesWebSocketUrl = apiBaseUrl
 
 async function requestOranges(path = '', options = {}) {
   if (!orangesApiUrl) {
-    throw new Error('VITE_API_BASE_URL is not configured.')
+    throw new Error('ไม่ได้ตั้งค่า URL ของ API')
   }
 
   const requestUrl = `${orangesApiUrl}${path}`
@@ -27,8 +27,7 @@ async function requestOranges(path = '', options = {}) {
   try {
     response = await fetch(requestUrl, options)
   } catch (error) {
-    const detail = error instanceof Error ? ` ${error.message}` : ''
-    throw new Error(`Unable to reach ${requestUrl}.${detail}`, { cause: error })
+    throw new Error(`เชื่อมต่อ API ที่ ${requestUrl} ไม่ได้ กรุณาลองใหม่`, { cause: error })
   }
 
   let responseData = null
@@ -39,7 +38,7 @@ async function requestOranges(path = '', options = {}) {
       responseData = await response.json()
     } catch {
       throw new Error(
-        `The API returned invalid JSON for ${requestUrl} (HTTP ${response.status}, ${contentType}).`,
+        `API ส่งข้อมูลไม่ถูกต้อง (${response.status}, ${contentType})`,
       )
     }
   }
@@ -47,13 +46,13 @@ async function requestOranges(path = '', options = {}) {
   if (!response.ok) {
     throw new Error(
       responseData?.error ||
-        `The API returned HTTP ${response.status} (${contentType || 'unknown content type'}).`,
+        `API ตอบกลับสถานะ HTTP ${response.status} (${contentType || 'ไม่ทราบชนิดข้อมูล'})`,
     )
   }
 
   if (response.status !== 204 && !isJson) {
     throw new Error(
-      `The API returned ${contentType || 'an unknown content type'} instead of JSON (HTTP ${response.status}).`,
+      `API ไม่ได้ส่งข้อมูล JSON กลับมา (${contentType || 'ไม่ทราบชนิดข้อมูล'}, HTTP ${response.status})`,
     )
   }
 
@@ -66,7 +65,7 @@ function App() {
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const { pathname } = useLocation()
-  const pageTitle = pathname === '/admin' ? 'Manage oranges' : 'Dashboard'
+  const pageTitle = pathname === '/admin' ? 'จัดการส้ม' : 'ภาพรวม'
 
   useEffect(() => {
     let isCurrent = true
@@ -81,7 +80,7 @@ function App() {
         }
 
         if (!response.ok) {
-          throw new Error(`The authentication API returned HTTP ${response.status}.`)
+          throw new Error(`ระบบตรวจสอบการเข้าสู่ระบบตอบกลับสถานะ HTTP ${response.status}`)
         }
 
         if (isCurrent) {
@@ -117,7 +116,7 @@ function App() {
       try {
         const records = await requestOranges()
         if (!Array.isArray(records)) {
-          throw new Error('The server returned an invalid orange list.')
+          throw new Error('เซิร์ฟเวอร์ส่งรายการส้มไม่ถูกต้อง')
         }
         if (isCurrent && requestId === latestLoad) {
           hasLoaded = true
@@ -129,7 +128,7 @@ function App() {
           if (hasLoaded) {
             console.error('[Orange Farm API] Failed to refresh orange records.', error)
           } else {
-            setLoadError(error instanceof Error ? error.message : 'Unable to load orange records.')
+            setLoadError(error instanceof Error ? error.message : 'โหลดข้อมูลส้มไม่สำเร็จ')
           }
         }
       } finally {
@@ -194,11 +193,16 @@ function App() {
   }, [authStatus])
 
   async function handleLogin(username, password) {
-    const response = await fetch('/api/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username, password }),
-    })
+    let response
+    try {
+      response = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password }),
+      })
+    } catch (error) {
+      throw new Error('เชื่อมต่อระบบเข้าสู่ระบบไม่ได้ กรุณาลองใหม่', { cause: error })
+    }
 
     if (response.status === 401) {
       return false
@@ -211,7 +215,7 @@ function App() {
         responseData = await response.json()
       }
       throw new Error(
-        responseData?.error || `The authentication API returned HTTP ${response.status}.`,
+        responseData?.error || `ระบบเข้าสู่ระบบตอบกลับสถานะ HTTP ${response.status}`,
       )
     }
 
@@ -221,9 +225,14 @@ function App() {
   }
 
   async function handleLogout() {
-    const response = await fetch('/api/auth/logout', { method: 'POST' })
+    let response
+    try {
+      response = await fetch('/api/auth/logout', { method: 'POST' })
+    } catch (error) {
+      throw new Error('เชื่อมต่อระบบเพื่อออกจากระบบไม่ได้ กรุณาลองใหม่', { cause: error })
+    }
     if (!response.ok) {
-      throw new Error(`Unable to sign out (HTTP ${response.status}).`)
+      throw new Error(`ออกจากระบบไม่สำเร็จ (HTTP ${response.status})`)
     }
     setAuthStatus('unauthenticated')
   }
@@ -257,7 +266,7 @@ function App() {
     return (
       <main className="login-page">
         <p className="empty-state" role="status">
-          Checking your session...
+          กำลังตรวจสอบการเข้าสู่ระบบ...
         </p>
       </main>
     )
@@ -275,11 +284,11 @@ function App() {
         <main className="page-content">
           {isLoading ? (
             <p className="empty-state" role="status">
-              Loading orange records...
+              กำลังโหลดข้อมูลส้ม...
             </p>
           ) : loadError ? (
             <p className="storage-message" role="alert">
-              Could not load orange records: {loadError} Check the API configuration and reload this page.
+              โหลดข้อมูลส้มไม่สำเร็จ: {loadError} กรุณาตรวจสอบการเชื่อมต่อแล้วลองใหม่
             </p>
           ) : (
             <Routes>
