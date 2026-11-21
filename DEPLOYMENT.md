@@ -4,7 +4,17 @@
 
 `vercel.json` forwards `/api/*` requests through the same site to the existing Render API. The frontend checks its session and submits login credentials to that API; orange data endpoints require the server-issued, HTTP-only session cookie. Push the changes to the branch connected to Vercel and Render to trigger their deployments.
 
-The backend accepts `APP_USERNAME` and `APP_PASSWORD` environment variables. If they are not set, the requested demo credentials (`1234` / `1234`) are used. Set them in Render before using this on a public site.
+The backend accepts `APP_USERS_JSON` for multiple role-based accounts, for example:
+
+```json
+[
+  { "username": "owner", "password": "replace-me", "role": "admin" },
+  { "username": "orders", "password": "replace-me", "role": "order_taker" },
+  { "username": "packing", "password": "replace-me", "role": "staff" }
+]
+```
+
+If `APP_USERS_JSON` is empty, the backend uses the single `APP_USERNAME` / `APP_PASSWORD` account and its `APP_ROLE` (default `admin`). The requested demo credentials (`1234` / `1234`) remain the local fallback; replace them before public deployment.
 
 ## VPS with Docker Compose
 

@@ -5,6 +5,7 @@ import process from 'node:process'
 const sessionCookieName = 'orange_farm_session'
 const sessionDurationSeconds = 60 * 60 * 24
 const sessionSecret = randomBytes(32)
+const validRoles = new Set(['admin', 'order_taker', 'staff'])
 
 function safeEqual(value, expected) {
   if (typeof value !== 'string') {
@@ -19,46 +20,101 @@ function safeEqual(value, expected) {
   )
 }
 
-function getSignature(expiresAt) {
-  return createHmac('sha256', sessionSecret).update(String(expiresAt)).digest('base64url')
+function getSignature(payload) {
+  return createHmac('sha256', sessionSecret).update(payload).digest('base64url')
 }
 
-export function validateCredentials(credentials) {
-  const username = process.env.APP_USERNAME || '1234'
-  const password = process.env.APP_PASSWORD || '1234'
-  return (
-    safeEqual(credentials?.username, username) &&
-    safeEqual(credentials?.password, password)
-  )
-}
+function getConfiguredUsers() {
+  const usersJson = process.env.APP_USERS_JSON?.trim()
+  if (usersJson) {
+    let users
+    try {
+      users = JSON.parse(usersJson)
+    } catch (error) {
+      throw new Error('APP_USERS_JSON ต้องเป็น JSON ที่ถูกต้อง', { cause: error })
+    }
 
-export function createSessionToken(expiresAt = Math.floor(Date.now() / 1000) + sessionDurationSeconds) {
-  return `${expiresAt}.${getSignature(expiresAt)}`
-}
+    if (
+      !Array.isArray(users) ||
+      users.length === 0 ||
+      users.some(
+        (user) =>
+          typeof user?.username !== 'string' ||
+          typeof user?.password !== 'string' ||
+          !validRoles.has(user.role),
+      )
+    ) {
+      throw new Error('APP_USERS_JSON ต้องมีชื่อผู้ใช้ รหัสผ่าน และ role ที่ถูกต้อง')
+    }
 
-export function verifySessionToken(token, now = Math.floor(Date.now() / 1000)) {
-  if (typeof token !== 'string') {
-    return false
+    return users
   }
 
-  const [expiresAtText, signature, ...extraParts] = token.split('.')
+  const role = process.env.APP_ROLE || 'admin'
+  if (!validRoles.has(role)) {
+    throw new Error('APP_ROLE ต้องเป็น admin, order_taker หรือ staff')
+  }
+
+  return [
+    {
+      username: process.env.APP_USERNAME || '1234',
+      password: process.env.APP_PASSWORD || '1234',
+      role,
+    },
+  ]
+}
+
+export function authenticateCredentials(credentials) {
+  const matchedUser = getConfiguredUsers().find(
+    (user) =>
+      safeEqual(credentials?.username, user.username) &&
+      safeEqual(credentials?.password, user.password),
+  )
+
+  return matchedUser ? { role: matchedUser.role } : null
+}
+
+export function createSessionToken(
+  expiresAt = Math.floor(Date.now() / 1000) + sessionDurationSeconds,
+  role = 'admin',
+) {
+  if (!validRoles.has(role)) {
+    throw new Error('Session role is invalid.')
+  }
+
+  const payload = `${expiresAt}.${role}`
+  return `${payload}.${getSignature(payload)}`
+}
+
+export function getSessionRole(token, now = Math.floor(Date.now() / 1000)) {
+  if (typeof token !== 'string') {
+    return null
+  }
+
+  const [expiresAtText, role, signature, ...extraParts] = token.split('.')
   const expiresAt = Number(expiresAtText)
   if (
     !expiresAtText ||
+    !validRoles.has(role) ||
     !signature ||
     extraParts.length > 0 ||
     !Number.isSafeInteger(expiresAt) ||
     expiresAt <= now
   ) {
-    return false
+    return null
   }
 
-  const expectedSignature = Buffer.from(getSignature(expiresAt), 'base64url')
+  const payload = `${expiresAt}.${role}`
+  const expectedSignature = Buffer.from(getSignature(payload), 'base64url')
   const providedSignature = Buffer.from(signature, 'base64url')
-  return (
+  const isValid =
     providedSignature.length === expectedSignature.length &&
     timingSafeEqual(providedSignature, expectedSignature)
-  )
+  return isValid ? role : null
+}
+
+export function verifySessionToken(token, now = Math.floor(Date.now() / 1000)) {
+  return getSessionRole(token, now) !== null
 }
 
 function readSessionToken(cookieHeader = '') {
@@ -67,8 +123,8 @@ function readSessionToken(cookieHeader = '') {
   return cookie ? cookie.slice(prefix.length) : ''
 }
 
-export function isAuthenticatedRequest(request) {
-  return verifySessionToken(readSessionToken(request.headers.cookie))
+export function getAuthenticatedRole(request) {
+  return getSessionRole(readSessionToken(request.headers.cookie))
 }
 
 function cookieAttributes() {
@@ -76,10 +132,10 @@ function cookieAttributes() {
   return `HttpOnly; SameSite=Lax; Path=/; Max-Age=${sessionDurationSeconds}${secure}`
 }
 
-export function setSessionCookie(response) {
+export function setSessionCookie(response, role) {
   response.setHeader(
     'Set-Cookie',
-    `${sessionCookieName}=${createSessionToken()}; ${cookieAttributes()}`,
+    `${sessionCookieName}=${createSessionToken(undefined, role)}; ${cookieAttributes()}`,
   )
 }
 
@@ -92,8 +148,10 @@ export function clearSessionCookie(response) {
 }
 
 export function requireAuth(request, response, next) {
-  if (!isAuthenticatedRequest(request)) {
+  const role = getAuthenticatedRole(request)
+  if (!role) {
     return response.status(401).json({ error: 'กรุณาเข้าสู่ระบบก่อน' })
   }
+  request.user = { role }
   return next()
 }

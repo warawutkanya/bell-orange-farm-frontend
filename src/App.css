@@ -97,11 +97,12 @@
 }
 
 .sidebar {
-  width: 248px;
-  flex: 0 0 248px;
+  width: 276px;
+  flex: 0 0 276px;
   display: flex;
   flex-direction: column;
   padding: 28px 18px 20px;
+  overflow-y: auto;
   background: #fff;
   border-right: 1px solid var(--border);
 }
@@ -110,7 +111,7 @@
   display: flex;
   align-items: center;
   gap: 11px;
-  padding: 4px 10px 34px;
+  padding: 4px 10px 24px;
   color: var(--heading);
   font-size: 17px;
   font-weight: 750;
@@ -143,28 +144,67 @@
 
 .main-nav {
   display: grid;
-  gap: 6px;
+  gap: 16px;
+}
+
+.nav-group {
+  display: grid;
+  gap: 5px;
+}
+
+.nav-group-title {
+  margin: 0;
+  padding: 0 10px 3px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.nav-group-links {
+  display: grid;
+  gap: 2px;
+}
+
+.placeholder-page {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.placeholder-page h2,
+.placeholder-page p {
+  margin: 0;
+}
+
+.placeholder-page h2 {
+  color: var(--heading);
+  font-size: 20px;
+}
+
+.placeholder-page > p:not(.eyebrow):not(.placeholder-notice) {
+  color: var(--text);
+}
+
+.placeholder-notice {
+  color: var(--muted);
+  font-size: 13px;
 }
 
 .nav-link {
-  min-height: 44px;
+  min-height: 36px;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 0 12px;
-  border-radius: 9px;
+  padding: 7px 10px;
+  border-radius: 6px;
   color: var(--text);
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 550;
   text-decoration: none;
   transition: background-color 140ms ease, color 140ms ease;
-}
-
-.nav-link > span {
-  width: 20px;
-  color: var(--accent-hover);
-  font-size: 19px;
-  text-align: center;
 }
 
 .nav-link:hover,
@@ -525,6 +565,7 @@ a:focus-visible {
   .sidebar {
     width: auto;
     flex: none;
+    max-height: 48vh;
     padding: 12px 16px;
     border-right: 0;
     border-bottom: 1px solid var(--border);
@@ -534,19 +575,28 @@ a:focus-visible {
     padding: 2px 4px 12px;
   }
 
-  .nav-caption,
   .sidebar-footer {
     display: none;
   }
 
   .main-nav {
-    display: flex;
-    gap: 6px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    overflow-y: auto;
+  }
+
+  .nav-group-title {
+    padding-left: 6px;
   }
 
   .nav-link {
-    min-height: 38px;
-    padding: 0 10px;
+    min-height: 34px;
+    padding: 6px;
+    font-size: 12px;
+  }
+
+  .nav-group-links {
+    gap: 1px;
   }
 
   .page-header {

@@ -1,26 +1,27 @@
 import { Router } from 'express'
 import {
+  authenticateCredentials,
   clearSessionCookie,
   requireAuth,
   setSessionCookie,
-  validateCredentials,
 } from '../auth.js'
 
 const router = Router()
 
 router.post('/login', (request, response) => {
-  if (!validateCredentials(request.body)) {
+  const user = authenticateCredentials(request.body)
+  if (!user) {
     return response.status(401).json({ error: 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง' })
   }
 
-  setSessionCookie(response)
+  setSessionCookie(response, user.role)
   response.setHeader('Cache-Control', 'no-store')
-  return response.status(200).json({ authenticated: true })
+  return response.status(200).json({ authenticated: true, role: user.role })
 })
 
-router.get('/session', requireAuth, (_request, response) => {
+router.get('/session', requireAuth, (request, response) => {
   response.setHeader('Cache-Control', 'no-store')
-  return response.status(200).json({ authenticated: true })
+  return response.status(200).json({ authenticated: true, role: request.user.role })
 })
 
 router.post('/logout', (_request, response) => {

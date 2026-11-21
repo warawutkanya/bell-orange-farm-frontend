@@ -4,7 +4,16 @@ import Admin from './pages/Admin.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import Header from './components/Header.jsx'
 import Login from './components/Login.jsx'
+import RoleGuard from './components/RoleGuard.jsx'
 import Sidebar from './components/Sidebar.jsx'
+import PackingBoardView from './features/monitor/PackingBoardView.jsx'
+import TvMonitorView from './features/monitor/TvMonitorView.jsx'
+import PlaceholderPage from './pages/PlaceholderPage.jsx'
+import {
+  appPages,
+  homePathByRole,
+  isValidRole,
+} from './navigation/pages.js'
 import './App.css'
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim().replace(/\/+$/, '')
@@ -15,11 +24,12 @@ const orangesWebSocketUrl = apiBaseUrl
     ? `${window.location.origin.replace(/^http/, 'ws')}/api/oranges/events`
     : null
 
-async function requestOranges(path = '', options = {}) {
-  if (!orangesApiUrl) {
-    throw new Error('ไม่ได้ตั้งค่า URL ของ API')
-  }
+const implementedViews = {
+  TvMonitorView,
+  PackingBoardView,
+}
 
+async function requestOranges(path = '', options = {}) {
   const requestUrl = `${orangesApiUrl}${path}`
   console.info(`[Orange Farm API] ${options.method || 'GET'} ${requestUrl}`)
 
@@ -37,9 +47,7 @@ async function requestOranges(path = '', options = {}) {
     try {
       responseData = await response.json()
     } catch {
-      throw new Error(
-        `API ส่งข้อมูลไม่ถูกต้อง (${response.status}, ${contentType})`,
-      )
+      throw new Error(`API ส่งข้อมูลไม่ถูกต้อง (${response.status}, ${contentType})`)
     }
   }
 
@@ -61,19 +69,24 @@ async function requestOranges(path = '', options = {}) {
 
 function App() {
   const [authStatus, setAuthStatus] = useState('checking')
+  const [userRole, setUserRole] = useState(null)
   const [oranges, setOranges] = useState([])
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const { pathname } = useLocation()
-  const pageTitle = pathname === '/admin' ? 'จัดการส้ม' : 'ภาพรวม'
+  const pageTitle =
+    pathname === '/admin'
+      ? 'จัดการส้ม'
+      : appPages.find((page) => page.path === pathname)?.title || 'ภาพรวม'
 
   useEffect(() => {
     let isCurrent = true
 
     fetch('/api/auth/session')
-      .then((response) => {
+      .then(async (response) => {
         if (response.status === 401) {
           if (isCurrent) {
+            setUserRole(null)
             setAuthStatus('unauthenticated')
           }
           return
@@ -83,13 +96,20 @@ function App() {
           throw new Error(`ระบบตรวจสอบการเข้าสู่ระบบตอบกลับสถานะ HTTP ${response.status}`)
         }
 
+        const session = await response.json()
+        if (!isValidRole(session.role)) {
+          throw new Error('บัญชีนี้ไม่มีสิทธิ์การใช้งานที่ถูกต้อง')
+        }
+
         if (isCurrent) {
+          setUserRole(session.role)
           setAuthStatus('authenticated')
         }
       })
       .catch((error) => {
         console.error('[Orange Farm Auth] Failed to verify the session.', error)
         if (isCurrent) {
+          setUserRole(null)
           setAuthStatus('unauthenticated')
         }
       })
@@ -219,7 +239,13 @@ function App() {
       )
     }
 
+    const session = await response.json()
+    if (!isValidRole(session.role)) {
+      throw new Error('บัญชีนี้ไม่มีสิทธิ์การใช้งานที่ถูกต้อง')
+    }
+
     setIsLoading(true)
+    setUserRole(session.role)
     setAuthStatus('authenticated')
     return true
   }
@@ -234,6 +260,10 @@ function App() {
     if (!response.ok) {
       throw new Error(`ออกจากระบบไม่สำเร็จ (HTTP ${response.status})`)
     }
+    setOranges([])
+    setIsLoading(true)
+    setLoadError('')
+    setUserRole(null)
     setAuthStatus('unauthenticated')
   }
 
@@ -278,35 +308,73 @@ function App() {
 
   return (
     <div className="app-shell">
-      <Sidebar />
+      <Sidebar role={userRole} />
       <div className="main-column">
         <Header title={pageTitle} onLogout={handleLogout} />
         <main className="page-content">
-          {isLoading ? (
-            <p className="empty-state" role="status">
-              กำลังโหลดข้อมูลส้ม...
-            </p>
-          ) : loadError ? (
-            <p className="storage-message" role="alert">
-              โหลดข้อมูลส้มไม่สำเร็จ: {loadError} กรุณาตรวจสอบการเชื่อมต่อแล้วลองใหม่
-            </p>
-          ) : (
-            <Routes>
-              <Route path="/" element={<Dashboard oranges={oranges} />} />
-              <Route
-                path="/admin"
-                element={
-                  <Admin
-                    oranges={oranges}
-                    onAdd={addOrange}
-                    onEdit={editOrange}
-                    onDelete={deleteOrange}
-                  />
-                }
-              />
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-          )}
+          <Routes>
+            <Route
+              path="/"
+              element={
+                userRole === 'admin' ? (
+                  isLoading ? (
+                    <p className="empty-state" role="status">กำลังโหลดข้อมูลส้ม...</p>
+                  ) : loadError ? (
+                    <p className="storage-message" role="alert">
+                      โหลดข้อมูลส้มไม่สำเร็จ: {loadError} กรุณาตรวจสอบการเชื่อมต่อแล้วลองใหม่
+                    </p>
+                  ) : (
+                    <Dashboard oranges={oranges} />
+                  )
+                ) : (
+                  <Navigate to={homePathByRole[userRole]} replace />
+                )
+              }
+            />
+            <Route
+              path="/admin"
+              element={
+                userRole === 'admin' ? (
+                  isLoading ? (
+                    <p className="empty-state" role="status">กำลังโหลดข้อมูลส้ม...</p>
+                  ) : loadError ? (
+                    <p className="storage-message" role="alert">
+                      โหลดข้อมูลส้มไม่สำเร็จ: {loadError} กรุณาตรวจสอบการเชื่อมต่อแล้วลองใหม่
+                    </p>
+                  ) : (
+                    <Admin
+                      oranges={oranges}
+                      onAdd={addOrange}
+                      onEdit={editOrange}
+                      onDelete={deleteOrange}
+                    />
+                  )
+                ) : (
+                  <Navigate to={homePathByRole[userRole]} replace />
+                )
+              }
+            />
+            {appPages.map((page) => {
+              const View = implementedViews[page.view]
+              const pageElement = View ? <View /> : <PlaceholderPage page={page} />
+
+              return (
+                <Route
+                  key={page.path}
+                  path={page.path}
+                  element={
+                    <RoleGuard role={userRole} page={page}>
+                      {pageElement}
+                    </RoleGuard>
+                  }
+                />
+              )
+            })}
+            <Route
+              path="*"
+              element={<Navigate to={homePathByRole[userRole]} replace />}
+            />
+          </Routes>
         </main>
       </div>
     </div>

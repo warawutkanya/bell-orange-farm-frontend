@@ -2,20 +2,31 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import process from 'node:process'
 import {
+  authenticateCredentials,
   createSessionToken,
-  validateCredentials,
+  getSessionRole,
   verifySessionToken,
 } from '../src/auth.js'
 
-test('validates the configured username and password', () => {
+test('authenticates a configured user and returns their role', () => {
   const previousUsername = process.env.APP_USERNAME
   const previousPassword = process.env.APP_PASSWORD
+  const previousRole = process.env.APP_ROLE
+  const previousUsers = process.env.APP_USERS_JSON
+  delete process.env.APP_USERS_JSON
   process.env.APP_USERNAME = 'farm-user'
   process.env.APP_PASSWORD = 'farm-password'
+  process.env.APP_ROLE = 'staff'
 
   try {
-    assert.equal(validateCredentials({ username: 'farm-user', password: 'farm-password' }), true)
-    assert.equal(validateCredentials({ username: 'farm-user', password: 'incorrect' }), false)
+    assert.deepEqual(
+      authenticateCredentials({ username: 'farm-user', password: 'farm-password' }),
+      { role: 'staff' },
+    )
+    assert.equal(
+      authenticateCredentials({ username: 'farm-user', password: 'incorrect' }),
+      null,
+    )
   } finally {
     if (previousUsername === undefined) {
       delete process.env.APP_USERNAME
@@ -28,12 +39,50 @@ test('validates the configured username and password', () => {
     } else {
       process.env.APP_PASSWORD = previousPassword
     }
+
+    if (previousRole === undefined) {
+      delete process.env.APP_ROLE
+    } else {
+      process.env.APP_ROLE = previousRole
+    }
+
+    if (previousUsers === undefined) {
+      delete process.env.APP_USERS_JSON
+    } else {
+      process.env.APP_USERS_JSON = previousUsers
+    }
   }
 })
 
-test('accepts a current session token', () => {
-  const token = createSessionToken()
+test('supports separately configured users for each role', () => {
+  const previousUsers = process.env.APP_USERS_JSON
+  process.env.APP_USERS_JSON = JSON.stringify([
+    { username: 'operator', password: 'order-secret', role: 'order_taker' },
+    { username: 'packer', password: 'staff-secret', role: 'staff' },
+  ])
+
+  try {
+    assert.deepEqual(
+      authenticateCredentials({ username: 'operator', password: 'order-secret' }),
+      { role: 'order_taker' },
+    )
+    assert.deepEqual(
+      authenticateCredentials({ username: 'packer', password: 'staff-secret' }),
+      { role: 'staff' },
+    )
+  } finally {
+    if (previousUsers === undefined) {
+      delete process.env.APP_USERS_JSON
+    } else {
+      process.env.APP_USERS_JSON = previousUsers
+    }
+  }
+})
+
+test('accepts a current session token with its signed role', () => {
+  const token = createSessionToken(undefined, 'order_taker')
   assert.equal(verifySessionToken(token), true)
+  assert.equal(getSessionRole(token), 'order_taker')
 })
 
 test('rejects expired, malformed, and modified session tokens', () => {

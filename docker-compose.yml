@@ -34,6 +34,8 @@ services:
       DB_NAME: ${DB_NAME:-orange_farm}
       APP_USERNAME: ${APP_USERNAME:-1234}
       APP_PASSWORD: ${APP_PASSWORD:-1234}
+      APP_ROLE: ${APP_ROLE:-admin}
+      APP_USERS_JSON: ${APP_USERS_JSON:-}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost}
     depends_on:
       database:
