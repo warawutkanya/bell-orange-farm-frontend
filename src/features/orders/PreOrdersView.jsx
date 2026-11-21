@@ -33,7 +33,12 @@ function PreOrdersView() {
       setOrders((currentOrders) =>
         currentOrders.map((current) =>
           current.id === order.id
-            ? { ...current, allocated: true, status: 'packing' }
+            ? {
+                ...current,
+                allocated: true,
+                status: 'packing',
+                costOfGoods: stock.costOfGoods,
+              }
             : current,
         ),
       )

@@ -13,6 +13,17 @@ import OrderArchiveView from './features/orders/OrderArchiveView.jsx'
 import PosIntakeView from './features/orders/PosIntakeView.jsx'
 import PreOrdersView from './features/orders/PreOrdersView.jsx'
 import TransferView from './features/orders/TransferView.jsx'
+import ApArView from './features/finance/ApArView.jsx'
+import SalesAnalyticsView from './features/finance/SalesAnalyticsView.jsx'
+import ProductCatalogView from './features/products/ProductCatalogView.jsx'
+import ProductBuilderView from './features/products/ProductBuilderView.jsx'
+import PricingMatrixView from './features/products/PricingMatrixView.jsx'
+import CustomersView from './features/system/CustomersView.jsx'
+import SettingsView from './features/system/SettingsView.jsx'
+import OutboundReturnView from './features/warehouse/OutboundReturnView.jsx'
+import LotReceivingView from './features/warehouse/LotReceivingView.jsx'
+import StockAuditView from './features/warehouse/StockAuditView.jsx'
+import StockOverviewView from './features/warehouse/StockOverviewView.jsx'
 import PlaceholderPage from './pages/PlaceholderPage.jsx'
 import {
   appPages,
@@ -30,6 +41,17 @@ const implementedViews = {
   TransferView,
   ClaimsView,
   OrderArchiveView,
+  StockOverviewView,
+  LotReceivingView,
+  OutboundReturnView,
+  StockAuditView,
+  ProductCatalogView,
+  ProductBuilderView,
+  PricingMatrixView,
+  ApArView,
+  SalesAnalyticsView,
+  CustomersView,
+  SettingsView,
 }
 
 function AppContent() {

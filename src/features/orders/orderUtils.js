@@ -1,36 +1,3 @@
-export const salesChannels = [
-  'The Mall',
-  'TikTok',
-  'ราดหน้า',
-  'ขายส่ง (กก.)',
-  'ทั่วไป (กล่อง)',
-]
-
-export const orderProducts = [
-  { id: 'grade-3', name: 'ส้มเบอร์ 3', grade: '3', unit: 'กก.', kgPerUnit: 1, unitPrice: 68 },
-  { id: 'grade-4', name: 'ส้มเบอร์ 4', grade: '4', unit: 'กก.', kgPerUnit: 1, unitPrice: 58 },
-  { id: 'grade-5', name: 'ส้มเบอร์ 5', grade: '5', unit: 'กก.', kgPerUnit: 1, unitPrice: 48 },
-  { id: 'grade-6', name: 'ส้มเบอร์ 6', grade: '6', unit: 'กก.', kgPerUnit: 1, unitPrice: 38 },
-  {
-    id: 'box-3kg',
-    name: 'กล่องส้ม 3 กก. (เบอร์ 4)',
-    grade: '4',
-    unit: 'กล่อง',
-    kgPerUnit: 3,
-    boxStockKey: '3kg',
-    unitPrice: 195,
-  },
-  {
-    id: 'box-5kg',
-    name: 'กล่องส้ม 5 กก. (เบอร์ 4)',
-    grade: '4',
-    unit: 'กล่อง',
-    kgPerUnit: 5,
-    boxStockKey: '5kg',
-    unitPrice: 310,
-  },
-]
-
 export const orderStatusLabels = {
   packing: 'กำลังจัด',
   ready: 'จัดเสร็จ',
@@ -71,14 +38,35 @@ export function reserveOrderStock(orderItems, stockLots, orangeKgStock, boxStock
   const boxesByType = new Map()
 
   for (const item of orderItems) {
-    if (!Number.isFinite(item.quantity) || item.quantity <= 0) {
+    if (
+      !Number.isFinite(item.quantity) ||
+      item.quantity <= 0 ||
+      !Number.isFinite(item.kgPerUnit) ||
+      item.kgPerUnit <= 0
+    ) {
       throw new Error('จำนวนสินค้าไม่ถูกต้อง')
     }
 
-    kgByGrade.set(
-      item.grade,
-      (kgByGrade.get(item.grade) || 0) + item.quantity * item.kgPerUnit,
+    const gradeAllocations = item.gradeAllocations || { [item.grade]: 1 }
+    if (
+      Object.entries(gradeAllocations).some(
+        ([grade, share]) => !grade || !Number.isFinite(Number(share)) || Number(share) < 0,
+      )
+    ) {
+      throw new Error(`สัดส่วนเบอร์ส้มของสินค้า ${item.name} ไม่ถูกต้อง`)
+    }
+    const allocationTotal = Object.values(gradeAllocations).reduce(
+      (total, share) => total + Number(share || 0),
+      0,
     )
+    if (allocationTotal <= 0) {
+      throw new Error(`สินค้า ${item.name} ไม่มีเบอร์ส้มที่ผูกกับสต็อก`)
+    }
+
+    for (const [grade, share] of Object.entries(gradeAllocations)) {
+      const requiredKg = item.quantity * item.kgPerUnit * Number(share || 0) / allocationTotal
+      kgByGrade.set(grade, (kgByGrade.get(grade) || 0) + requiredKg)
+    }
     if (item.boxStockKey) {
       boxesByType.set(
         item.boxStockKey,
@@ -115,6 +103,7 @@ export function reserveOrderStock(orderItems, stockLots, orangeKgStock, boxStock
         first.expiresAt.localeCompare(second.expiresAt),
     )
 
+  let costOfGoods = 0
   for (const [grade, requiredKg] of kgByGrade) {
     let remaining = requiredKg
     for (const { index } of lotIndexesByAge) {
@@ -128,6 +117,8 @@ export function reserveOrderStock(orderItems, stockLots, orangeKgStock, boxStock
       if (used > 0) {
         lot.remainingKgByGrade[grade] = available - used
         lot.remainingKg = Math.max(0, Number(lot.remainingKg || 0) - used)
+        const costPerKg = Number(lot.costByGrade?.[grade] ?? lot.costPerKg ?? 0)
+        costOfGoods += used * costPerKg
         remaining -= used
       }
     }
@@ -147,5 +138,6 @@ export function reserveOrderStock(orderItems, stockLots, orangeKgStock, boxStock
     stockLots: nextLots,
     orangeKgStock: nextOrangeKgStock,
     boxStock: nextBoxStock,
+    costOfGoods,
   }
 }

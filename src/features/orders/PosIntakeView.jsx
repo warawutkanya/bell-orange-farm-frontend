@@ -1,12 +1,10 @@
 import { useMemo, useState } from 'react'
-import { getTodayDateKey } from '../../context/orangeFarmState.js'
+import { addDaysToDateKey, getTodayDateKey } from '../../context/orangeFarmState.js'
 import { useOrangeFarm } from '../../context/useOrangeFarm.js'
 import {
   calculateOrderTotals,
   formatCurrency,
-  orderProducts,
   reserveOrderStock,
-  salesChannels,
 } from './orderUtils.js'
 import './orders.css'
 
@@ -14,6 +12,8 @@ function PosIntakeView() {
   const {
     customers,
     orders,
+    products,
+    salesChannels,
     addOrder,
     setStockLots,
     setOrangeKgStock,
@@ -25,7 +25,7 @@ function PosIntakeView() {
   const [customerSearch, setCustomerSearch] = useState('')
   const [selectedCustomerId, setSelectedCustomerId] = useState('')
   const [quantities, setQuantities] = useState({})
-  const [channel, setChannel] = useState(salesChannels[0])
+  const [channel, setChannel] = useState('')
   const [discount, setDiscount] = useState(0)
   const [deliveryFee, setDeliveryFee] = useState(0)
   const [paymentMethod, setPaymentMethod] = useState('cash')
@@ -35,6 +35,7 @@ function PosIntakeView() {
   const [success, setSuccess] = useState('')
 
   const selectedCustomer = customers.find((customer) => customer.id === selectedCustomerId)
+  const activeChannel = salesChannels.includes(channel) ? channel : salesChannels[0] || ''
   const matches = useMemo(() => {
     const query = customerSearch.trim().toLocaleLowerCase('th-TH')
     if (!query || selectedCustomerId) {
@@ -47,9 +48,13 @@ function PosIntakeView() {
     )
   }, [customerSearch, customers, selectedCustomerId])
 
-  const cartItems = orderProducts
+  const cartItems = products
     .filter((product) => Number(quantities[product.id]) > 0)
-    .map((product) => ({ ...product, quantity: Number(quantities[product.id]) }))
+    .map((product) => ({
+      ...product,
+      quantity: Number(quantities[product.id]),
+      unitPrice: Number(product.prices?.[activeChannel] ?? product.unitPrice ?? 0),
+    }))
   const totals = calculateOrderTotals(cartItems, discount, deliveryFee)
   const boxCount = cartItems
     .filter((item) => item.boxStockKey)
@@ -86,8 +91,10 @@ function PosIntakeView() {
     }
 
     try {
+      let costOfGoods = null
       if (!isPreOrder) {
         const stock = reserveOrderStock(cartItems, stockLots, orangeKgStock, boxStock)
+        costOfGoods = stock.costOfGoods
         setStockLots(stock.stockLots)
         setOrangeKgStock(stock.orangeKgStock)
         setBoxStock(stock.boxStock)
@@ -106,11 +113,12 @@ function PosIntakeView() {
         customer: selectedCustomer.name,
         customerPhone: selectedCustomer.phone,
         customerAddress: selectedCustomer.address,
-        channel,
+        channel: activeChannel,
         items: cartItems,
         boxes: boxCount,
         orangeKg,
         totalAmount: totals.total,
+        costOfGoods,
         subtotal: totals.subtotal,
         discount: totals.discount,
         deliveryFee: totals.deliveryFee,
@@ -122,6 +130,10 @@ function PosIntakeView() {
           : paymentMethod === 'credit'
             ? totals.total
             : 0,
+        dueDate:
+          paymentMethod === 'credit'
+            ? addDaysToDateKey(today, 7)
+            : today,
         preOrder: isPreOrder,
         allocated: !isPreOrder,
         status: isPreOrder ? 'preorder' : 'packing',
@@ -204,7 +216,7 @@ function PosIntakeView() {
               <select
                 id="order-channel"
                 className="orders-input"
-                value={channel}
+                value={activeChannel}
                 onChange={(event) => setChannel(event.target.value)}
               >
                 {salesChannels.map((item) => <option key={item}>{item}</option>)}
@@ -232,11 +244,13 @@ function PosIntakeView() {
               </div>
             </div>
             <div className="product-list">
-              {orderProducts.map((product) => (
+              {products.map((product) => (
                 <article className="product-row" key={product.id}>
                   <div>
                     <strong>{product.name}</strong>
-                    <span>{formatCurrency(product.unitPrice)} บาท / {product.unit}</span>
+                    <span>
+                      {formatCurrency(product.prices?.[activeChannel] ?? product.unitPrice ?? 0)} บาท / {product.unit}
+                    </span>
                   </div>
                   <div className="quantity-control">
                     <button

@@ -10,3 +10,9 @@ export function getDateKey(date) {
 export function getTodayDateKey() {
   return getDateKey(new Date())
 }
+
+export function addDaysToDateKey(dateKey, days) {
+  const date = new Date(`${dateKey}T00:00:00`)
+  date.setDate(date.getDate() + days)
+  return getDateKey(date)
+}

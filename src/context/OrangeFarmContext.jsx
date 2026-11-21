@@ -1,5 +1,10 @@
 import { useCallback, useMemo, useState } from 'react'
 import { getDateKey, getTodayDateKey, OrangeFarmContext } from './orangeFarmState.js'
+import {
+  defaultMasterData,
+  defaultProducts,
+  defaultSalesChannels,
+} from './orangeFarmDefaults.js'
 
 function getRelativeDateKey(dayOffset) {
   const date = new Date()
@@ -83,7 +88,19 @@ function createInitialData() {
         status: 'packing',
         date: today,
       },
-    ],
+    ].map((order) => {
+      const totalAmount = order.orangeKg * 55
+      const isCredit = order.id.endsWith('-003')
+      return {
+        ...order,
+        totalAmount,
+        costOfGoods: order.orangeKg * 26.5,
+        paymentMethod: isCredit ? 'credit' : 'cash',
+        paymentStatus: isCredit ? 'credit' : 'paid',
+        remainingDue: isCredit ? totalAmount : 0,
+        dueDate: isCredit ? getRelativeDateKey(-1) : today,
+      }
+    }),
     stockLots: [
       {
         id: 'LOT-001',
@@ -117,7 +134,7 @@ function createInitialData() {
       },
     ],
     orangeKgStock: { '3': 112, '4': 190, '5': 151, '6': 77, juicing: 70 },
-    boxStock: { '3kg': 86, '5kg': 64, mixed: 42, giftSet: 28 },
+    boxStock: { '3kg': 86, '5kg': 64, '10kg': 35, mixed: 42, giftSet: 28 },
     baskets: [
       {
         id: 'BASKET-001',
@@ -140,9 +157,51 @@ function createInitialData() {
         quantityOutstanding: 18,
         lastMovement: getTodayDateKey(),
       },
+      {
+        id: 'BASKET-004',
+        customerId: 'ORCHARD-TRUCK',
+        customer: 'รถสวน',
+        quantityOutstanding: 24,
+        lastMovement: getRelativeDateKey(-1),
+      },
     ],
     claims: [],
     transfers: [],
+    receivingRecords: [],
+    outboundRecords: [],
+    basketMovements: [],
+    auditLogs: [],
+    payables: [
+      {
+        id: 'AP-001',
+        type: 'ผลส้ม',
+        supplier: 'สวนเราเอง',
+        description: 'รับส้มล็อต LOT-003',
+        amount: 9010,
+        date: getRelativeDateKey(-1),
+        dueDate: getRelativeDateKey(4),
+        paid: false,
+      },
+      {
+        id: 'AP-002',
+        type: 'กล่อง',
+        supplier: 'ร้านกล่องค้าส่ง',
+        description: 'กล่อง 3 กก. และ 5 กก.',
+        amount: 5600,
+        date: getRelativeDateKey(-3),
+        dueDate: getRelativeDateKey(-1),
+        paid: false,
+      },
+    ],
+    salesChannels: defaultSalesChannels,
+    products: defaultProducts,
+    masterData: defaultMasterData,
+    stockThresholds: { '3': 45, '4': 50, '5': 45, '6': 30, juicing: 25 },
+    users: [
+      { id: 'USR-001', username: 'admin', displayName: 'ผู้ดูแลระบบ', role: 'admin' },
+      { id: 'USR-002', username: 'order_taker', displayName: 'พนักงานรับออเดอร์', role: 'order_taker' },
+      { id: 'USR-003', username: 'staff', displayName: 'พนักงาน', role: 'staff' },
+    ],
     customers: [
       {
         id: 'CUS-001',
@@ -151,6 +210,11 @@ function createInitialData() {
         address: 'บางแค กรุงเทพฯ',
         outstandingBaskets: 12,
         lifetimeOrders: 86,
+        lifetimeSales: 186400,
+        priceHistory: [
+          { date: getRelativeDateKey(-15), channel: 'The Mall', product: 'ส้มเบอร์ 4', unitPrice: 55, lotId: 'LOT-001' },
+          { date: getRelativeDateKey(-4), channel: 'The Mall', product: 'ส้มเบอร์ 4', unitPrice: 58, lotId: 'LOT-002' },
+        ],
       },
       {
         id: 'CUS-002',
@@ -159,6 +223,10 @@ function createInitialData() {
         address: 'เมืองนนทบุรี นนทบุรี',
         outstandingBaskets: 0,
         lifetimeOrders: 24,
+        lifetimeSales: 52400,
+        priceHistory: [
+          { date: getRelativeDateKey(-8), channel: 'TikTok', product: 'กล่องส้ม 3 กก.', unitPrice: 195, lotId: 'LOT-001' },
+        ],
       },
       {
         id: 'CUS-003',
@@ -167,6 +235,8 @@ function createInitialData() {
         address: 'ลาดพร้าว กรุงเทพฯ',
         outstandingBaskets: 6,
         lifetimeOrders: 53,
+        lifetimeSales: 98300,
+        priceHistory: [],
       },
       {
         id: 'CUS-004',
@@ -175,6 +245,8 @@ function createInitialData() {
         address: 'ตลาดไท ปทุมธานี',
         outstandingBaskets: 18,
         lifetimeOrders: 41,
+        lifetimeSales: 76400,
+        priceHistory: [],
       },
       {
         id: 'CUS-005',
@@ -183,6 +255,8 @@ function createInitialData() {
         address: 'พระนครศรีอยุธยา',
         outstandingBaskets: 0,
         lifetimeOrders: 12,
+        lifetimeSales: 18900,
+        priceHistory: [],
       },
     ],
   }
@@ -214,6 +288,47 @@ export function OrangeFarmProvider({ children }) {
     (nextCustomers) => updateField('customers', nextCustomers),
     [updateField],
   )
+  const setProducts = useCallback(
+    (nextProducts) => updateField('products', nextProducts),
+    [updateField],
+  )
+  const setSalesChannels = useCallback(
+    (nextChannels) => updateField('salesChannels', nextChannels),
+    [updateField],
+  )
+  const setMasterData = useCallback(
+    (nextMasterData) => updateField('masterData', nextMasterData),
+    [updateField],
+  )
+  const setPayables = useCallback(
+    (nextPayables) => updateField('payables', nextPayables),
+    [updateField],
+  )
+  const setUsers = useCallback((nextUsers) => updateField('users', nextUsers), [updateField])
+  const setStockThresholds = useCallback(
+    (nextThresholds) => updateField('stockThresholds', nextThresholds),
+    [updateField],
+  )
+  const prependRecord = useCallback(
+    (field, record) => updateField(field, (currentRecords) => [record, ...currentRecords]),
+    [updateField],
+  )
+  const addReceivingRecord = useCallback(
+    (record) => prependRecord('receivingRecords', record),
+    [prependRecord],
+  )
+  const addOutboundRecord = useCallback(
+    (record) => prependRecord('outboundRecords', record),
+    [prependRecord],
+  )
+  const addBasketMovement = useCallback(
+    (movement) => prependRecord('basketMovements', movement),
+    [prependRecord],
+  )
+  const addAuditLog = useCallback(
+    (entry) => prependRecord('auditLogs', entry),
+    [prependRecord],
+  )
   const addClaim = useCallback(
     (claim) => updateField('claims', (currentClaims) => [claim, ...currentClaims]),
     [updateField],
@@ -226,17 +341,32 @@ export function OrangeFarmProvider({ children }) {
 
   const addOrder = useCallback(
     (order) => {
+      const savedOrder = {
+        ...order,
+        id: order.id || `ORD-${Date.now()}-${data.orders.length + 1}`,
+        date: order.date || getTodayDateKey(),
+        status: order.status || 'packing',
+      }
       setOrders((currentOrders) => [
         ...currentOrders,
-        {
-          ...order,
-          id: order.id || `ORD-${Date.now()}-${currentOrders.length + 1}`,
-          date: order.date || getTodayDateKey(),
-          status: order.status || 'packing',
-        },
+        savedOrder,
       ])
+      if (savedOrder.customerId && Number(savedOrder.totalAmount) > 0) {
+        updateField('customers', (currentCustomers) =>
+          currentCustomers.map((customer) =>
+            customer.id === savedOrder.customerId
+              ? {
+                  ...customer,
+                  lifetimeOrders: Number(customer.lifetimeOrders || 0) + 1,
+                  lifetimeSales:
+                    Number(customer.lifetimeSales || 0) + Number(savedOrder.totalAmount),
+                }
+              : customer,
+          ),
+        )
+      }
     },
-    [setOrders],
+    [data.orders.length, setOrders, updateField],
   )
 
   const updateOrderStatus = useCallback(
@@ -261,8 +391,18 @@ export function OrangeFarmProvider({ children }) {
       setBoxStock,
       setBaskets,
       setCustomers,
+      setProducts,
+      setSalesChannels,
+      setMasterData,
+      setPayables,
+      setUsers,
+      setStockThresholds,
       addClaim,
       addTransfer,
+      addReceivingRecord,
+      addOutboundRecord,
+      addBasketMovement,
+      addAuditLog,
     }),
     [
       data,
@@ -274,8 +414,18 @@ export function OrangeFarmProvider({ children }) {
       setBoxStock,
       setBaskets,
       setCustomers,
+      setProducts,
+      setSalesChannels,
+      setMasterData,
+      setPayables,
+      setUsers,
+      setStockThresholds,
       addClaim,
       addTransfer,
+      addReceivingRecord,
+      addOutboundRecord,
+      addBasketMovement,
+      addAuditLog,
     ],
   )
 
