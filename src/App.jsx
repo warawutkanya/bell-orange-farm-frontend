@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import Admin from './pages/Admin.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import Header from './components/Header.jsx'
+import Login from './components/Login.jsx'
 import Sidebar from './components/Sidebar.jsx'
 import './App.css'
 
@@ -64,6 +65,9 @@ async function requestOranges(path = '', options = {}) {
 }
 
 function App() {
+  const [isAuthenticated, setIsAuthenticated] = useState(
+    () => sessionStorage.getItem('orange-farm-authenticated') === 'true',
+  )
   const [oranges, setOranges] = useState([])
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
@@ -71,6 +75,10 @@ function App() {
   const pageTitle = pathname === '/admin' ? 'Manage oranges' : 'Dashboard'
 
   useEffect(() => {
+    if (!isAuthenticated) {
+      return
+    }
+
     let isCurrent = true
     let hasLoaded = false
     let latestLoad = 0
@@ -157,7 +165,18 @@ function App() {
       window.clearTimeout(reconnectTimer)
       socket?.close()
     }
-  }, [])
+  }, [isAuthenticated])
+
+  function handleLogin(username, password) {
+    if (username !== '1234' || password !== '1234') {
+      return false
+    }
+
+    sessionStorage.setItem('orange-farm-authenticated', 'true')
+    setIsLoading(true)
+    setIsAuthenticated(true)
+    return true
+  }
 
   async function addOrange(name) {
     const orange = await requestOranges('', {
@@ -182,6 +201,10 @@ function App() {
   async function deleteOrange(id) {
     await requestOranges(`/${id}`, { method: 'DELETE' })
     setOranges((currentOranges) => currentOranges.filter((orange) => orange.id !== id))
+  }
+
+  if (!isAuthenticated) {
+    return <Login onLogin={handleLogin} />
   }
 
   return (
