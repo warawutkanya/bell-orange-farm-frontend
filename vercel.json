@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "https://bell-orange-farm-frontend.onrender.com/api/$1"
+    }
+  ]
+}

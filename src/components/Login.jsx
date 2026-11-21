@@ -4,11 +4,21 @@ function Login({ onLogin }) {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault()
-    if (!onLogin(username, password)) {
-      setError('Incorrect username or password. Please try again.')
+    setError('')
+    setIsSubmitting(true)
+    try {
+      const didLogin = await onLogin(username, password)
+      if (!didLogin) {
+        setError('Incorrect username or password. Please try again.')
+      }
+    } catch (loginError) {
+      setError(loginError instanceof Error ? loginError.message : 'Unable to sign in.')
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
@@ -72,7 +82,8 @@ function Login({ onLogin }) {
             )}
 
             <button className="login-button" type="submit">
-              Sign in to dashboard <span aria-hidden="true">→</span>
+              {isSubmitting ? 'Signing in...' : 'Sign in to dashboard'}
+              {!isSubmitting && <span aria-hidden="true">→</span>}
             </button>
           </form>
 

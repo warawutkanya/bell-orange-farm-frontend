@@ -2,6 +2,8 @@ import { createServer } from 'node:http'
 import process from 'node:process'
 import express from 'express'
 import { WebSocket, WebSocketServer } from 'ws'
+import { requireAuth } from './auth.js'
+import authRoutes from './routes/authRoutes.js'
 import orangeRoutes from './routes/orangeRoutes.js'
 import pool from './config/database.js'
 import orangeEvents from './events/orangeEvents.js'
@@ -13,6 +15,7 @@ const port = Number(process.env.PORT || 3000)
 const allowedOrigins = new Set([
   'http://localhost:5173',
   'http://127.0.0.1:5173',
+  'https://bell-orange-farm-frontend.vercel.app',
   ...(process.env.CORS_ORIGINS || '')
     .split(',')
     .map((origin) => origin.trim())
@@ -87,12 +90,16 @@ app.use((req, res, next) => {
     return next()
   }
 
-  if (!allowedOrigins.has(origin)) {
+  const originHost = URL.canParse(origin) ? new URL(origin).host : ''
+  const isSameOrigin = originHost === req.get('host')
+  if (!isSameOrigin && !allowedOrigins.has(origin)) {
     return res.status(403).json({ error: 'Origin not allowed.' })
   }
 
-  res.setHeader('Access-Control-Allow-Origin', origin)
-  res.setHeader('Vary', 'Origin')
+  if (!isSameOrigin) {
+    res.setHeader('Access-Control-Allow-Origin', origin)
+    res.setHeader('Vary', 'Origin')
+  }
 
   if (req.method === 'OPTIONS') {
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS')
@@ -104,7 +111,16 @@ app.use((req, res, next) => {
 })
 
 app.use(express.json({ limit: '10kb' }))
-app.use('/api/oranges', orangeRoutes)
+app.get('/api/health', async (_req, res, next) => {
+  try {
+    await pool.query('SELECT 1')
+    return res.status(200).json({ status: 'ok' })
+  } catch (error) {
+    return next(error)
+  }
+})
+app.use('/api/auth', authRoutes)
+app.use('/api/oranges', requireAuth, orangeRoutes)
 
 app.use((req, res) => {
   res.status(404).json({ error: 'Route not found.' })

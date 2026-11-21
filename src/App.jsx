@@ -8,14 +8,10 @@ import Sidebar from './components/Sidebar.jsx'
 import './App.css'
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim().replace(/\/+$/, '')
-const orangesApiUrl = apiBaseUrl
-  ? `${apiBaseUrl}/api/oranges`
-  : import.meta.env.DEV
-    ? '/api/oranges'
-    : null
+const orangesApiUrl = '/api/oranges'
 const orangesWebSocketUrl = apiBaseUrl
   ? `${apiBaseUrl.replace(/^http/, 'ws')}/api/oranges/events`
-  : import.meta.env.DEV
+  : import.meta.env.DEV || import.meta.env.VITE_WEBSOCKET_SAME_ORIGIN === 'true'
     ? `${window.location.origin.replace(/^http/, 'ws')}/api/oranges/events`
     : null
 
@@ -65,9 +61,7 @@ async function requestOranges(path = '', options = {}) {
 }
 
 function App() {
-  const [isAuthenticated, setIsAuthenticated] = useState(
-    () => sessionStorage.getItem('orange-farm-authenticated') === 'true',
-  )
+  const [authStatus, setAuthStatus] = useState('checking')
   const [oranges, setOranges] = useState([])
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
@@ -75,7 +69,39 @@ function App() {
   const pageTitle = pathname === '/admin' ? 'Manage oranges' : 'Dashboard'
 
   useEffect(() => {
-    if (!isAuthenticated) {
+    let isCurrent = true
+
+    fetch('/api/auth/session')
+      .then((response) => {
+        if (response.status === 401) {
+          if (isCurrent) {
+            setAuthStatus('unauthenticated')
+          }
+          return
+        }
+
+        if (!response.ok) {
+          throw new Error(`The authentication API returned HTTP ${response.status}.`)
+        }
+
+        if (isCurrent) {
+          setAuthStatus('authenticated')
+        }
+      })
+      .catch((error) => {
+        console.error('[Orange Farm Auth] Failed to verify the session.', error)
+        if (isCurrent) {
+          setAuthStatus('unauthenticated')
+        }
+      })
+
+    return () => {
+      isCurrent = false
+    }
+  }, [])
+
+  useEffect(() => {
+    if (authStatus !== 'authenticated') {
       return
     }
 
@@ -165,17 +191,41 @@ function App() {
       window.clearTimeout(reconnectTimer)
       socket?.close()
     }
-  }, [isAuthenticated])
+  }, [authStatus])
 
-  function handleLogin(username, password) {
-    if (username !== '1234' || password !== '1234') {
+  async function handleLogin(username, password) {
+    const response = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password }),
+    })
+
+    if (response.status === 401) {
       return false
     }
 
-    sessionStorage.setItem('orange-farm-authenticated', 'true')
+    if (!response.ok) {
+      const contentType = response.headers.get('content-type') || ''
+      let responseData = null
+      if (contentType.toLowerCase().includes('application/json')) {
+        responseData = await response.json()
+      }
+      throw new Error(
+        responseData?.error || `The authentication API returned HTTP ${response.status}.`,
+      )
+    }
+
     setIsLoading(true)
-    setIsAuthenticated(true)
+    setAuthStatus('authenticated')
     return true
+  }
+
+  async function handleLogout() {
+    const response = await fetch('/api/auth/logout', { method: 'POST' })
+    if (!response.ok) {
+      throw new Error(`Unable to sign out (HTTP ${response.status}).`)
+    }
+    setAuthStatus('unauthenticated')
   }
 
   async function addOrange(name) {
@@ -203,7 +253,17 @@ function App() {
     setOranges((currentOranges) => currentOranges.filter((orange) => orange.id !== id))
   }
 
-  if (!isAuthenticated) {
+  if (authStatus === 'checking') {
+    return (
+      <main className="login-page">
+        <p className="empty-state" role="status">
+          Checking your session...
+        </p>
+      </main>
+    )
+  }
+
+  if (authStatus !== 'authenticated') {
     return <Login onLogin={handleLogin} />
   }
 
@@ -211,7 +271,7 @@ function App() {
     <div className="app-shell">
       <Sidebar />
       <div className="main-column">
-        <Header title={pageTitle} />
+        <Header title={pageTitle} onLogout={handleLogout} />
         <main className="page-content">
           {isLoading ? (
             <p className="empty-state" role="status">
