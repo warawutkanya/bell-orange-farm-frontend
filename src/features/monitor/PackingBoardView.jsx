@@ -1,14 +1,12 @@
+import { getTodayDateKey } from '../../context/orangeFarmState.js'
+import { useOrangeFarm } from '../../context/useOrangeFarm.js'
+import { getDailyPackingChannels } from './packingBoardData.js'
 import './monitor.css'
 
-const channels = [
-  { name: 'The Mall', orangeKg: 120, boxes: 24 },
-  { name: 'TikTok', orangeKg: 85, boxes: 17 },
-  { name: 'ราดหน้า', orangeKg: 40, boxes: 8 },
-  { name: 'ขายส่ง (กก.)', orangeKg: 210, boxes: 0 },
-  { name: 'ทั่วไป (กล่อง)', orangeKg: 95, boxes: 19 },
-]
-
 function PackingBoardView() {
+  const { orders } = useOrangeFarm()
+  const today = getTodayDateKey()
+  const channels = getDailyPackingChannels(orders, today)
   const totals = channels.reduce(
     (result, channel) => ({
       orangeKg: result.orangeKg + channel.orangeKg,
@@ -28,7 +26,7 @@ function PackingBoardView() {
       </div>
 
       <p className="monitor-demo-note">
-        วันที่ {new Date().toLocaleDateString('th-TH')} · ตัวเลขตัวอย่าง ยังไม่เชื่อมกับออเดอร์จริง
+        วันที่ {new Date().toLocaleDateString('th-TH')} · สรุปจากออเดอร์ประจำวันที่อยู่ในข้อมูลกลาง
       </p>
 
       <div className="packing-totals">

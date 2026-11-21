@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useOrangeFarm } from '../../context/useOrangeFarm.js'
 import playBell from './playBell.js'
 import './monitor.css'
 
@@ -6,41 +7,6 @@ const columns = [
   { status: 'packing', title: 'กำลังจัด' },
   { status: 'ready', title: 'จัดเสร็จ' },
   { status: 'sent', title: 'ส่งแล้ว' },
-]
-
-const initialOrders = [
-  {
-    id: 'ตัวอย่าง-001',
-    customer: 'ลูกค้าตัวอย่าง The Mall',
-    channel: 'The Mall',
-    boxes: 2,
-    orangeKg: 6,
-    status: 'packing',
-  },
-  {
-    id: 'ตัวอย่าง-002',
-    customer: 'ลูกค้าตัวอย่าง TikTok',
-    channel: 'TikTok',
-    boxes: 1,
-    orangeKg: 3,
-    status: 'packing',
-  },
-  {
-    id: 'ตัวอย่าง-003',
-    customer: 'ลูกค้าตัวอย่างร้านราดหน้า',
-    channel: 'ราดหน้า',
-    boxes: 3,
-    orangeKg: 9,
-    status: 'ready',
-  },
-  {
-    id: 'ตัวอย่าง-004',
-    customer: 'ลูกค้าตัวอย่างขายส่ง',
-    channel: 'ขายส่ง (กก.)',
-    boxes: 0,
-    orangeKg: 20,
-    status: 'sent',
-  },
 ]
 
 function getNextStatus(status) {
@@ -65,7 +31,7 @@ function getActionLabel(status) {
 
 function TvMonitorView() {
   const monitorRef = useRef(null)
-  const [orders, setOrders] = useState(initialOrders)
+  const { orders, updateOrderStatus } = useOrangeFarm()
   const [soundEnabled, setSoundEnabled] = useState(true)
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [monitorError, setMonitorError] = useState('')
@@ -80,9 +46,7 @@ function TvMonitorView() {
   }, [])
 
   function moveOrder(orderId, status) {
-    setOrders((currentOrders) =>
-      currentOrders.map((order) => (order.id === orderId ? { ...order, status } : order)),
-    )
+    updateOrderStatus(orderId, status)
     if (soundEnabled) {
       testBell()
     }
@@ -138,7 +102,7 @@ function TvMonitorView() {
       </div>
 
       <p className="monitor-demo-note">
-        รายการด้านล่างเป็นข้อมูลตัวอย่าง การเปลี่ยนสถานะยังไม่บันทึกลงระบบออเดอร์
+        รายการและสถานะเชื่อมกับข้อมูลออเดอร์กลาง ซึ่งใช้ร่วมกับหน้าสรุปยอดแพ็ค
       </p>
       {monitorError && (
         <p className="form-error" role="alert">
@@ -182,7 +146,11 @@ function TvMonitorView() {
                           </div>
                           <div>
                             <dt>ส้ม</dt>
-                            <dd>{order.orangeKg} กก.</dd>
+                            <dd>
+                              {order.orangeKg +
+                                (order.transferredInKg || 0) -
+                                (order.transferredOutKg || 0)} กก.
+                            </dd>
                           </div>
                           <div>
                             <dt>กล่อง</dt>

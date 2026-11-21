@@ -18,26 +18,6 @@ function Sidebar({ role }) {
         <span>สวนส้ม</span>
       </Link>
       <nav className="main-nav" aria-label="เมนูหลัก">
-        {role === 'admin' && (
-          <section className="nav-group">
-            <h2 className="nav-group-title">ข้อมูลเดิม</h2>
-            <div className="nav-group-links">
-              <NavLink
-                to="/"
-                end
-                className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}
-              >
-                ภาพรวม
-              </NavLink>
-              <NavLink
-                to="/admin"
-                className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}
-              >
-                จัดการข้อมูลส้ม
-              </NavLink>
-            </div>
-          </section>
-        )}
         {visibleGroups.map((group) => (
           <section className="nav-group" key={group.id}>
             <h2 className="nav-group-title">{group.title}</h2>
