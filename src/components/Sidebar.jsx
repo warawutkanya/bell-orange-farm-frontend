@@ -1,7 +1,8 @@
-import { Link, NavLink } from 'react-router-dom'
+import { Link, NavLink, useLocation } from 'react-router-dom'
 import { pageGroups, roleLabels } from '../navigation/pages.js'
 
 function Sidebar({ role }) {
+  const { pathname } = useLocation()
   const visibleGroups = pageGroups
     .map((group) => ({
       ...group,
@@ -19,8 +20,12 @@ function Sidebar({ role }) {
       </Link>
       <nav className="main-nav" aria-label="เมนูหลัก">
         {visibleGroups.map((group) => (
-          <section className="nav-group" key={group.id}>
-            <h2 className="nav-group-title">{group.title}</h2>
+          <details
+            className="nav-group"
+            key={group.id}
+            open={group.pages.some((page) => page.path === pathname)}
+          >
+            <summary className="nav-group-title">{group.title}</summary>
             <div className="nav-group-links">
               {group.pages.map((page) => (
                 <NavLink
@@ -32,7 +37,7 @@ function Sidebar({ role }) {
                 </NavLink>
               ))}
             </div>
-          </section>
+          </details>
         ))}
       </nav>
       <p className="sidebar-footer">สิทธิ์: {roleLabels[role] || role}</p>
