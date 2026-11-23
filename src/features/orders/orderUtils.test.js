@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { reserveOrderStock } from './orderUtils.js'
+import {
+  calculateBoxCost,
+  reserveOrderStock,
+  restoreReservedOrderStock,
+} from './orderUtils.js'
 
 test('reserves orange from the oldest lot and deducts matching box stock', () => {
   const stockLots = [
@@ -38,6 +42,13 @@ test('reserves orange from the oldest lot and deducts matching box stock', () =>
   assert.equal(result.orangeKgStock['4'], 17)
   assert.equal(result.boxStock['3kg'], 1)
   assert.equal(result.costOfGoods, 140)
+  assert.deepEqual(result.stockReservation.lotAllocations, [
+    { grade: '4', lotId: 'older', quantityKg: 8 },
+    { grade: '4', lotId: 'newer', quantityKg: 3 },
+  ])
+  assert.deepEqual(result.stockReservation.boxAllocations, [
+    { boxType: '3kg', quantity: 3 },
+  ])
   assert.equal(stockLots[0].remainingKgByGrade['4'], 8)
 })
 
@@ -77,4 +88,65 @@ test('reserves mixed-grade box contents across grades and records lot costs', ()
   assert.equal(result.orangeKgStock['4'], 0)
   assert.equal(result.boxStock.mixed, 0)
   assert.equal(result.costOfGoods, 60)
+})
+
+test('restores cancelled order stock to its original lots and box types', () => {
+  const stockLots = [
+    {
+      id: 'lot-1',
+      remainingKg: 4,
+      remainingKgByGrade: { '4': 4 },
+    },
+  ]
+  const order = {
+    stockReservation: {
+      lotAllocations: [{ grade: '4', lotId: 'lot-1', quantityKg: 3 }],
+      boxAllocations: [{ boxType: '3kg', quantity: 1 }],
+    },
+  }
+
+  const result = restoreReservedOrderStock(
+    order,
+    stockLots,
+    { '4': 4 },
+    { '3kg': 2 },
+  )
+
+  assert.equal(result.stockLots[0].remainingKg, 7)
+  assert.equal(result.stockLots[0].remainingKgByGrade['4'], 7)
+  assert.equal(result.orangeKgStock['4'], 7)
+  assert.equal(result.boxStock['3kg'], 3)
+  assert.equal(stockLots[0].remainingKg, 4)
+})
+
+test('refuses to restore a reservation when its source lot no longer exists', () => {
+  assert.throws(
+    () =>
+      restoreReservedOrderStock(
+        {
+          stockReservation: {
+            lotAllocations: [{ grade: '4', lotId: 'missing', quantityKg: 1 }],
+            boxAllocations: [],
+          },
+        },
+        [],
+        { '4': 0 },
+        {},
+      ),
+    /ไม่พบล็อต missing/,
+  )
+})
+
+test('calculates packaging cost from box quantities and master data', () => {
+  assert.equal(
+    calculateBoxCost(
+      [
+        { quantity: 2, boxStockKey: '3kg' },
+        { quantity: 1, boxStockKey: '5kg' },
+        { quantity: 3 },
+      ],
+      { '3kg': 12, '5kg': 16 },
+    ),
+    40,
+  )
 })

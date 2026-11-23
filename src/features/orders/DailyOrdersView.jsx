@@ -3,7 +3,7 @@ import QRCode from 'qrcode'
 import { getTodayDateKey } from '../../context/orangeFarmState.js'
 import { useOrangeFarm } from '../../context/useOrangeFarm.js'
 import OrderTable from './OrderTable.jsx'
-import { formatCurrency } from './orderUtils.js'
+import { formatCurrency, restoreReservedOrderStock } from './orderUtils.js'
 import './orders.css'
 
 function PrintOrderDialog({ order, type, onClose }) {
@@ -63,6 +63,7 @@ function PrintOrderDialog({ order, type, onClose }) {
           <dl>
             <div><dt>เลขบิล</dt><dd>{order.id}</dd></div>
             <div><dt>วันที่</dt><dd>{order.date}</dd></div>
+            <div><dt>วันนัดจัดส่ง</dt><dd>{order.deliveryDate || '—'}</dd></div>
             <div><dt>ลูกค้า</dt><dd>{order.customer}</dd></div>
             <div><dt>เบอร์โทร</dt><dd>{order.customerPhone || '—'}</dd></div>
             <div><dt>ที่อยู่</dt><dd>{order.customerAddress || '—'}</dd></div>
@@ -96,7 +97,22 @@ function PrintOrderDialog({ order, type, onClose }) {
 }
 
 function DailyOrdersView() {
-  const { orders, updateOrderStatus } = useOrangeFarm()
+  const {
+    orders,
+    updateOrderStatus,
+    cancelOrder: cancelOrderRecord,
+    stockLots,
+    orangeKgStock,
+    boxStock,
+    setStockLots,
+    setOrangeKgStock,
+    setBoxStock,
+    baskets,
+    setBaskets,
+    setCustomers,
+    basketMovements,
+    addBasketMovement,
+  } = useOrangeFarm()
   const [printSelection, setPrintSelection] = useState(null)
   const [error, setError] = useState('')
   const dailyOrders = orders.filter((order) => order.date === getTodayDateKey())
@@ -105,6 +121,108 @@ function DailyOrdersView() {
     if (nextStatus) {
       updateOrderStatus(order.id, nextStatus)
       setError('')
+    }
+  }
+
+  function cancelOrder(order) {
+    setError('')
+    if (
+      order.status === 'sent' ||
+      order.status === 'cancelled' ||
+      order.transferOrder
+    ) {
+      setError('ยกเลิกบิลนี้ไม่ได้ เนื่องจากส่งแล้วหรือเป็นรายการโยกส้ม')
+      return
+    }
+    if (!window.confirm(`ยืนยันยกเลิกบิล ${order.id} และคืนสต็อกหรือไม่?`)) {
+      return
+    }
+
+    try {
+      const isUnallocatedPreOrder = order.preOrder && !order.allocated
+      if (!isUnallocatedPreOrder) {
+        const restored = restoreReservedOrderStock(
+          order,
+          stockLots,
+          orangeKgStock,
+          boxStock,
+        )
+        setStockLots(restored.stockLots)
+        setOrangeKgStock(restored.orangeKgStock)
+        setBoxStock(restored.boxStock)
+      }
+
+      const basketQuantity = Number(order.basketCount || 0)
+      const basket = baskets.find((item) => item.customerId === order.customerId)
+      let returnedQuantity = 0
+      if (basketQuantity > 0 && basket) {
+        returnedQuantity = Math.min(
+          basketQuantity,
+          Number(basket.quantityOutstanding || 0),
+        )
+        setBaskets((current) =>
+          current.map((item) =>
+            item.id === basket.id
+              ? {
+                  ...item,
+                  quantityOutstanding:
+                    Math.max(0, Number(item.quantityOutstanding || 0) - returnedQuantity),
+                  lastMovement: getTodayDateKey(),
+                }
+              : item,
+          ),
+        )
+        if (returnedQuantity > 0) {
+          addBasketMovement({
+            id: `BM-${String(basketMovements.length + 1).padStart(3, '0')}`,
+            basketId: basket.id,
+            customer: basket.customer,
+            type: 'cancel-order',
+            quantity: returnedQuantity,
+            date: getTodayDateKey(),
+          })
+        }
+      }
+      setCustomers((current) =>
+        current.map((customer) =>
+          customer.id === order.customerId
+            ? {
+                ...customer,
+                lifetimeOrders: Math.max(
+                  0,
+                  Number(customer.lifetimeOrders || 0) -
+                    (Number(order.totalAmount || 0) > 0 ? 1 : 0),
+                ),
+                lifetimeSales: Math.max(
+                  0,
+                  Number(customer.lifetimeSales || 0) - Number(order.totalAmount || 0),
+                ),
+                outstandingBaskets: Math.max(
+                  0,
+                  Number(customer.outstandingBaskets || 0) - returnedQuantity,
+                ),
+              }
+            : customer,
+        ),
+      )
+
+      const refundDue =
+        order.paymentStatus === 'paid'
+          ? Number(order.totalAmount || 0)
+          : Number(order.deposit || 0)
+      cancelOrderRecord(order.id, {
+        paymentStatus: 'cancelled',
+        remainingDue: 0,
+        refundDue,
+        cancelledAt: getTodayDateKey(),
+      })
+      setError('')
+    } catch (cancelError) {
+      setError(
+        cancelError instanceof Error
+          ? cancelError.message
+          : 'ยกเลิกบิลและคืนสต็อกไม่สำเร็จ',
+      )
     }
   }
 
@@ -128,6 +246,7 @@ function DailyOrdersView() {
         <OrderTable
           orders={dailyOrders}
           onAdvanceStatus={advanceStatus}
+          onCancel={cancelOrder}
           onPrint={(order, type) => setPrintSelection({ order, type })}
         />
       </section>

@@ -3,14 +3,6 @@ import { getTodayDateKey } from '../../context/orangeFarmState.js'
 import { useOrangeFarm } from '../../context/useOrangeFarm.js'
 import '../erp.css'
 
-const boxLabels = [
-  { key: '3kg', label: 'กล่อง 3 กก.' },
-  { key: '5kg', label: 'กล่อง 5 กก.' },
-  { key: '10kg', label: 'กล่อง 10 กก.' },
-  { key: 'mixed', label: 'กล่องคละ' },
-  { key: 'giftSet', label: 'กล่องกิ๊ฟเซ็ต' },
-]
-
 function StockOverviewView() {
   const {
     orangeKgStock,
@@ -30,6 +22,7 @@ function StockOverviewView() {
     key,
     label: key === 'juicing' ? 'ส้มคั้น' : `เบอร์ ${key}`,
   }))
+  const boxLabels = masterData.boxTypes.map((key) => ({ key, label: key }))
 
   function recordBasketReturn(basket) {
     setError('')

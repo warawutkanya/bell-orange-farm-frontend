@@ -1,20 +1,30 @@
 import { useMemo, useState } from 'react'
 import { getTodayDateKey } from '../../context/orangeFarmState.js'
 import { useOrangeFarm } from '../../context/useOrangeFarm.js'
-import { formatCurrency } from '../orders/orderUtils.js'
+import { calculateBoxCost, formatCurrency } from '../orders/orderUtils.js'
 import '../erp.css'
 
 function SalesAnalyticsView() {
-  const { orders, salesChannels } = useOrangeFarm()
+  const { orders, salesChannels, masterData } = useOrangeFarm()
   const [month, setMonth] = useState(getTodayDateKey().slice(0, 7))
   const monthOrders = orders.filter(
-    (order) => order.date?.startsWith(month) && !order.transferOrder,
+    (order) =>
+      order.date?.startsWith(month) &&
+      !order.transferOrder &&
+      (!order.preOrder || order.allocated) &&
+      order.status !== 'cancelled',
   )
   const metrics = useMemo(() => {
     const sales = monthOrders.reduce((sum, order) => sum + Number(order.totalAmount || 0), 0)
-    const cost = monthOrders.reduce((sum, order) => sum + Number(order.costOfGoods || 0), 0)
+    const cost = monthOrders.reduce(
+      (sum, order) =>
+        sum +
+        Number(order.costOfGoods || 0) +
+        Number(order.boxCostOfGoods ?? calculateBoxCost(order.items || [], masterData.boxCosts)),
+      0,
+    )
     return { sales, cost, profit: sales - cost }
-  }, [monthOrders])
+  }, [monthOrders, masterData.boxCosts])
 
   const channelSales = salesChannels.map((channel) => ({
     channel,

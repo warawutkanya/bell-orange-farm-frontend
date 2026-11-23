@@ -9,7 +9,13 @@ const formatOptions = [
   { id: 'tiktok-box', label: 'กล่อง TikTok Shop' },
 ]
 
-const boxWeightByType = { '3kg': 3, '5kg': 5, '10kg': 10, mixed: 5, giftSet: 1 }
+const boxWeightByType = {
+  'กล่อง TikTok 3 กก.': 3,
+  'กล่องหูหิ้วทอง 5 กก.': 5,
+  'กล่องลูกฟูก 10 กก.': 10,
+  'กล่องคละเบอร์': 5,
+  'กิ๊ฟเซ็ต 24 ลูกเบอร์ 5': 6,
+}
 
 function ProductBuilderView() {
   const { products, setProducts, salesChannels, masterData } = useOrangeFarm()
@@ -17,7 +23,7 @@ function ProductBuilderView() {
   const [format, setFormat] = useState('weight')
   const [grade, setGrade] = useState('4')
   const [selectedGrades, setSelectedGrades] = useState(['3', '4', '5', '6'])
-  const [boxType, setBoxType] = useState('3kg')
+  const [boxType, setBoxType] = useState('กล่อง TikTok 3 กก.')
   const [weightPerUnit, setWeightPerUnit] = useState(3)
   const [basePrice, setBasePrice] = useState('')
   const [error, setError] = useState('')
@@ -34,13 +40,13 @@ function ProductBuilderView() {
   function selectFormat(nextFormat) {
     setFormat(nextFormat)
     if (nextFormat === 'tiktok-box') {
-      setBoxType('3kg')
+      setBoxType('กล่อง TikTok 3 กก.')
       setWeightPerUnit(3)
     } else if (nextFormat === 'counted-box') {
-      setBoxType('giftSet')
-      setWeightPerUnit(1)
+      setBoxType('กิ๊ฟเซ็ต 24 ลูกเบอร์ 5')
+      setWeightPerUnit(6)
     } else if (nextFormat === 'mixed-box') {
-      setBoxType('mixed')
+      setBoxType('กล่องคละเบอร์')
       setWeightPerUnit(5)
     } else {
       setWeightPerUnit(1)

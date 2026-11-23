@@ -3,6 +3,7 @@ export const orderStatusLabels = {
   ready: 'จัดเสร็จ',
   sent: 'ส่งแล้ว',
   preorder: 'รอจัดสรรส้ม',
+  cancelled: 'ยกเลิกแล้ว',
 }
 
 export function getNextOrderStatus(status) {
@@ -31,6 +32,17 @@ export function calculateOrderTotals(items, discount, deliveryFee) {
   const safeDeliveryFee = Math.max(0, Number(deliveryFee) || 0)
   const total = Math.max(0, subtotal - safeDiscount + safeDeliveryFee)
   return { subtotal, discount: safeDiscount, deliveryFee: safeDeliveryFee, total }
+}
+
+export function calculateBoxCost(items, boxCosts) {
+  return items.reduce(
+    (total, item) =>
+      total +
+      (item.boxStockKey
+        ? Number(item.quantity || 0) * Number(boxCosts?.[item.boxStockKey] || 0)
+        : 0),
+    0,
+  )
 }
 
 export function reserveOrderStock(orderItems, stockLots, orangeKgStock, boxStock) {
@@ -104,6 +116,7 @@ export function reserveOrderStock(orderItems, stockLots, orangeKgStock, boxStock
     )
 
   let costOfGoods = 0
+  const lotAllocations = []
   for (const [grade, requiredKg] of kgByGrade) {
     let remaining = requiredKg
     for (const { index } of lotIndexesByAge) {
@@ -119,6 +132,7 @@ export function reserveOrderStock(orderItems, stockLots, orangeKgStock, boxStock
         lot.remainingKg = Math.max(0, Number(lot.remainingKg || 0) - used)
         const costPerKg = Number(lot.costByGrade?.[grade] ?? lot.costPerKg ?? 0)
         costOfGoods += used * costPerKg
+        lotAllocations.push({ grade, lotId: lot.id, quantityKg: used })
         remaining -= used
       }
     }
@@ -139,5 +153,69 @@ export function reserveOrderStock(orderItems, stockLots, orangeKgStock, boxStock
     orangeKgStock: nextOrangeKgStock,
     boxStock: nextBoxStock,
     costOfGoods,
+    stockReservation: {
+      lotAllocations,
+      boxAllocations: [...boxesByType].map(([boxType, quantity]) => ({ boxType, quantity })),
+    },
+  }
+}
+
+export function restoreReservedOrderStock(order, stockLots, orangeKgStock, boxStock) {
+  const reservation = order.stockReservation
+  if (
+    !reservation ||
+    !Array.isArray(reservation.lotAllocations) ||
+    !Array.isArray(reservation.boxAllocations)
+  ) {
+    throw new Error('บิลนี้ไม่มีประวัติการตัดล็อต จึงคืนสต็อกอัตโนมัติไม่ได้')
+  }
+
+  const nextLots = stockLots.map((lot) => ({
+    ...lot,
+    remainingKgByGrade: { ...lot.remainingKgByGrade },
+  }))
+  const nextOrangeKgStock = { ...orangeKgStock }
+  for (const allocation of reservation.lotAllocations) {
+    const quantityKg = Number(allocation.quantityKg)
+    if (
+      typeof allocation.grade !== 'string' ||
+      !allocation.grade ||
+      !allocation.lotId ||
+      !Number.isFinite(quantityKg) ||
+      quantityKg <= 0
+    ) {
+      throw new Error('ประวัติการตัดล็อตของบิลไม่ถูกต้อง')
+    }
+
+    const lot = nextLots.find((item) => item.id === allocation.lotId)
+    if (!lot) {
+      throw new Error(`ไม่พบล็อต ${allocation.lotId} สำหรับคืนสต็อก`)
+    }
+
+    lot.remainingKgByGrade[allocation.grade] =
+      Number(lot.remainingKgByGrade[allocation.grade] || 0) + quantityKg
+    lot.remainingKg = Number(lot.remainingKg || 0) + quantityKg
+    nextOrangeKgStock[allocation.grade] =
+      Number(nextOrangeKgStock[allocation.grade] || 0) + quantityKg
+  }
+
+  const nextBoxStock = { ...boxStock }
+  for (const allocation of reservation.boxAllocations) {
+    const quantity = Number(allocation.quantity)
+    if (
+      typeof allocation.boxType !== 'string' ||
+      !allocation.boxType ||
+      !Number.isInteger(quantity) ||
+      quantity <= 0
+    ) {
+      throw new Error('ประวัติการตัดกล่องของบิลไม่ถูกต้อง')
+    }
+    nextBoxStock[allocation.boxType] = Number(nextBoxStock[allocation.boxType] || 0) + quantity
+  }
+
+  return {
+    stockLots: nextLots,
+    orangeKgStock: nextOrangeKgStock,
+    boxStock: nextBoxStock,
   }
 }

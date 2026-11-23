@@ -1,9 +1,21 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { getDateKey, getTodayDateKey, OrangeFarmContext } from './orangeFarmState.js'
 import {
+  loadFarmData,
+  ORANGE_FARM_STORAGE_KEY,
+  saveFarmData,
+} from './orangeFarmPersistence.js'
+import { applyOrderBroadcast, isOrderBroadcast } from './orderSync.js'
+import {
+  defaultBaskets,
+  defaultBoxStock,
+  defaultCustomers,
   defaultMasterData,
+  defaultOrangeKgStock,
+  defaultPayables,
   defaultProducts,
   defaultSalesChannels,
+  defaultStockLots,
 } from './orangeFarmDefaults.js'
 
 function getRelativeDateKey(dayOffset) {
@@ -14,185 +26,209 @@ function getRelativeDateKey(dayOffset) {
 
 function createInitialData() {
   const today = getTodayDateKey()
-  const orderPrefix = `ORD-${today.replace(/-/g, '')}`
+  const todayPrefix = `ORD-${today.replace(/-/g, '')}`
+  const yesterday = getRelativeDateKey(-1)
+  const yesterdayPrefix = `ORD-${yesterday.replace(/-/g, '')}`
 
   return {
     orders: [
       {
-        id: `${orderPrefix}-001`,
+        id: `${yesterdayPrefix}-001`,
         customerId: 'CUS-001',
-        customer: 'เดอะมอลล์ สาขาบางแค',
-        channel: 'The Mall',
-        boxes: 2,
-        orangeKg: 6,
-        status: 'packing',
-        date: today,
-      },
-      {
-        id: `${orderPrefix}-002`,
-        customerId: 'CUS-002',
-        customer: 'TikTok คุณน้ำฝน',
-        channel: 'TikTok',
-        boxes: 1,
-        orangeKg: 3,
-        status: 'packing',
-        date: today,
-      },
-      {
-        id: `${orderPrefix}-003`,
-        customerId: 'CUS-001',
-        customer: 'เดอะมอลล์ สาขาบางแค',
-        channel: 'The Mall',
-        boxes: 22,
-        orangeKg: 114,
-        status: 'ready',
-        date: today,
-      },
-      {
-        id: `${orderPrefix}-004`,
-        customerId: 'CUS-003',
-        customer: 'ร้านราดหน้าป้าสม',
-        channel: 'ราดหน้า',
-        boxes: 8,
-        orangeKg: 40,
-        status: 'ready',
-        date: today,
-      },
-      {
-        id: `${orderPrefix}-005`,
-        customerId: 'CUS-004',
-        customer: 'ร้านผลไม้โชคดี',
+        customer: 'เฮียตี๋ ค้าส่งผลไม้',
         channel: 'ขายส่ง (กก.)',
+        customerPhone: '080-000-1001',
+        customerAddress: 'ตลาดไท อ.คลองหลวง จ.ปทุมธานี',
+        items: [{
+          id: 'grade-5',
+          name: 'ส้มสายน้ำผึ้ง เบอร์ 5',
+          quantity: 80,
+          unit: 'กก.',
+          unitPrice: 32,
+          kgPerUnit: 1,
+          grade: '5',
+        }],
         boxes: 0,
-        orangeKg: 210,
+        basketCount: 0,
+        orangeKg: 80,
+        totalAmount: 2560,
+        subtotal: 2560,
+        costOfGoods: 2280,
+        boxCostOfGoods: 0,
+        paymentMethod: 'credit',
+        paymentStatus: 'credit',
+        remainingDue: 2560,
+        dueDate: getRelativeDateKey(6),
         status: 'sent',
-        date: today,
+        date: yesterday,
+        deliveryDate: today,
+        stockReservation: {
+          lotAllocations: [{ lotId: 'LOT-20261120-01', grade: '5', quantityKg: 80 }],
+          boxAllocations: [],
+        },
       },
       {
-        id: `${orderPrefix}-006`,
-        customerId: 'CUS-002',
-        customer: 'TikTok คุณน้ำฝน',
+        id: `${todayPrefix}-001`,
+        customerId: 'CUS-007',
+        customer: 'คุณน้ำฝน (TikTok Shop)',
         channel: 'TikTok',
-        boxes: 16,
-        orangeKg: 82,
-        status: 'ready',
-        date: today,
-      },
-      {
-        id: `${orderPrefix}-007`,
-        customerId: 'CUS-005',
-        customer: 'คุณอรทัย',
-        channel: 'ทั่วไป (กล่อง)',
-        boxes: 19,
-        orangeKg: 95,
+        customerPhone: '080-000-1007',
+        customerAddress: 'อ.เมือง จ.นนทบุรี',
+        items: [
+          {
+            id: 'box-3kg',
+            name: 'กล่อง TikTok ส้มสายน้ำผึ้ง 3 กก.',
+            quantity: 5,
+            unit: 'กล่อง',
+            unitPrice: 215,
+            kgPerUnit: 3,
+            grade: '4',
+            boxStockKey: 'กล่อง TikTok 3 กก.',
+          },
+          {
+            id: 'box-5kg',
+            name: 'กล่องหูหิ้วทอง ส้มสายน้ำผึ้ง 5 กก.',
+            quantity: 2,
+            unit: 'กล่อง',
+            unitPrice: 350,
+            kgPerUnit: 5,
+            grade: '4',
+            boxStockKey: 'กล่องหูหิ้วทอง 5 กก.',
+          },
+        ],
+        boxes: 7,
+        orangeKg: 25,
+        totalAmount: 1775,
+        subtotal: 1775,
+        costOfGoods: 712.5,
+        boxCostOfGoods: 77.5,
+        paymentMethod: 'cash',
+        paymentStatus: 'paid',
+        remainingDue: 0,
+        dueDate: today,
         status: 'packing',
         date: today,
-      },
-    ].map((order) => {
-      const totalAmount = order.orangeKg * 55
-      const isCredit = order.id.endsWith('-003')
-      return {
-        ...order,
-        totalAmount,
-        costOfGoods: order.orangeKg * 26.5,
-        paymentMethod: isCredit ? 'credit' : 'cash',
-        paymentStatus: isCredit ? 'credit' : 'paid',
-        remainingDue: isCredit ? totalAmount : 0,
-        dueDate: isCredit ? getRelativeDateKey(-1) : today,
-      }
-    }),
-    stockLots: [
-      {
-        id: 'LOT-001',
-        source: 'สวนเราเอง',
-        receivedAt: getRelativeDateKey(-4),
-        expiresAt: getRelativeDateKey(6),
-        receivedKg: 220,
-        remainingKg: 145,
-        remainingKgByGrade: { '3': 24, '4': 45, '5': 36, '6': 18, juicing: 22 },
-        costPerKg: 26.5,
+        stockReservation: {
+          lotAllocations: [{ lotId: 'LOT-20261120-01', grade: '4', quantityKg: 25 }],
+          boxAllocations: [
+            { boxType: 'กล่อง TikTok 3 กก.', quantity: 5 },
+            { boxType: 'กล่องหูหิ้วทอง 5 กก.', quantity: 2 },
+          ],
+        },
       },
       {
-        id: 'LOT-002',
-        source: 'แผงนอก',
-        receivedAt: getRelativeDateKey(-2),
-        expiresAt: getRelativeDateKey(8),
-        receivedKg: 280,
-        remainingKg: 185,
-        remainingKgByGrade: { '3': 37, '4': 59, '5': 45, '6': 24, juicing: 20 },
-        costByGrade: { '3': 30, '4': 27, '5': 24, '6': 20, juicing: 12 },
-      },
-      {
-        id: 'LOT-003',
-        source: 'สวนเราเอง',
-        receivedAt: getTodayDateKey(),
-        expiresAt: getRelativeDateKey(10),
-        receivedKg: 340,
-        remainingKg: 270,
-        remainingKgByGrade: { '3': 51, '4': 86, '5': 70, '6': 35, juicing: 28 },
-        costPerKg: 26.5,
-      },
-    ],
-    orangeKgStock: { '3': 112, '4': 190, '5': 151, '6': 77, juicing: 70 },
-    boxStock: { '3kg': 86, '5kg': 64, '10kg': 35, mixed: 42, giftSet: 28 },
-    baskets: [
-      {
-        id: 'BASKET-001',
-        customerId: 'CUS-001',
-        customer: 'เดอะมอลล์ สาขาบางแค',
-        quantityOutstanding: 12,
-        lastMovement: getRelativeDateKey(-1),
-      },
-      {
-        id: 'BASKET-002',
+        id: `${yesterdayPrefix}-002`,
         customerId: 'CUS-003',
-        customer: 'ร้านราดหน้าป้าสม',
-        quantityOutstanding: 6,
-        lastMovement: getRelativeDateKey(-2),
+        customer: 'Gourmet Market - The Mall Siam Paragon',
+        channel: 'The Mall',
+        customerPhone: '080-000-1003',
+        customerAddress: '991 ศูนย์การค้าสยามพารากอน เขตปทุมวัน กรุงเทพฯ',
+        items: [{
+          id: 'box-5kg',
+          name: 'กล่องหูหิ้วทอง ส้มสายน้ำผึ้ง 5 กก.',
+          quantity: 16,
+          unit: 'กล่อง',
+          unitPrice: 380,
+          kgPerUnit: 5,
+          grade: '4',
+          boxStockKey: 'กล่องหูหิ้วทอง 5 กก.',
+        }],
+        boxes: 16,
+        basketCount: 0,
+        orangeKg: 80,
+        totalAmount: 6080,
+        subtotal: 6080,
+        costOfGoods: null,
+        boxCostOfGoods: 0,
+        paymentMethod: 'cash',
+        paymentStatus: 'deposit',
+        deposit: 5000,
+        remainingDue: 1080,
+        dueDate: getRelativeDateKey(7),
+        preOrder: true,
+        allocated: false,
+        status: 'preorder',
+        date: yesterday,
+        deliveryDate: getRelativeDateKey(7),
+        stockReservation: null,
       },
       {
-        id: 'BASKET-003',
+        id: `${todayPrefix}-002`,
         customerId: 'CUS-004',
-        customer: 'ร้านผลไม้โชคดี',
-        quantityOutstanding: 18,
-        lastMovement: getTodayDateKey(),
+        customer: 'ร้านราดหน้าป้าภา สาขา 1',
+        channel: 'ราดหน้า',
+        customerPhone: '080-000-1004',
+        customerAddress: 'ต.เวียง อ.ฝาง จ.เชียงใหม่',
+        items: [{
+          id: 'grade-6',
+          name: 'ส้มสายน้ำผึ้ง เบอร์ 6',
+          quantity: 30,
+          unit: 'กก.',
+          unitPrice: 38,
+          kgPerUnit: 1,
+          grade: '6',
+        }],
+        boxes: 0,
+        basketCount: 0,
+        orangeKg: 30,
+        totalAmount: 1140,
+        subtotal: 1140,
+        costOfGoods: 750,
+        boxCostOfGoods: 0,
+        paymentMethod: 'cash',
+        paymentStatus: 'paid',
+        remainingDue: 0,
+        dueDate: today,
+        status: 'ready',
+        date: today,
+        stockReservation: {
+          lotAllocations: [{ lotId: 'LOT-20261122-01', grade: '6', quantityKg: 30 }],
+          boxAllocations: [],
+        },
       },
       {
-        id: 'BASKET-004',
-        customerId: 'ORCHARD-TRUCK',
-        customer: 'รถสวน',
-        quantityOutstanding: 24,
-        lastMovement: getRelativeDateKey(-1),
+        id: `ORD-${getRelativeDateKey(-3).replace(/-/g, '')}-001`,
+        customerId: 'CUS-002',
+        customer: 'เจ๊หงส์ ส้มสด',
+        channel: 'ขายส่ง (กก.)',
+        customerPhone: '080-000-1002',
+        customerAddress: 'ตลาดสี่มุมเมือง อ.ลำลูกกา จ.ปทุมธานี',
+        items: [{
+          id: 'grade-4',
+          name: 'ส้มสายน้ำผึ้ง เบอร์ 4',
+          quantity: 20,
+          unit: 'กก.',
+          unitPrice: 38,
+          kgPerUnit: 1,
+          grade: '4',
+        }],
+        boxes: 0,
+        orangeKg: 20,
+        totalAmount: 760,
+        subtotal: 760,
+        costOfGoods: 570,
+        boxCostOfGoods: 0,
+        paymentMethod: 'cash',
+        paymentStatus: 'cancelled',
+        remainingDue: 0,
+        refundDue: 760,
+        refundStatus: null,
+        status: 'cancelled',
+        date: getRelativeDateKey(-3),
       },
     ],
+    stockLots: defaultStockLots,
+    orangeKgStock: defaultOrangeKgStock,
+    boxStock: defaultBoxStock,
+    baskets: defaultBaskets,
     claims: [],
     transfers: [],
     receivingRecords: [],
     outboundRecords: [],
     basketMovements: [],
     auditLogs: [],
-    payables: [
-      {
-        id: 'AP-001',
-        type: 'ผลส้ม',
-        supplier: 'สวนเราเอง',
-        description: 'รับส้มล็อต LOT-003',
-        amount: 9010,
-        date: getRelativeDateKey(-1),
-        dueDate: getRelativeDateKey(4),
-        paid: false,
-      },
-      {
-        id: 'AP-002',
-        type: 'กล่อง',
-        supplier: 'ร้านกล่องค้าส่ง',
-        description: 'กล่อง 3 กก. และ 5 กก.',
-        amount: 5600,
-        date: getRelativeDateKey(-3),
-        dueDate: getRelativeDateKey(-1),
-        paid: false,
-      },
-    ],
+    refundHistory: [],
+    payables: defaultPayables,
     salesChannels: defaultSalesChannels,
     products: defaultProducts,
     masterData: defaultMasterData,
@@ -202,68 +238,123 @@ function createInitialData() {
       { id: 'USR-002', username: 'order_taker', displayName: 'พนักงานรับออเดอร์', role: 'order_taker' },
       { id: 'USR-003', username: 'staff', displayName: 'พนักงาน', role: 'staff' },
     ],
-    customers: [
-      {
-        id: 'CUS-001',
-        name: 'เดอะมอลล์ สาขาบางแค',
-        phone: '02-123-4567',
-        address: 'บางแค กรุงเทพฯ',
-        outstandingBaskets: 12,
-        lifetimeOrders: 86,
-        lifetimeSales: 186400,
-        priceHistory: [
-          { date: getRelativeDateKey(-15), channel: 'The Mall', product: 'ส้มเบอร์ 4', unitPrice: 55, lotId: 'LOT-001' },
-          { date: getRelativeDateKey(-4), channel: 'The Mall', product: 'ส้มเบอร์ 4', unitPrice: 58, lotId: 'LOT-002' },
-        ],
-      },
-      {
-        id: 'CUS-002',
-        name: 'TikTok คุณน้ำฝน',
-        phone: '089-123-4567',
-        address: 'เมืองนนทบุรี นนทบุรี',
-        outstandingBaskets: 0,
-        lifetimeOrders: 24,
-        lifetimeSales: 52400,
-        priceHistory: [
-          { date: getRelativeDateKey(-8), channel: 'TikTok', product: 'กล่องส้ม 3 กก.', unitPrice: 195, lotId: 'LOT-001' },
-        ],
-      },
-      {
-        id: 'CUS-003',
-        name: 'ร้านราดหน้าป้าสม',
-        phone: '081-234-5678',
-        address: 'ลาดพร้าว กรุงเทพฯ',
-        outstandingBaskets: 6,
-        lifetimeOrders: 53,
-        lifetimeSales: 98300,
-        priceHistory: [],
-      },
-      {
-        id: 'CUS-004',
-        name: 'ร้านผลไม้โชคดี',
-        phone: '086-345-6789',
-        address: 'ตลาดไท ปทุมธานี',
-        outstandingBaskets: 18,
-        lifetimeOrders: 41,
-        lifetimeSales: 76400,
-        priceHistory: [],
-      },
-      {
-        id: 'CUS-005',
-        name: 'คุณอรทัย',
-        phone: '092-456-7890',
-        address: 'พระนครศรีอยุธยา',
-        outstandingBaskets: 0,
-        lifetimeOrders: 12,
-        lifetimeSales: 18900,
-        priceHistory: [],
-      },
-    ],
+    customers: defaultCustomers,
   }
 }
 
 export function OrangeFarmProvider({ children }) {
-  const [data, setData] = useState(createInitialData)
+  const broadcastChannelRef = useRef(null)
+  const skipPersistenceRef = useRef(new Set())
+  const [data, setData] = useState(() => {
+    if (typeof window === 'undefined') {
+      return createInitialData()
+    }
+
+    try {
+      return loadFarmData(window.localStorage, createInitialData)
+    } catch (error) {
+      console.error('[Orange Farm] Failed to load saved farm data.', error)
+      return createInitialData()
+    }
+  })
+
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return
+    }
+
+    try {
+      const serializedData = JSON.stringify(data)
+      if (skipPersistenceRef.current.delete(serializedData)) {
+        return
+      }
+      saveFarmData(window.localStorage, data)
+    } catch (error) {
+      console.error('[Orange Farm] Failed to save farm data.', error)
+    }
+  }, [data])
+
+  const applyOrderMessage = useCallback((message, skipPersistence = false) => {
+    setData((currentData) => {
+      const orders = applyOrderBroadcast(currentData.orders, message)
+      if (orders === currentData.orders) {
+        return currentData
+      }
+      const nextData = { ...currentData, orders }
+      if (skipPersistence) {
+        skipPersistenceRef.current.add(JSON.stringify(nextData))
+      }
+      return nextData
+    })
+  }, [])
+
+  const broadcastOrderEvent = useCallback((type, order) => {
+    try {
+      broadcastChannelRef.current?.postMessage({ type, order })
+    } catch (error) {
+      console.error('[Orange Farm] Failed to broadcast an order update.', error)
+    }
+  }, [])
+
+  const applyRemoteOrderEvent = useCallback(
+    (message) => {
+      applyOrderMessage(message)
+      if (isOrderBroadcast(message)) {
+        broadcastOrderEvent(message.type, message.order)
+      }
+    },
+    [applyOrderMessage, broadcastOrderEvent],
+  )
+
+  useEffect(() => {
+    if (typeof BroadcastChannel === 'undefined') {
+      return undefined
+    }
+
+    const channel = new BroadcastChannel('orange_farm_sync')
+    broadcastChannelRef.current = channel
+    const handleMessage = (event) => applyOrderMessage(event.data, true)
+    channel.addEventListener('message', handleMessage)
+
+    return () => {
+      channel.removeEventListener('message', handleMessage)
+      channel.close()
+      if (broadcastChannelRef.current === channel) {
+        broadcastChannelRef.current = null
+      }
+    }
+  }, [applyOrderMessage])
+
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return undefined
+    }
+
+    function handleStorageChange(event) {
+      if (event.key !== ORANGE_FARM_STORAGE_KEY || !event.newValue) {
+        return
+      }
+
+      try {
+        const nextData = loadFarmData(
+          { getItem: () => event.newValue },
+          createInitialData,
+        )
+        setData((currentData) => {
+          if (JSON.stringify(currentData) === JSON.stringify(nextData)) {
+            return currentData
+          }
+          skipPersistenceRef.current.add(JSON.stringify(nextData))
+          return nextData
+        })
+      } catch (error) {
+        console.error('[Orange Farm] Failed to synchronize saved data from another tab.', error)
+      }
+    }
+
+    window.addEventListener('storage', handleStorageChange)
+    return () => window.removeEventListener('storage', handleStorageChange)
+  }, [])
 
   const updateField = useCallback((field, nextValue) => {
     setData((currentData) => ({
@@ -329,8 +420,21 @@ export function OrangeFarmProvider({ children }) {
     (entry) => prependRecord('auditLogs', entry),
     [prependRecord],
   )
+  const addRefundRecord = useCallback(
+    (refund) => prependRecord('refundHistory', refund),
+    [prependRecord],
+  )
   const addClaim = useCallback(
     (claim) => updateField('claims', (currentClaims) => [claim, ...currentClaims]),
+    [updateField],
+  )
+  const updateClaim = useCallback(
+    (claimId, updates) =>
+      updateField('claims', (currentClaims) =>
+        currentClaims.map((claim) =>
+          claim.id === claimId ? { ...claim, ...updates } : claim,
+        ),
+      ),
     [updateField],
   )
   const addTransfer = useCallback(
@@ -365,19 +469,42 @@ export function OrangeFarmProvider({ children }) {
           ),
         )
       }
+      broadcastOrderEvent('ORDER_CREATED', savedOrder)
     },
-    [data.orders.length, setOrders, updateField],
+    [data.orders.length, setOrders, updateField, broadcastOrderEvent],
   )
 
   const updateOrderStatus = useCallback(
     (orderId, status) => {
+      const currentOrder = data.orders.find((order) => order.id === orderId)
+      if (!currentOrder) {
+        return
+      }
       setOrders((currentOrders) =>
         currentOrders.map((order) =>
           order.id === orderId ? { ...order, status } : order,
         ),
       )
+      broadcastOrderEvent('ORDER_STATUS_CHANGED', { ...currentOrder, status })
     },
-    [setOrders],
+    [data.orders, setOrders, broadcastOrderEvent],
+  )
+
+  const cancelOrder = useCallback(
+    (orderId, updates) => {
+      const currentOrder = data.orders.find((order) => order.id === orderId)
+      if (!currentOrder) {
+        throw new Error(`ไม่พบบิล ${orderId} สำหรับยกเลิก`)
+      }
+      const cancelledOrder = { ...currentOrder, ...updates, status: 'cancelled' }
+      setOrders((currentOrders) =>
+        currentOrders.map((order) =>
+          order.id === orderId ? cancelledOrder : order,
+        ),
+      )
+      broadcastOrderEvent('ORDER_CANCELLED', cancelledOrder)
+    },
+    [data.orders, setOrders, broadcastOrderEvent],
   )
 
   const value = useMemo(
@@ -386,6 +513,8 @@ export function OrangeFarmProvider({ children }) {
       setOrders,
       addOrder,
       updateOrderStatus,
+      cancelOrder,
+      applyRemoteOrderEvent,
       setStockLots,
       setOrangeKgStock,
       setBoxStock,
@@ -398,17 +527,21 @@ export function OrangeFarmProvider({ children }) {
       setUsers,
       setStockThresholds,
       addClaim,
+      updateClaim,
       addTransfer,
       addReceivingRecord,
       addOutboundRecord,
       addBasketMovement,
       addAuditLog,
+      addRefundRecord,
     }),
     [
       data,
       setOrders,
       addOrder,
       updateOrderStatus,
+      cancelOrder,
+      applyRemoteOrderEvent,
       setStockLots,
       setOrangeKgStock,
       setBoxStock,
@@ -421,11 +554,13 @@ export function OrangeFarmProvider({ children }) {
       setUsers,
       setStockThresholds,
       addClaim,
+      updateClaim,
       addTransfer,
       addReceivingRecord,
       addOutboundRecord,
       addBasketMovement,
       addAuditLog,
+      addRefundRecord,
     ],
   )
 

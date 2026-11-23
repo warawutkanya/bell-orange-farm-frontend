@@ -142,19 +142,21 @@ function LotReceivingView() {
       basketCount: basketTotal,
       date: today,
     })
-    setPayables((current) => [
-      {
-        id: `AP-RC-${String(payables.length + 1).padStart(3, '0')}`,
-        type: 'ผลส้ม',
-        supplier: source,
-        description: `รับส้มล็อต ${lotId}`,
-        amount: totalCost,
-        date: today,
-        dueDate: addDaysToDateKey(today, 7),
-        paid: false,
-      },
-      ...current,
-    ])
+    if (source === 'แผงนอก') {
+      setPayables((current) => [
+        {
+          id: `AP-RC-${String(payables.length + 1).padStart(3, '0')}`,
+          type: 'ผลส้ม',
+          supplier: source,
+          description: `รับส้มล็อต ${lotId}`,
+          amount: totalCost,
+          date: today,
+          dueDate: addDaysToDateKey(today, 7),
+          paid: false,
+        },
+        ...current,
+      ])
+    }
     setQuantities({})
     setCostByGrade({})
     setBasketCount(0)

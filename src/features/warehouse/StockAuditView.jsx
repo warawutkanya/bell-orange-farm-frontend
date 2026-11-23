@@ -29,7 +29,10 @@ function StockAuditView() {
 
   const options = stockType === 'orange'
     ? orangeGrades
-    : (masterData.boxTypes || []).map((key) => ({ key, label: `กล่อง ${key}` }))
+    : (masterData.boxTypes || []).map((key) => ({
+        key,
+        label: key.startsWith('กล่อง') || key.startsWith('กิ๊ฟเซ็ต') ? key : `กล่อง ${key}`,
+      }))
   const systemQuantity = stockType === 'orange'
     ? Number(orangeKgStock[stockKey] || 0)
     : Number(boxStock[stockKey] || 0)

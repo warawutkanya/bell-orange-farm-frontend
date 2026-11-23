@@ -32,6 +32,13 @@ test('aggregates new daily orders into their channel totals', () => {
       transferredInKg: 3,
       transferredOutKg: 1,
     },
+    {
+      date: '2026-11-21',
+      channel: 'The Mall',
+      orangeKg: 100,
+      boxes: 20,
+      status: 'cancelled',
+    },
   ]
 
   const channels = getDailyPackingChannels(orders, '2026-11-21')

@@ -11,7 +11,8 @@ export function getDailyPackingChannels(orders, date) {
     (order) =>
       order.date === date &&
       (!order.preOrder || order.allocated) &&
-      order.status !== 'preorder',
+      order.status !== 'preorder' &&
+      order.status !== 'cancelled',
   )
   const channelNames = [
     ...new Set([

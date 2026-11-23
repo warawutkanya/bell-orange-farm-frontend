@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { getTodayDateKey } from '../../context/orangeFarmState.js'
 import { useOrangeFarm } from '../../context/useOrangeFarm.js'
+import { formatCurrency, reserveOrderStock } from './orderUtils.js'
 import './orders.css'
 
 const claimActions = [
@@ -10,13 +11,29 @@ const claimActions = [
 ]
 
 function ClaimsView() {
-  const { orders, claims, addClaim } = useOrangeFarm()
+  const {
+    orders,
+    claims,
+    addClaim,
+    updateClaim,
+    masterData,
+    stockLots,
+    orangeKgStock,
+    boxStock,
+    setStockLots,
+    setOrangeKgStock,
+    setBoxStock,
+    setOrders,
+  } = useOrangeFarm()
   const [orderId, setOrderId] = useState('')
   const [issue, setIssue] = useState('ส้มเน่า')
+  const [grade, setGrade] = useState('4')
   const [quantity, setQuantity] = useState(1)
   const [action, setAction] = useState('replace')
   const [amount, setAmount] = useState('')
   const [note, setNote] = useState('')
+  const [resolutionByClaim, setResolutionByClaim] = useState({})
+  const [resolutionAmounts, setResolutionAmounts] = useState({})
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
 
@@ -45,6 +62,7 @@ function ClaimsView() {
       orderId,
       customer: order.customer,
       issue,
+      grade: issue === 'ส้มเน่า' ? grade : null,
       quantity: claimQuantity,
       action,
       amount: action === 'replace' ? 0 : Number(amount),
@@ -57,6 +75,75 @@ function ClaimsView() {
     setAmount('')
     setNote('')
     setSuccess(`บันทึกเคลม ${claimId} แล้ว`)
+  }
+
+  function resolveClaim(claim) {
+    setError('')
+    setSuccess('')
+    const resolution =
+      resolutionByClaim[claim.id] || (claim.issue === 'ส้มเน่า' ? 'discard' : 'reduce_ar')
+    try {
+      let writeOffCost = 0
+      if (resolution === 'discard') {
+        if (claim.issue !== 'ส้มเน่า' || !claim.grade) {
+          throw new Error('ตัดสต็อกได้เฉพาะเคลมส้มเน่าที่ระบุเบอร์ส้ม')
+        }
+        const stock = reserveOrderStock(
+          [{ grade: claim.grade, quantity: claim.quantity, kgPerUnit: 1 }],
+          stockLots,
+          orangeKgStock,
+          boxStock,
+        )
+        writeOffCost = stock.costOfGoods
+        setStockLots(stock.stockLots)
+        setOrangeKgStock(stock.orangeKgStock)
+        setBoxStock(stock.boxStock)
+      } else {
+        const order = orders.find((item) => item.id === claim.orderId)
+        const reduction = Number(resolutionAmounts[claim.id] ?? claim.amount)
+        if (!order || !Number.isFinite(reduction) || reduction <= 0) {
+          throw new Error('กรุณาระบุยอดลดหนี้ที่ถูกต้อง')
+        }
+        const currentBalance = Number(order.remainingDue)
+        if (
+          !['credit', 'deposit'].includes(order.paymentStatus) ||
+          !Number.isFinite(currentBalance) ||
+          currentBalance < reduction
+        ) {
+          throw new Error('ยอดลดหนี้ต้องไม่เกินยอด AR ที่ยังค้างชำระ')
+        }
+        const remainingDue = Math.max(0, Number((currentBalance - reduction).toFixed(2)))
+        setOrders((current) =>
+          current.map((item) =>
+            item.id === order.id
+              ? {
+                  ...item,
+                  remainingDue,
+                  paymentStatus: remainingDue === 0 ? 'paid' : item.paymentStatus,
+                }
+              : item,
+          ),
+        )
+      }
+
+      updateClaim(claim.id, {
+        status: 'resolved',
+        resolution,
+        resolutionAmount:
+          resolution === 'reduce_ar'
+            ? Number(resolutionAmounts[claim.id] ?? claim.amount)
+            : 0,
+        writeOffCost,
+        resolvedAt: getTodayDateKey(),
+      })
+      setSuccess(`ดำเนินการปิดเคลม ${claim.id} แล้ว`)
+    } catch (resolutionError) {
+      setError(
+        resolutionError instanceof Error
+          ? resolutionError.message
+          : 'ดำเนินการปิดเคลมไม่สำเร็จ',
+      )
+    }
   }
 
   return (
@@ -105,14 +192,31 @@ function ClaimsView() {
               <option>อื่น ๆ</option>
             </select>
           </div>
+          {issue === 'ส้มเน่า' && (
+            <div className="orders-field">
+              <label htmlFor="claim-grade">เบอร์ส้มที่เคลม</label>
+              <select
+                id="claim-grade"
+                className="orders-input"
+                value={grade}
+                onChange={(event) => setGrade(event.target.value)}
+              >
+                {masterData.orangeGrades.map((item) => (
+                  <option key={item} value={item}>
+                    {item === 'juicing' ? 'ส้มคั้น' : `เบอร์ ${item}`}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           <div className="orders-field">
             <label htmlFor="claim-quantity">จำนวนสินค้า</label>
             <input
               id="claim-quantity"
               className="orders-input"
               type="number"
-              min="1"
-              step="1"
+              min={issue === 'ส้มเน่า' ? '0.1' : '1'}
+              step={issue === 'ส้มเน่า' ? '0.1' : '1'}
               value={quantity}
               onChange={(event) => setQuantity(event.target.value)}
               required
@@ -172,16 +276,71 @@ function ClaimsView() {
             <table className="orders-table">
               <thead><tr><th>วันที่</th><th>บิล / ลูกค้า</th><th>ปัญหา</th><th>แนวทาง</th><th>จำนวนเงิน</th><th>สถานะ</th></tr></thead>
               <tbody>
-                {claims.map((claim) => (
-                  <tr key={claim.id}>
-                    <td>{claim.date}</td>
-                    <td>{claim.orderId} · {claim.customer}</td>
-                    <td>{claim.issue} ({claim.quantity})</td>
-                    <td>{claimActions.find((item) => item.value === claim.action)?.label}</td>
-                    <td>{claim.amount ? `${claim.amount.toLocaleString('th-TH')} บาท` : '—'}</td>
-                    <td>{claim.status === 'pending' ? 'รอดำเนินการ' : 'ดำเนินการแล้ว'}</td>
-                  </tr>
-                ))}
+                {claims.map((claim) => {
+                  const resolution =
+                    resolutionByClaim[claim.id] ||
+                    (claim.issue === 'ส้มเน่า' ? 'discard' : 'reduce_ar')
+                  return (
+                    <tr key={claim.id}>
+                      <td>{claim.date}</td>
+                      <td>{claim.orderId} · {claim.customer}</td>
+                      <td>{claim.issue} ({claim.quantity}{claim.grade ? ` กก. · เบอร์ ${claim.grade}` : ''})</td>
+                      <td>{claimActions.find((item) => item.value === claim.action)?.label}</td>
+                      <td>{claim.amount ? `${formatCurrency(claim.amount)} บาท` : '—'}</td>
+                      <td>
+                        {claim.status === 'pending' ? (
+                          <div className="erp-actions">
+                            <select
+                              className="orders-input"
+                              aria-label={`แนวทางปิดเคลม ${claim.id}`}
+                              value={resolution}
+                              onChange={(event) =>
+                                setResolutionByClaim((current) => ({
+                                  ...current,
+                                  [claim.id]: event.target.value,
+                                }))
+                              }
+                            >
+                              {claim.issue === 'ส้มเน่า' && (
+                                <option value="discard">ตัดสต็อกส้มเน่าทิ้ง</option>
+                              )}
+                              <option value="reduce_ar">ปรับลดยอด AR</option>
+                            </select>
+                            {resolution === 'reduce_ar' && (
+                              <input
+                                className="orders-input"
+                                aria-label={`ยอดลด AR สำหรับเคลม ${claim.id}`}
+                                type="number"
+                                min="0.01"
+                                step="0.01"
+                                value={resolutionAmounts[claim.id] ?? (claim.amount || '')}
+                                onChange={(event) =>
+                                  setResolutionAmounts((current) => ({
+                                    ...current,
+                                    [claim.id]: event.target.value,
+                                  }))
+                                }
+                              />
+                            )}
+                            <button
+                              className="secondary-button"
+                              type="button"
+                              onClick={() => resolveClaim(claim)}
+                            >
+                              ดำเนินการปิดเคลม
+                            </button>
+                          </div>
+                        ) : (
+                          <span>
+                            ดำเนินการแล้ว · {claim.resolution === 'discard'
+                              ? `ตัดสต็อก (${formatCurrency(claim.writeOffCost)} บาท)`
+                              : `ลด AR ${formatCurrency(claim.resolutionAmount)} บาท`}
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           </div>

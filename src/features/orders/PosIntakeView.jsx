@@ -2,11 +2,22 @@ import { useMemo, useState } from 'react'
 import { addDaysToDateKey, getTodayDateKey } from '../../context/orangeFarmState.js'
 import { useOrangeFarm } from '../../context/useOrangeFarm.js'
 import {
+  calculateBoxCost,
   calculateOrderTotals,
   formatCurrency,
   reserveOrderStock,
 } from './orderUtils.js'
 import './orders.css'
+
+function createNextRecordId(prefix, records) {
+  let sequence = records.length + 1
+  let id = `${prefix}-${String(sequence).padStart(3, '0')}`
+  while (records.some((record) => record.id === id)) {
+    sequence += 1
+    id = `${prefix}-${String(sequence).padStart(3, '0')}`
+  }
+  return id
+}
 
 function PosIntakeView() {
   const {
@@ -15,6 +26,12 @@ function PosIntakeView() {
     products,
     salesChannels,
     addOrder,
+    addBasketMovement,
+    baskets,
+    basketMovements,
+    masterData,
+    setBaskets,
+    setCustomers,
     setStockLots,
     setOrangeKgStock,
     setBoxStock,
@@ -24,10 +41,14 @@ function PosIntakeView() {
   } = useOrangeFarm()
   const [customerSearch, setCustomerSearch] = useState('')
   const [selectedCustomerId, setSelectedCustomerId] = useState('')
+  const [showNewCustomer, setShowNewCustomer] = useState(false)
+  const [newCustomer, setNewCustomer] = useState({ name: '', phone: '', address: '' })
   const [quantities, setQuantities] = useState({})
   const [channel, setChannel] = useState('')
   const [discount, setDiscount] = useState(0)
   const [deliveryFee, setDeliveryFee] = useState(0)
+  const [deliveryDate, setDeliveryDate] = useState(getTodayDateKey())
+  const [basketCount, setBasketCount] = useState('0')
   const [paymentMethod, setPaymentMethod] = useState('cash')
   const [isPreOrder, setIsPreOrder] = useState(false)
   const [deposit, setDeposit] = useState(0)
@@ -71,6 +92,38 @@ function PosIntakeView() {
   function chooseCustomer(customer) {
     setSelectedCustomerId(customer.id)
     setCustomerSearch(customer.name)
+    setShowNewCustomer(false)
+  }
+
+  function createCustomer() {
+    const name = newCustomer.name.trim()
+    const phone = newCustomer.phone.trim()
+    const address = newCustomer.address.trim()
+    if (!name || !phone || !address) {
+      setError('กรุณากรอกชื่อลูกค้า เบอร์โทร และที่อยู่ให้ครบ')
+      return
+    }
+    if (customers.some((customer) => customer.phone.trim() === phone)) {
+      setError('มีลูกค้าที่ใช้เบอร์โทรนี้แล้ว')
+      return
+    }
+
+    const customer = {
+      id: createNextRecordId('CUS', customers),
+      name,
+      phone,
+      address,
+      outstandingBaskets: 0,
+      lifetimeOrders: 0,
+      lifetimeSales: 0,
+      priceHistory: [],
+    }
+    setCustomers((current) => [...current, customer])
+    setSelectedCustomerId(customer.id)
+    setCustomerSearch(customer.name)
+    setNewCustomer({ name: '', phone: '', address: '' })
+    setShowNewCustomer(false)
+    setError('')
   }
 
   function submitOrder(event) {
@@ -89,16 +142,28 @@ function PosIntakeView() {
       setError('เงินมัดจำต้องไม่เกินยอดสุทธิ')
       return
     }
+    const basketsToSend = Number(basketCount)
+    if (!Number.isInteger(basketsToSend) || basketsToSend < 0) {
+      setError('จำนวนตะกร้าที่ติดไปต้องเป็นจำนวนเต็มตั้งแต่ 0 ใบขึ้นไป')
+      return
+    }
+    const existingBasket = baskets.find(
+      (basket) => basket.customerId === selectedCustomer.id,
+    )
+    const basketId = existingBasket?.id || createNextRecordId('BASKET', baskets)
 
     try {
       let costOfGoods = null
+      let stockReservation
       if (!isPreOrder) {
         const stock = reserveOrderStock(cartItems, stockLots, orangeKgStock, boxStock)
         costOfGoods = stock.costOfGoods
+        stockReservation = stock.stockReservation
         setStockLots(stock.stockLots)
         setOrangeKgStock(stock.orangeKgStock)
         setBoxStock(stock.boxStock)
       }
+      const boxCostOfGoods = calculateBoxCost(cartItems, masterData.boxCosts)
 
       const today = getTodayDateKey()
       let sequence = orders.filter((order) => order.date === today).length + 1
@@ -114,11 +179,15 @@ function PosIntakeView() {
         customerPhone: selectedCustomer.phone,
         customerAddress: selectedCustomer.address,
         channel: activeChannel,
+        deliveryDate,
         items: cartItems,
         boxes: boxCount,
+        basketCount: basketsToSend,
         orangeKg,
         totalAmount: totals.total,
         costOfGoods,
+        boxCostOfGoods,
+        ...(stockReservation ? { stockReservation } : {}),
         subtotal: totals.subtotal,
         discount: totals.discount,
         deliveryFee: totals.deliveryFee,
@@ -139,10 +208,57 @@ function PosIntakeView() {
         status: isPreOrder ? 'preorder' : 'packing',
         date: today,
       })
+      if (basketsToSend > 0) {
+        setBaskets((current) => {
+          const existingBasket = current.find((basket) => basket.customerId === selectedCustomer.id)
+          if (existingBasket) {
+            return current.map((basket) =>
+              basket.id === existingBasket.id
+                ? {
+                    ...basket,
+                    quantityOutstanding: Number(basket.quantityOutstanding || 0) + basketsToSend,
+                    lastMovement: today,
+                  }
+                : basket,
+            )
+          }
+          return [
+            ...current,
+            {
+              id: basketId,
+              customerId: selectedCustomer.id,
+              customer: selectedCustomer.name,
+              quantityOutstanding: basketsToSend,
+              lastMovement: today,
+            },
+          ]
+        })
+        setCustomers((current) =>
+          current.map((customer) =>
+            customer.id === selectedCustomer.id
+              ? {
+                  ...customer,
+                  outstandingBaskets:
+                    Number(customer.outstandingBaskets || 0) + basketsToSend,
+                }
+              : customer,
+          ),
+        )
+        addBasketMovement({
+          id: createNextRecordId('BM', basketMovements),
+          basketId,
+          customer: selectedCustomer.name,
+          type: 'sent-with-order',
+          quantity: basketsToSend,
+          date: today,
+        })
+      }
 
       setQuantities({})
       setDiscount(0)
       setDeliveryFee(0)
+      setDeliveryDate(today)
+      setBasketCount('0')
       setDeposit(0)
       setIsPreOrder(false)
       setSuccess(`บันทึกบิล ${id} แล้ว`)
@@ -232,6 +348,61 @@ function PosIntakeView() {
                 placeholder="เลือกชื่อลูกค้า"
               />
             </div>
+            <div className="orders-field orders-field-wide">
+              <button
+                className="secondary-button"
+                type="button"
+                onClick={() => {
+                  setShowNewCustomer((show) => !show)
+                  setSelectedCustomerId('')
+                  setCustomerSearch('')
+                }}
+              >
+                + ลูกค้าใหม่
+              </button>
+            </div>
+            {showNewCustomer && (
+              <>
+                <div className="orders-field">
+                  <label htmlFor="new-customer-name">ชื่อลูกค้าใหม่</label>
+                  <input
+                    id="new-customer-name"
+                    className="orders-input"
+                    value={newCustomer.name}
+                    onChange={(event) =>
+                      setNewCustomer((current) => ({ ...current, name: event.target.value }))
+                    }
+                  />
+                </div>
+                <div className="orders-field">
+                  <label htmlFor="new-customer-phone">เบอร์โทรลูกค้าใหม่</label>
+                  <input
+                    id="new-customer-phone"
+                    className="orders-input"
+                    value={newCustomer.phone}
+                    onChange={(event) =>
+                      setNewCustomer((current) => ({ ...current, phone: event.target.value }))
+                    }
+                  />
+                </div>
+                <div className="orders-field orders-field-wide">
+                  <label htmlFor="new-customer-address">ที่อยู่ลูกค้าใหม่</label>
+                  <input
+                    id="new-customer-address"
+                    className="orders-input"
+                    value={newCustomer.address}
+                    onChange={(event) =>
+                      setNewCustomer((current) => ({ ...current, address: event.target.value }))
+                    }
+                  />
+                </div>
+                <div className="orders-field orders-field-wide">
+                  <button className="secondary-button" type="button" onClick={createCustomer}>
+                    บันทึกลูกค้าใหม่
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         </section>
 
@@ -300,6 +471,30 @@ function PosIntakeView() {
               )}
             </div>
             <div className="orders-form-grid orders-money-fields">
+              <div className="orders-field">
+                <label htmlFor="order-delivery-date">วันนัดจัดส่ง</label>
+                <input
+                  id="order-delivery-date"
+                  className="orders-input"
+                  type="date"
+                  value={deliveryDate}
+                  onChange={(event) => setDeliveryDate(event.target.value)}
+                  required
+                />
+              </div>
+              <div className="orders-field">
+                <label htmlFor="order-baskets">จำนวนตะกร้าที่ติดไป (ใบ)</label>
+                <input
+                  id="order-baskets"
+                  className="orders-input"
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={basketCount}
+                  onChange={(event) => setBasketCount(event.target.value)}
+                  required
+                />
+              </div>
               <div className="orders-field">
                 <label htmlFor="order-discount">ส่วนลด (บาท)</label>
                 <input

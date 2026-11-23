@@ -38,6 +38,7 @@ function PreOrdersView() {
                 allocated: true,
                 status: 'packing',
                 costOfGoods: stock.costOfGoods,
+                stockReservation: stock.stockReservation,
               }
             : current,
         ),

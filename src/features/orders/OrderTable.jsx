@@ -17,7 +17,7 @@ function getItemsSummary(order) {
   return [items, ...transfers].join(' · ')
 }
 
-function OrderTable({ orders, onAdvanceStatus, onPrint }) {
+function OrderTable({ orders, onAdvanceStatus, onCancel, onPrint }) {
   if (orders.length === 0) {
     return <p className="empty-state">ไม่พบรายการออเดอร์</p>
   }
@@ -32,7 +32,7 @@ function OrderTable({ orders, onAdvanceStatus, onPrint }) {
             <th scope="col">รายการส้ม</th>
             <th scope="col">ยอดเงิน</th>
             <th scope="col">สถานะ</th>
-            {(onAdvanceStatus || onPrint) && <th scope="col">จัดการ</th>}
+            {(onAdvanceStatus || onCancel || onPrint) && <th scope="col">จัดการ</th>}
           </tr>
         </thead>
         <tbody>
@@ -44,19 +44,29 @@ function OrderTable({ orders, onAdvanceStatus, onPrint }) {
                   <span>{order.id}</span>
                   {order.preOrder && <small className="orders-sub-label">พรีออเดอร์</small>}
                 </th>
-                <td>{order.customer}</td>
+                <td>
+                  {order.customer}
+                  {order.deliveryDate && (
+                    <small className="orders-sub-label">นัดส่ง {order.deliveryDate}</small>
+                  )}
+                </td>
                 <td className="orders-items-cell">{getItemsSummary(order)}</td>
                 <td>
                   {order.totalAmount == null
                     ? '—'
                     : `${formatCurrency(order.totalAmount)} บาท`}
+                  {Number(order.refundDue || 0) > 0 && (
+                    <small className="orders-sub-label">
+                      รอคืนเงิน {formatCurrency(order.refundDue)} บาท
+                    </small>
+                  )}
                 </td>
                 <td>
                   <span className={`orders-status orders-status-${order.status}`}>
                     {orderStatusLabels[order.status] || order.status}
                   </span>
                 </td>
-                {(onAdvanceStatus || onPrint) && (
+                {(onAdvanceStatus || onCancel || onPrint) && (
                   <td>
                     <div className="orders-row-actions">
                       {onAdvanceStatus && (
@@ -69,6 +79,16 @@ function OrderTable({ orders, onAdvanceStatus, onPrint }) {
                           {nextStatus ? `เปลี่ยนเป็น${orderStatusLabels[nextStatus]}` : 'สิ้นสุดแล้ว'}
                         </button>
                       )}
+                      {onCancel && order.status !== 'sent' && order.status !== 'cancelled' &&
+                        !order.transferOrder && (
+                          <button
+                            className="text-button delete-button"
+                            type="button"
+                            onClick={() => onCancel(order)}
+                          >
+                            ยกเลิกบิล
+                          </button>
+                        )}
                       {onPrint && (
                         <>
                           <button

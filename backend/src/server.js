@@ -2,9 +2,11 @@ import { createServer } from 'node:http'
 import process from 'node:process'
 import express from 'express'
 import { WebSocket, WebSocketServer } from 'ws'
-import { requireAuth } from './auth.js'
+import { getAuthenticatedRole, requireAuth } from './auth.js'
 import authRoutes from './routes/authRoutes.js'
-import orangeRoutes from './routes/orangeRoutes.js'
+import ordersRoutes from './routes/ordersRoutes.js'
+import inventoryRoutes from './routes/inventoryRoutes.js'
+import customersRoutes from './routes/customersRoutes.js'
 import pool from './config/database.js'
 import orangeEvents from './events/orangeEvents.js'
 
@@ -25,8 +27,17 @@ const allowedOrigins = new Set([
 server.on('upgrade', (request, socket, head) => {
   const pathname = new URL(request.url || '/', 'http://localhost').pathname
   const origin = request.headers.origin
-  if (pathname !== '/api/oranges/events' || !origin || !allowedOrigins.has(origin)) {
-    socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n')
+  const originHost = origin && URL.canParse(origin) ? new URL(origin).host : ''
+  const isSameOrigin = originHost === request.headers.host
+  const role = getAuthenticatedRole(request)
+  if (
+    pathname !== '/api/events' ||
+    !origin ||
+    (!isSameOrigin && !allowedOrigins.has(origin)) ||
+    !role
+  ) {
+    const status = role ? '403 Forbidden' : '401 Unauthorized'
+    socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\n\r\n`)
     return
   }
 
@@ -66,11 +77,11 @@ server.on('close', () => {
   clearInterval(heartbeatInterval)
 })
 
-orangeEvents.on('changed', () => {
-  const message = JSON.stringify({ type: 'oranges:changed' })
+function broadcastWebSocketMessage(message) {
+  const serializedMessage = JSON.stringify(message)
   for (const client of webSocketServer.clients) {
     if (client.readyState === WebSocket.OPEN) {
-      client.send(message, (error) => {
+      client.send(serializedMessage, (error) => {
         if (error) {
           console.error('[Orange Farm Realtime] Failed to broadcast an update.', error)
           client.terminate()
@@ -78,6 +89,13 @@ orangeEvents.on('changed', () => {
       })
     }
   }
+}
+
+orangeEvents.on('order-event', (event) => {
+  broadcastWebSocketMessage(event)
+})
+orangeEvents.on('inventory:updated', () => {
+  broadcastWebSocketMessage({ type: 'INVENTORY_UPDATED' })
 })
 
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
@@ -102,7 +120,7 @@ app.use((req, res, next) => {
   }
 
   if (req.method === 'OPTIONS') {
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS')
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS')
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
     return res.sendStatus(204)
   }
@@ -110,7 +128,7 @@ app.use((req, res, next) => {
   return next()
 })
 
-app.use(express.json({ limit: '10kb' }))
+app.use(express.json({ limit: '100kb' }))
 app.get('/api/health', async (_req, res, next) => {
   try {
     await pool.query('SELECT 1')
@@ -120,7 +138,9 @@ app.get('/api/health', async (_req, res, next) => {
   }
 })
 app.use('/api/auth', authRoutes)
-app.use('/api/oranges', requireAuth, orangeRoutes)
+app.use('/api/orders', requireAuth, ordersRoutes)
+app.use('/api/inventory', requireAuth, inventoryRoutes)
+app.use('/api/customers', requireAuth, customersRoutes)
 
 app.use((req, res) => {
   res.status(404).json({ error: 'ไม่พบเส้นทางที่เรียกใช้งาน' })
@@ -134,11 +154,15 @@ app.use((error, req, res, next) => {
   console.error(error)
 
   if (error.code === 'ER_DUP_ENTRY') {
-    return res.status(409).json({ error: 'มีชื่อส้มนี้อยู่แล้ว' })
+    return res.status(409).json({ error: 'ข้อมูลซ้ำกับรายการที่มีอยู่แล้ว' })
   }
 
   if (error.type === 'entity.parse.failed') {
     return res.status(400).json({ error: 'รูปแบบข้อมูลที่ส่งมาไม่ถูกต้อง' })
+  }
+
+  if (Number.isInteger(error.status) && error.status >= 400 && error.status < 500) {
+    return res.status(error.status).json({ error: error.message })
   }
 
   return res.status(500).json({ error: 'ระบบขัดข้องภายในเซิร์ฟเวอร์' })
