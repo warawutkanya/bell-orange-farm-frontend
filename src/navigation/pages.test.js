@@ -12,11 +12,18 @@ test('defines all 19 pages and valid landing routes', () => {
   }
 })
 
-test('temporarily allows every valid role to access every frontend page', () => {
-  for (const role of roles) {
-    for (const page of appPages) {
-      assert.equal(canAccessPage(role, page), true)
-    }
-  }
+test('enforces role-based access for each page', () => {
+  const financePage = appPages.find((page) => page.path === '/finance/apar')
+  const customersPage = appPages.find((page) => page.path === '/system/customers')
+  const intakePage = appPages.find((page) => page.path === '/orders/intake')
+  const tvPage = appPages.find((page) => page.path === '/monitor/tv')
+
+  assert.equal(canAccessPage('admin', financePage), true)
+  assert.equal(canAccessPage('order_taker', intakePage), true)
+  assert.equal(canAccessPage('order_taker', customersPage), true)
+  assert.equal(canAccessPage('order_taker', financePage), false)
+  assert.equal(canAccessPage('staff', tvPage), true)
+  assert.equal(canAccessPage('staff', customersPage), false)
+  assert.equal(canAccessPage('staff', financePage), false)
   assert.equal(canAccessPage('unknown', appPages[0]), false)
 })

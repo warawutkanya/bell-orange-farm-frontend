@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import Header from './components/Header.jsx'
 import Login from './components/Login.jsx'
 import RoleGuard from './components/RoleGuard.jsx'
@@ -32,12 +32,6 @@ import {
 } from './navigation/pages.js'
 import './App.css'
 
-// ใน import จาก 'react-router-dom' เพิ่ม useNavigate
-const navigate = useNavigate()
-
-// ใน handleLogin หลัง setAuthStatus('authenticated'):
-navigate(homePathByRole[session.role], { replace: true })
-
 const implementedViews = {
   TvMonitorView,
   PackingBoardView,
@@ -64,6 +58,7 @@ function AppContent() {
   const [authStatus, setAuthStatus] = useState('checking')
   const [userRole, setUserRole] = useState(null)
   const { pathname } = useLocation()
+  const navigate = useNavigate()
   const pageTitle = appPages.find((page) => page.path === pathname)?.title || 'ระบบจัดการสวนส้ม'
 
   useEffect(() => {
@@ -140,6 +135,7 @@ function AppContent() {
 
     setUserRole(session.role)
     setAuthStatus('authenticated')
+    navigate(homePathByRole[session.role], { replace: true })
     return true
   }
 
