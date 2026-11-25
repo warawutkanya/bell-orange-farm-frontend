@@ -54,6 +54,60 @@ test('authenticates a configured user and returns their role', () => {
   }
 })
 
+test('authenticates the three default demo users with their configured roles', () => {
+  const previousUsername = process.env.APP_USERNAME
+  const previousPassword = process.env.APP_PASSWORD
+  const previousRole = process.env.APP_ROLE
+  const previousUsers = process.env.APP_USERS_JSON
+  process.env.APP_USERNAME = '1234'
+  process.env.APP_PASSWORD = '1234'
+  process.env.APP_ROLE = 'admin'
+  delete process.env.APP_USERS_JSON
+
+  try {
+    assert.deepEqual(
+      authenticateCredentials({ username: 'admin', password: '1234' }),
+      { role: 'admin' },
+    )
+    assert.deepEqual(
+      authenticateCredentials({ username: 'order_taker', password: '1234' }),
+      { role: 'order_taker' },
+    )
+    assert.deepEqual(
+      authenticateCredentials({ username: 'staff', password: '1234' }),
+      { role: 'staff' },
+    )
+    assert.equal(
+      authenticateCredentials({ username: 'order_taker', password: 'wrong' }),
+      null,
+    )
+  } finally {
+    if (previousUsername === undefined) {
+      delete process.env.APP_USERNAME
+    } else {
+      process.env.APP_USERNAME = previousUsername
+    }
+
+    if (previousPassword === undefined) {
+      delete process.env.APP_PASSWORD
+    } else {
+      process.env.APP_PASSWORD = previousPassword
+    }
+
+    if (previousRole === undefined) {
+      delete process.env.APP_ROLE
+    } else {
+      process.env.APP_ROLE = previousRole
+    }
+
+    if (previousUsers === undefined) {
+      delete process.env.APP_USERS_JSON
+    } else {
+      process.env.APP_USERS_JSON = previousUsers
+    }
+  }
+})
+
 test('supports separately configured users for each role', () => {
   const previousUsers = process.env.APP_USERS_JSON
   process.env.APP_USERS_JSON = JSON.stringify([

@@ -6,6 +6,11 @@ const sessionCookieName = 'orange_farm_session'
 const sessionDurationSeconds = 60 * 60 * 24
 const sessionSecret = randomBytes(32)
 const validRoles = new Set(['admin', 'order_taker', 'staff'])
+const defaultUsers = [
+  { username: 'admin', password: '1234', role: 'admin' },
+  { username: 'order_taker', password: '1234', role: 'order_taker' },
+  { username: 'staff', password: '1234', role: 'staff' },
+]
 
 function safeEqual(value, expected) {
   if (typeof value !== 'string') {
@@ -55,10 +60,16 @@ function getConfiguredUsers() {
     throw new Error('APP_ROLE ต้องเป็น admin, order_taker หรือ staff')
   }
 
+  const username = process.env.APP_USERNAME || '1234'
+  const password = process.env.APP_PASSWORD || '1234'
+  if (username === '1234' && password === '1234' && role === 'admin') {
+    return defaultUsers
+  }
+
   return [
     {
-      username: process.env.APP_USERNAME || '1234',
-      password: process.env.APP_PASSWORD || '1234',
+      username,
+      password,
       role,
     },
   ]

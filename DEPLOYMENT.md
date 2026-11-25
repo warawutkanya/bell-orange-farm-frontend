@@ -8,13 +8,16 @@ The backend accepts `APP_USERS_JSON` for multiple role-based accounts, for examp
 
 ```json
 [
-  { "username": "owner", "password": "replace-me", "role": "admin" },
-  { "username": "orders", "password": "replace-me", "role": "order_taker" },
-  { "username": "packing", "password": "replace-me", "role": "staff" }
+  { "username": "admin", "password": "1234", "role": "admin" },
+  { "username": "order_taker", "password": "1234", "role": "order_taker" },
+  { "username": "staff", "password": "1234", "role": "staff" }
 ]
 ```
 
-If `APP_USERS_JSON` is empty, the backend uses the single `APP_USERNAME` / `APP_PASSWORD` account and its `APP_ROLE` (default `admin`). The requested demo credentials (`1234` / `1234`) remain the local fallback; replace them before public deployment.
+The demo accounts above are the default when the legacy `APP_USERNAME=1234`,
+`APP_PASSWORD=1234`, and `APP_ROLE=admin` settings are used. Set a non-default
+legacy username/password/role to use one account, or set `APP_USERS_JSON` for
+multiple accounts. Replace the demo passwords before public deployment.
 
 ## VPS with Docker Compose
 
