@@ -19,7 +19,11 @@ let finalMetrics
 async function login(username) {
   await page.getByLabel('ชื่อผู้ใช้').fill(username)
   await page.getByLabel('รหัสผ่าน').fill('1234')
+  const alertPromise = page.waitForEvent('dialog')
   await page.getByRole('button', { name: 'เข้าสู่ระบบ' }).click()
+  const alert = await alertPromise
+  expect(alert.message()).toContain(username)
+  await alert.accept()
   await expect(page.getByRole('button', { name: 'ออกจากระบบ' })).toBeVisible()
 }
 
@@ -275,10 +279,13 @@ test.describe.serial('Orange Farm full-system browser E2E', () => {
     await login('order_taker')
     await expect(page).toHaveURL(/\/system\/settings$|\/monitor\/tv$|\/orders\/intake$/)
     let navigation = await expandSidebar()
-    await expect(navigation.getByRole('link')).toHaveCount(14)
+    await expect(navigation.getByRole('link')).toHaveCount(19)
 
     await page.goto(`${baseURL}/finance/apar`)
-    await expect(page).toHaveURL(/\/orders\/intake$/)
+    await expect(page).toHaveURL(/\/finance\/apar$/)
+    await expect(
+      page.locator('.page-content').getByRole('heading', { name: 'ลูกหนี้และเจ้าหนี้' }),
+    ).toBeVisible()
     await visit('/orders/intake', 'รับออเดอร์')
     initialStock = await getFarmData()
     const wholesaleToday = futureDateKey(0)
@@ -382,9 +389,12 @@ test.describe.serial('Orange Farm full-system browser E2E', () => {
     await logout()
     await login('staff')
     let navigation = await expandSidebar()
-    await expect(navigation.getByRole('link')).toHaveCount(12)
+    await expect(navigation.getByRole('link')).toHaveCount(19)
     await page.goto(`${baseURL}/products/catalog`)
-    await expect(page).toHaveURL(/\/monitor\/tv$/)
+    await expect(page).toHaveURL(/\/products\/catalog$/)
+    await expect(
+      page.locator('.page-content').getByRole('heading', { name: 'แคตตาล็อกสินค้า' }),
+    ).toBeVisible()
 
     await visit('/monitor/tv', 'สถานะการจัดออเดอร์')
     await expect(page.locator('.tv-monitor-column')).toHaveCount(3)

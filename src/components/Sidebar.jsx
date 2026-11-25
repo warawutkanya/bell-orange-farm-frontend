@@ -1,12 +1,12 @@
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import { pageGroups, roleLabels } from '../navigation/pages.js'
+import { canAccessPage, pageGroups, roleLabels } from '../navigation/pages.js'
 
 function Sidebar({ role }) {
   const { pathname } = useLocation()
   const visibleGroups = pageGroups
     .map((group) => ({
       ...group,
-      pages: group.pages.filter((page) => page.roles.includes(role)),
+      pages: group.pages.filter((page) => canAccessPage(role, page)),
     }))
     .filter((group) => group.pages.length > 0)
 

@@ -12,13 +12,11 @@ test('defines all 19 pages and valid landing routes', () => {
   }
 })
 
-test('limits each role to its permitted work categories', () => {
-  const pageAt = (path) => appPages.find((page) => page.path === path)
-
-  assert.equal(canAccessPage('admin', pageAt('/finance/sales')), true)
-  assert.equal(canAccessPage('order_taker', pageAt('/orders/intake')), true)
-  assert.equal(canAccessPage('order_taker', pageAt('/system/settings')), true)
-  assert.equal(canAccessPage('order_taker', pageAt('/products/catalog')), false)
-  assert.equal(canAccessPage('staff', pageAt('/warehouse/stock')), true)
-  assert.equal(canAccessPage('staff', pageAt('/system/customers')), false)
+test('temporarily allows every valid role to access every frontend page', () => {
+  for (const role of roles) {
+    for (const page of appPages) {
+      assert.equal(canAccessPage(role, page), true)
+    }
+  }
+  assert.equal(canAccessPage('unknown', appPages[0]), false)
 })
