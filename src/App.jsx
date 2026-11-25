@@ -32,6 +32,12 @@ import {
 } from './navigation/pages.js'
 import './App.css'
 
+// ใน import จาก 'react-router-dom' เพิ่ม useNavigate
+const navigate = useNavigate()
+
+// ใน handleLogin หลัง setAuthStatus('authenticated'):
+navigate(homePathByRole[session.role], { replace: true })
+
 const implementedViews = {
   TvMonitorView,
   PackingBoardView,

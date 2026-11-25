@@ -197,7 +197,6 @@ export function isValidRole(role) {
   return roles.includes(role)
 }
 
-// Temporary testing bypass: every authenticated role can open every frontend page.
-export function canAccessPage(role) {
-  return isValidRole(role)
+export function canAccessPage(role, page) {
+  return isValidRole(role) && Array.isArray(page?.roles) && page.roles.includes(role)
 }
