@@ -19,11 +19,7 @@ let finalMetrics
 async function login(username) {
   await page.getByLabel('ชื่อผู้ใช้').fill(username)
   await page.getByLabel('รหัสผ่าน').fill('1234')
-  const alertPromise = page.waitForEvent('dialog')
   await page.getByRole('button', { name: 'เข้าสู่ระบบ' }).click()
-  const alert = await alertPromise
-  expect(alert.message()).toContain(username)
-  await alert.accept()
   await expect(page.getByRole('button', { name: 'ออกจากระบบ' })).toBeVisible()
 }
 

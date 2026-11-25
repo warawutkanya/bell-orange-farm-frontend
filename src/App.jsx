@@ -29,7 +29,6 @@ import {
   appPages,
   homePathByRole,
   isValidRole,
-  roleLabels,
 } from './navigation/pages.js'
 import './App.css'
 
@@ -135,7 +134,6 @@ function AppContent() {
 
     setUserRole(session.role)
     setAuthStatus('authenticated')
-    window.alert(`เข้าสู่ระบบด้วย role: ${roleLabels[session.role]} (${session.role})`)
     return true
   }
 
