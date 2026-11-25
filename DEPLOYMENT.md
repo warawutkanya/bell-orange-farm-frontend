@@ -14,10 +14,10 @@ The backend accepts `APP_USERS_JSON` for multiple role-based accounts, for examp
 ]
 ```
 
-The demo accounts above are the default when the legacy `APP_USERNAME=1234`,
-`APP_PASSWORD=1234`, and `APP_ROLE=admin` settings are used. Set a non-default
-legacy username/password/role to use one account, or set `APP_USERS_JSON` for
-multiple accounts. Replace the demo passwords before public deployment.
+The backend includes these demo accounts by default. `APP_USERS_JSON` adds
+configured accounts; if a configured username matches a demo account, the
+configured entry replaces that demo account. Replace the demo passwords before
+public deployment.
 
 ## VPS with Docker Compose
 

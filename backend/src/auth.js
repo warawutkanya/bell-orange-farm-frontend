@@ -52,7 +52,11 @@ function getConfiguredUsers() {
       throw new Error('APP_USERS_JSON ต้องมีชื่อผู้ใช้ รหัสผ่าน และ role ที่ถูกต้อง')
     }
 
-    return users
+    const configuredUsernames = new Set(users.map((user) => user.username))
+    return [
+      ...defaultUsers.filter((user) => !configuredUsernames.has(user.username)),
+      ...users,
+    ]
   }
 
   const role = process.env.APP_ROLE || 'admin'

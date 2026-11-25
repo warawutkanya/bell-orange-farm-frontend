@@ -111,17 +111,34 @@ test('authenticates the three default demo users with their configured roles', (
 test('supports separately configured users for each role', () => {
   const previousUsers = process.env.APP_USERS_JSON
   process.env.APP_USERS_JSON = JSON.stringify([
+    { username: 'admin', password: 'custom-admin-secret', role: 'admin' },
     { username: 'operator', password: 'order-secret', role: 'order_taker' },
     { username: 'packer', password: 'staff-secret', role: 'staff' },
   ])
 
   try {
     assert.deepEqual(
+      authenticateCredentials({ username: 'admin', password: 'custom-admin-secret' }),
+      { role: 'admin' },
+    )
+    assert.equal(
+      authenticateCredentials({ username: 'admin', password: '1234' }),
+      null,
+    )
+    assert.deepEqual(
       authenticateCredentials({ username: 'operator', password: 'order-secret' }),
       { role: 'order_taker' },
     )
     assert.deepEqual(
       authenticateCredentials({ username: 'packer', password: 'staff-secret' }),
+      { role: 'staff' },
+    )
+    assert.deepEqual(
+      authenticateCredentials({ username: 'order_taker', password: '1234' }),
+      { role: 'order_taker' },
+    )
+    assert.deepEqual(
+      authenticateCredentials({ username: 'staff', password: '1234' }),
       { role: 'staff' },
     )
   } finally {
