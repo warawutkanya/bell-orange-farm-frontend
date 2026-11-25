@@ -77,6 +77,15 @@ test('authenticates the three default demo users with their configured roles', (
       authenticateCredentials({ username: 'staff', password: '1234' }),
       { role: 'staff' },
     )
+    process.env.APP_ROLE = 'staff'
+    assert.deepEqual(
+      authenticateCredentials({ username: 'admin', password: '1234' }),
+      { role: 'admin' },
+    )
+    assert.deepEqual(
+      authenticateCredentials({ username: '1234', password: '1234' }),
+      { role: 'staff' },
+    )
     assert.equal(
       authenticateCredentials({ username: 'order_taker', password: 'wrong' }),
       null,

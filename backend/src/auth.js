@@ -66,8 +66,15 @@ function getConfiguredUsers() {
 
   const username = process.env.APP_USERNAME || '1234'
   const password = process.env.APP_PASSWORD || '1234'
-  if (username === '1234' && password === '1234' && role === 'admin') {
-    return defaultUsers
+  if (username === '1234' && password === '1234') {
+    return [
+      ...defaultUsers,
+      {
+        username,
+        password,
+        role,
+      },
+    ]
   }
 
   return [
