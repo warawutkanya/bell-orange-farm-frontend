@@ -151,7 +151,7 @@ test.describe.serial('Orange Farm full-system browser E2E', () => {
   test('Admin: clears old browser data, configures master data, product/pricing, and opens all 19 pages', async () => {
     await page.goto(baseURL)
     await login('admin')
-    await expect(page).toHaveURL(/\/monitor\/tv$/)
+    await expect(page).toHaveURL(/\/finance\/sales$/)
 
     await page.waitForFunction((key) => localStorage.getItem(key) !== null, storageKey)
     const seed = await getFarmData()
@@ -268,20 +268,21 @@ test.describe.serial('Orange Farm full-system browser E2E', () => {
     for (const [path, heading] of pages) {
       await visit(path, heading)
     }
+    await visit('/warehouse/stock', 'ภาพรวมสต็อก')
+    await expect(page.getByRole('button', { name: 'รับคืน' }).first()).toBeVisible()
   })
 
-  test('Order Taker: creates wholesale, TikTok, and preorder bills; prints, transfers, claims, and searches archive', async () => {
+  test('Order Taker: creates wholesale, TikTok, and preorder bills; prints and claims', async () => {
     await logout()
     await login('order_taker')
-    await expect(page).toHaveURL(/\/system\/settings$|\/monitor\/tv$|\/orders\/intake$/)
+    await expect(page).toHaveURL(/\/orders\/intake$/)
     let navigation = await expandSidebar()
-    await expect(navigation.getByRole('link')).toHaveCount(19)
+    await expect(navigation.getByRole('link')).toHaveCount(8)
 
+    await visit('/warehouse/stock', 'ภาพรวมสต็อก')
+    await expect(page.getByRole('button', { name: 'รับคืน' })).toHaveCount(0)
     await page.goto(`${baseURL}/finance/apar`)
-    await expect(page).toHaveURL(/\/finance\/apar$/)
-    await expect(
-      page.locator('.page-content').getByRole('heading', { name: 'ลูกหนี้และเจ้าหนี้' }),
-    ).toBeVisible()
+    await expect(page).toHaveURL(/\/orders\/intake$/)
     await visit('/orders/intake', 'รับออเดอร์')
     initialStock = await getFarmData()
     const wholesaleToday = futureDateKey(0)
@@ -348,15 +349,6 @@ test.describe.serial('Orange Farm full-system browser E2E', () => {
     hiaSeedOrderId = initialStock.orders.find(
       (order) => order.customerId === 'CUS-001',
     ).id
-    await visit('/orders/transfer', 'โยกส้มระหว่างบิล')
-    await page.getByLabel('บิลต้นทาง').selectOption(hiaSeedOrderId)
-    await page.getByLabel('น้ำหนักส้มที่โยก (กก.)').fill('10')
-    await page.getByRole('radio', { name: 'สาขาร้านราดหน้า' }).check()
-    await page.getByRole('button', { name: 'บันทึกการโยก' }).click()
-    await expect(page.locator('.orders-success')).toContainText('โยกส้ม 10 กก.')
-    await expect(page.getByRole('row').filter({ hasText: hiaSeedOrderId })).toContainText(
-      '10 กก.',
-    )
 
     await visit('/orders/claims', 'แจ้งเคลมสินค้า')
     await page.getByLabel('เลขบิล / ลูกค้า').selectOption(hiaSeedOrderId)
@@ -374,23 +366,17 @@ test.describe.serial('Orange Farm full-system browser E2E', () => {
     await claimRow.getByRole('button', { name: 'ดำเนินการปิดเคลม' }).click()
     await expect(claimRow).toContainText('ตัดสต็อก')
 
-    await visit('/orders/archive', 'ประวัติบิลย้อนหลัง')
-    await page.getByLabel('ค้นหาตามช่วงเวลา').selectOption('month')
-    await page.getByLabel('เดือน').fill(futureDateKey(0).slice(0, 7))
-    await expect(page.getByRole('row').filter({ hasText: wholesaleOrderId })).toBeVisible()
-    await expect(page.getByRole('row').filter({ hasText: tiktokOrderId })).toBeVisible()
+    await page.goto(`${baseURL}/orders/archive`)
+    await expect(page).toHaveURL(/\/orders\/intake$/)
   })
 
-  test('Staff: advances TV work, checks five channels, receives orchard stock, returns baskets, and audits inventory', async () => {
+  test('Staff: advances TV work, transfers remaining oranges, and is restricted from admin pages', async () => {
     await logout()
     await login('staff')
     let navigation = await expandSidebar()
-    await expect(navigation.getByRole('link')).toHaveCount(19)
+    await expect(navigation.getByRole('link')).toHaveCount(8)
     await page.goto(`${baseURL}/products/catalog`)
-    await expect(page).toHaveURL(/\/products\/catalog$/)
-    await expect(
-      page.locator('.page-content').getByRole('heading', { name: 'แคตตาล็อกสินค้า' }),
-    ).toBeVisible()
+    await expect(page).toHaveURL(/\/monitor\/tv$/)
 
     await visit('/monitor/tv', 'สถานะการจัดออเดอร์')
     await expect(page.locator('.tv-monitor-column')).toHaveCount(3)
@@ -411,6 +397,22 @@ test.describe.serial('Orange Farm full-system browser E2E', () => {
     for (const channel of baseChannels) {
       await expect(page.getByText(channel, { exact: true })).toBeVisible()
     }
+    await visit('/warehouse/stock', 'ภาพรวมสต็อก')
+    await expect(page.getByRole('button', { name: 'รับคืน' })).toHaveCount(0)
+
+    await visit('/orders/transfer', 'โยกส้มระหว่างบิล')
+    await page.getByLabel('บิลต้นทาง').selectOption(hiaSeedOrderId)
+    await page.getByLabel('น้ำหนักส้มที่โยก (กก.)').fill('10')
+    await page.getByRole('radio', { name: 'สาขาร้านราดหน้า' }).check()
+    await page.getByRole('button', { name: 'บันทึกการโยก' }).click()
+    await expect(page.locator('.orders-success')).toContainText('โยกส้ม 10 กก.')
+
+    await page.goto(`${baseURL}/orders/archive`)
+    await expect(page).toHaveURL(/\/monitor\/tv$/)
+
+    await logout()
+    await login('admin')
+
     const beforeReceiving = await getFarmData()
     await visit('/warehouse/receiving', 'รับส้มเข้าคลัง')
     for (const [grade, quantity] of Object.entries({

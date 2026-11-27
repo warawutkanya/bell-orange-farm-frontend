@@ -178,7 +178,9 @@ function AppContent() {
             <Route path="/admin" element={<Navigate to={homePathByRole[userRole]} replace />} />
             {appPages.map((page) => {
               const View = implementedViews[page.view]
-              const pageElement = View ? <View /> : <PlaceholderPage page={page} />
+              const pageElement = View
+                ? <View role={userRole} />
+                : <PlaceholderPage page={page} />
 
               return (
                 <Route

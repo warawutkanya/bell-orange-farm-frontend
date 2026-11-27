@@ -3,7 +3,7 @@ import { getTodayDateKey } from '../../context/orangeFarmState.js'
 import { useOrangeFarm } from '../../context/useOrangeFarm.js'
 import '../erp.css'
 
-function StockOverviewView() {
+function StockOverviewView({ role }) {
   const {
     orangeKgStock,
     boxStock,
@@ -23,6 +23,7 @@ function StockOverviewView() {
     label: key === 'juicing' ? 'ส้มคั้น' : `เบอร์ ${key}`,
   }))
   const boxLabels = masterData.boxTypes.map((key) => ({ key, label: key }))
+  const canReceiveBaskets = role === 'admin'
 
   function recordBasketReturn(basket) {
     setError('')
@@ -147,7 +148,7 @@ function StockOverviewView() {
           <div className="erp-table-wrap">
             <table className="erp-table">
               <thead>
-                <tr><th>ลูกค้า / รถสวน</th><th>ค้าง (ใบ)</th><th>เคลื่อนไหวล่าสุด</th><th>รับคืน</th></tr>
+                <tr><th>ลูกค้า / รถสวน</th><th>ค้าง (ใบ)</th><th>เคลื่อนไหวล่าสุด</th><th>{canReceiveBaskets ? 'รับคืน' : 'สิทธิ์'}</th></tr>
               </thead>
               <tbody>
                 {baskets.map((basket) => (
@@ -156,27 +157,29 @@ function StockOverviewView() {
                     <td>{basket.quantityOutstanding}</td>
                     <td>{basket.lastMovement}</td>
                     <td>
-                      <div className="erp-inline">
-                        <input
-                          className="erp-input"
-                          aria-label={`จำนวนตะกร้าคืนจาก ${basket.customer}`}
-                          type="number"
-                          min="1"
-                          max={basket.quantityOutstanding}
-                          value={returnQty[basket.id] ?? ''}
-                          onChange={(event) =>
-                            setReturnQty((current) => ({ ...current, [basket.id]: event.target.value }))
-                          }
-                        />
-                        <button
-                          className="secondary-button"
-                          type="button"
-                          disabled={basket.quantityOutstanding <= 0}
-                          onClick={() => recordBasketReturn(basket)}
-                        >
-                          รับคืน
-                        </button>
-                      </div>
+                      {canReceiveBaskets ? (
+                        <div className="erp-inline">
+                          <input
+                            className="erp-input"
+                            aria-label={`จำนวนตะกร้าคืนจาก ${basket.customer}`}
+                            type="number"
+                            min="1"
+                            max={basket.quantityOutstanding}
+                            value={returnQty[basket.id] ?? ''}
+                            onChange={(event) =>
+                              setReturnQty((current) => ({ ...current, [basket.id]: event.target.value }))
+                            }
+                          />
+                          <button
+                            className="secondary-button"
+                            type="button"
+                            disabled={basket.quantityOutstanding <= 0}
+                            onClick={() => recordBasketReturn(basket)}
+                          >
+                            รับคืน
+                          </button>
+                        </div>
+                      ) : 'ดูอย่างเดียว'}
                     </td>
                   </tr>
                 ))}

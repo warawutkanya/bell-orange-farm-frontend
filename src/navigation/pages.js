@@ -7,7 +7,8 @@ export const roleLabels = {
 }
 
 const allRoles = ['admin', 'order_taker', 'staff']
-const orderRoles = ['admin', 'order_taker', 'staff']
+const orderRoles = allRoles
+const staffRoles = ['admin', 'staff']
 const systemRoles = ['admin', 'order_taker']
 const adminOnly = ['admin']
 
@@ -61,7 +62,7 @@ export const pageGroups = [
         path: '/orders/transfer',
         title: 'โยกส้มระหว่างบิล',
         view: 'TransferView',
-        roles: orderRoles,
+        roles: staffRoles,
         description: 'โยกสินค้าระหว่างบิลหรือส่งเข้าสาขาร้านราดหน้า',
       },
       {
@@ -75,7 +76,7 @@ export const pageGroups = [
         path: '/orders/archive',
         title: 'ประวัติบิล',
         view: 'OrderArchiveView',
-        roles: orderRoles,
+        roles: adminOnly,
         description: 'ค้นหาบิลย้อนหลังตามวันที่ เดือน และปี',
       },
     ],
@@ -88,28 +89,28 @@ export const pageGroups = [
         path: '/warehouse/stock',
         title: 'ภาพรวมสต็อก',
         view: 'StockOverviewView',
-        roles: orderRoles,
+        roles: allRoles,
         description: 'ดูสต็อกส้ม กล่องเปล่า และตะกร้าหมุนเวียนค้าง',
       },
       {
         path: '/warehouse/receiving',
         title: 'รับส้มเข้าคลัง',
         view: 'LotReceivingView',
-        roles: orderRoles,
+        roles: adminOnly,
         description: 'บันทึกรับส้มตามล็อต ต้นทุน และอายุตามวันรับเข้า',
       },
       {
         path: '/warehouse/outbound',
         title: 'ส่งออกและคืนตะกร้า',
         view: 'OutboundReturnView',
-        roles: orderRoles,
+        roles: adminOnly,
         description: 'บันทึกส่งออกนอกระบบและคืนตะกร้ารถสวน',
       },
       {
         path: '/warehouse/audit',
         title: 'ตรวจนับสต็อก',
         view: 'StockAuditView',
-        roles: orderRoles,
+        roles: adminOnly,
         description: 'เทียบยอดนับจริงกับระบบและบันทึกผลต่าง',
       },
     ],
@@ -176,7 +177,7 @@ export const pageGroups = [
         path: '/system/settings',
         title: 'ตั้งค่าระบบ',
         view: 'SettingsView',
-        roles: systemRoles,
+        roles: adminOnly,
         description: 'จัดการข้อมูลหลักและการตั้งค่าระบบ',
       },
     ],
@@ -188,7 +189,7 @@ export const appPages = pageGroups.flatMap((group) =>
 )
 
 export const homePathByRole = {
-  admin: '/monitor/tv',
+  admin: '/finance/sales',
   order_taker: '/orders/intake',
   staff: '/monitor/tv',
 }
