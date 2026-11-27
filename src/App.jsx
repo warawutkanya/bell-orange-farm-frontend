@@ -31,6 +31,7 @@ import {
   homePathByRole,
   isValidRole,
 } from './navigation/pages.js'
+import { ApiTimeoutError, fetchWithTimeout } from './api/fetchWithTimeout.js'
 import './App.css'
 
 const implementedViews = {
@@ -139,19 +140,26 @@ function AuthenticatedAppShell({ userRole, pageTitle, onLogout }) {
 
 function AppContent() {
   const [authStatus, setAuthStatus] = useState('checking')
+  const [authError, setAuthError] = useState('')
+  const [authAttempt, setAuthAttempt] = useState(0)
   const [userRole, setUserRole] = useState(null)
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const pageTitle = appPages.find((page) => page.path === pathname)?.title || 'ระบบจัดการสวนส้ม'
 
   useEffect(() => {
+    const controller = new AbortController()
     let isCurrent = true
 
-    fetch('/api/auth/session')
+    fetchWithTimeout('/api/auth/session', {
+      cache: 'no-store',
+      signal: controller.signal,
+    })
       .then(async (response) => {
         if (response.status === 401) {
           if (isCurrent) {
             setUserRole(null)
+            setAuthError('')
             setAuthStatus('unauthenticated')
           }
           return
@@ -168,71 +176,97 @@ function AppContent() {
 
         if (isCurrent) {
           setUserRole(session.role)
+          setAuthError('')
           setAuthStatus('authenticated')
         }
       })
       .catch((error) => {
-        console.error('[Orange Farm Auth] Failed to verify the session.', error)
-        if (isCurrent) {
-          setUserRole(null)
-          setAuthStatus('unauthenticated')
+        if (!isCurrent || error.name === 'AbortError') {
+          return
         }
+        console.error('[Orange Farm Auth] Failed to verify the session.', error)
+        setUserRole(null)
+        setAuthError(
+          error instanceof ApiTimeoutError
+            ? error.message
+            : 'เชื่อมต่อ Backend ไม่ได้ กรุณาตรวจสอบสถานะระบบ',
+        )
+        setAuthStatus('error')
       })
 
     return () => {
       isCurrent = false
+      controller.abort()
     }
-  }, [])
+  }, [authAttempt])
+
+  function retryAuthCheck() {
+    setAuthError('')
+    setAuthStatus('checking')
+    setAuthAttempt((attempt) => attempt + 1)
+  }
 
   async function handleLogin(username, password) {
-    let response
     try {
-      response = await fetch('/api/auth/login', {
+      const response = await fetchWithTimeout('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username, password }),
       })
-    } catch (error) {
-      throw new Error('เชื่อมต่อระบบเข้าสู่ระบบไม่ได้ กรุณาลองใหม่', { cause: error })
-    }
 
-    if (response.status === 401) {
-      return false
-    }
-
-    if (!response.ok) {
-      const contentType = response.headers.get('content-type') || ''
-      let responseData = null
-      if (contentType.toLowerCase().includes('application/json')) {
-        responseData = await response.json()
+      if (response.status === 401) {
+        setAuthError('')
+        setAuthStatus('unauthenticated')
+        return false
       }
-      throw new Error(
-        responseData?.error || `ระบบเข้าสู่ระบบตอบกลับสถานะ HTTP ${response.status}`,
-      )
-    }
 
-    const session = await response.json()
-    if (!isValidRole(session.role)) {
-      throw new Error('บัญชีนี้ไม่มีสิทธิ์การใช้งานที่ถูกต้อง')
-    }
+      if (!response.ok) {
+        const contentType = response.headers.get('content-type') || ''
+        let responseData = null
+        if (contentType.toLowerCase().includes('application/json')) {
+          responseData = await response.json()
+        }
+        throw new Error(
+          responseData?.error || `ระบบเข้าสู่ระบบตอบกลับสถานะ HTTP ${response.status}`,
+        )
+      }
 
-    setUserRole(session.role)
-    setAuthStatus('authenticated')
-    navigate(homePathByRole[session.role], { replace: true })
-    return true
+      const session = await response.json()
+      if (!isValidRole(session.role)) {
+        throw new Error('บัญชีนี้ไม่มีสิทธิ์การใช้งานที่ถูกต้อง')
+      }
+
+      setAuthError('')
+      setUserRole(session.role)
+      setAuthStatus('authenticated')
+      navigate(homePathByRole[session.role], { replace: true })
+      return true
+    } catch (error) {
+      const message = error instanceof ApiTimeoutError
+        ? error.message
+        : error instanceof TypeError
+          ? 'เชื่อมต่อ Backend ไม่ได้ กรุณาตรวจสอบสถานะระบบ'
+          : error.message
+      setAuthError(message)
+      setAuthStatus('error')
+      throw new Error(message, { cause: error })
+    }
   }
 
   async function handleLogout() {
-    let response
     try {
-      response = await fetch('/api/auth/logout', { method: 'POST' })
+      const response = await fetchWithTimeout('/api/auth/logout', { method: 'POST' })
+      if (!response.ok) {
+        throw new Error(`ออกจากระบบไม่สำเร็จ (HTTP ${response.status})`)
+      }
     } catch (error) {
-      throw new Error('เชื่อมต่อระบบเพื่อออกจากระบบไม่ได้ กรุณาลองใหม่', { cause: error })
-    }
-    if (!response.ok) {
-      throw new Error(`ออกจากระบบไม่สำเร็จ (HTTP ${response.status})`)
+      const message = error instanceof ApiTimeoutError
+        ? error.message
+        : 'เชื่อมต่อระบบเพื่อออกจากระบบไม่ได้ กรุณาลองใหม่'
+      throw new Error(message, { cause: error })
     }
     setUserRole(null)
+    setAuthError('')
     setAuthStatus('unauthenticated')
   }
 
@@ -247,7 +281,13 @@ function AppContent() {
   }
 
   if (authStatus !== 'authenticated') {
-    return <Login onLogin={handleLogin} />
+    return (
+      <Login
+        onLogin={handleLogin}
+        statusMessage={authError}
+        onRetry={retryAuthCheck}
+      />
+    )
   }
 
   return (

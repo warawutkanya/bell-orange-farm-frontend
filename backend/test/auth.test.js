@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
+import process from 'node:process'
 import test from 'node:test'
 import {
   authenticateCredentials,
   createSession,
   getAuthenticatedUser,
   hashPassword,
+  setSessionCookie,
   verifyPassword,
 } from '../src/auth.js'
 
@@ -83,4 +85,28 @@ test('persists only a hash of the session token and loads the database session',
   assert.notEqual(insertedValues[2], token)
   assert.equal(user.role, 'order_taker')
   assert.equal(user.id, 'USR-2')
+})
+
+test('sets a secure host-only session cookie for production reverse proxies', () => {
+  const originalEnvironment = process.env.NODE_ENV
+  const headers = {}
+  process.env.NODE_ENV = 'production'
+  try {
+    setSessionCookie({
+      setHeader(name, value) {
+        headers[name] = value
+      },
+    }, 'session-token')
+  } finally {
+    if (originalEnvironment === undefined) {
+      delete process.env.NODE_ENV
+    } else {
+      process.env.NODE_ENV = originalEnvironment
+    }
+  }
+
+  assert.equal(
+    headers['Set-Cookie'],
+    'orange_farm_session=session-token; HttpOnly; SameSite=Lax; Path=/; Max-Age=86400; Secure',
+  )
 })

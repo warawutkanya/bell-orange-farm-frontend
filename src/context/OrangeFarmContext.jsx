@@ -8,6 +8,7 @@ import {
 import { applyOrderBroadcast, isOrderBroadcast } from './orderSync.js'
 import { applyOrderTotalsDelta } from './customerOrderTotals.js'
 import { createInitialData } from './orangeFarmInitialData.js'
+import { fetchWithTimeout } from '../api/fetchWithTimeout.js'
 
 export function OrangeFarmProvider({ children }) {
   const broadcastChannelRef = useRef(null)
@@ -58,7 +59,7 @@ export function OrangeFarmProvider({ children }) {
 
     const controller = new AbortController()
     let active = true
-    fetch('/api/state', { cache: 'no-store', signal: controller.signal })
+    fetchWithTimeout('/api/state', { cache: 'no-store', signal: controller.signal })
       .then(async (response) => {
         const payload = response.headers.get('content-type')?.includes('application/json')
           ? await response.json()
@@ -121,7 +122,7 @@ export function OrangeFarmProvider({ children }) {
           }
 
           setApiSyncStatus('saving')
-          const response = await fetch('/api/state', {
+          const response = await fetchWithTimeout('/api/state', {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -133,7 +134,7 @@ export function OrangeFarmProvider({ children }) {
             ? await response.json()
             : null
           if (response.status === 409) {
-            const latestResponse = await fetch('/api/state', { cache: 'no-store' })
+            const latestResponse = await fetchWithTimeout('/api/state', { cache: 'no-store' })
             const latestPayload = latestResponse.headers
               .get('content-type')
               ?.includes('application/json')
@@ -211,7 +212,7 @@ export function OrangeFarmProvider({ children }) {
   )
 
   const refreshRemoteState = useCallback(async () => {
-    const response = await fetch('/api/state', { cache: 'no-store' })
+    const response = await fetchWithTimeout('/api/state', { cache: 'no-store' })
     const payload = response.headers.get('content-type')?.includes('application/json')
       ? await response.json()
       : null
@@ -227,7 +228,7 @@ export function OrangeFarmProvider({ children }) {
   }, [])
 
   const createUser = useCallback(async (user) => {
-    const response = await fetch('/api/users', {
+    const response = await fetchWithTimeout('/api/users', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(user),
@@ -254,7 +255,7 @@ export function OrangeFarmProvider({ children }) {
 
     async function probeRealtime() {
       try {
-        const response = await fetch('/api/health', { cache: 'no-store' })
+        const response = await fetchWithTimeout('/api/health', { cache: 'no-store' })
         const health = response.headers.get('content-type')?.includes('application/json')
           ? await response.json()
           : null

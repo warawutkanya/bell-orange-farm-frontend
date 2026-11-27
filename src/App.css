@@ -96,6 +96,29 @@
   opacity: 0.75;
 }
 
+.login-retry-button {
+  min-height: 38px;
+  margin-top: 12px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-strong);
+  background: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.login-retry-button:hover {
+  background: #f9fafb;
+}
+
+.login-retry-button:disabled {
+  cursor: wait;
+  opacity: 0.75;
+}
+
 .sidebar {
   width: 276px;
   flex: 0 0 276px;

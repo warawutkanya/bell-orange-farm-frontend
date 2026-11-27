@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-function Login({ onLogin }) {
+function Login({ onLogin, statusMessage = '', onRetry }) {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -28,6 +28,21 @@ function Login({ onLogin }) {
         <div className="login-form-panel">
           <p className="login-eyebrow">ระบบจัดการสวนส้ม</p>
           <h1>เข้าสู่ระบบ</h1>
+          {statusMessage && (
+            <p className="login-error" role="alert">
+              {statusMessage}
+            </p>
+          )}
+          {statusMessage && onRetry && (
+            <button
+              className="login-retry-button"
+              type="button"
+              onClick={onRetry}
+              disabled={isSubmitting}
+            >
+              ลองเชื่อมต่อใหม่
+            </button>
+          )}
 
           <form className="login-form" onSubmit={handleSubmit}>
             <label htmlFor="login-username">ชื่อผู้ใช้</label>

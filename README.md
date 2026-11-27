@@ -24,11 +24,15 @@ For a deployed backend, set `PORT=3000`, the TiDB variables above,
 `APP_USERS_JSON` (initial credentials for all three roles), and
 `CORS_ORIGINS` in the hosting provider's secret environment. Run
 `npm run migrate && npm run seed` as the release/deployment command and
-`npm start` as the service command. `TIDB_SSL_CA_PATH` is optional when the
-provider requires a custom CA certificate. Configure the frontend host to
+`npm start` as the service command. For Render's Docker web service, use the
+repository root as the build context, `backend/Dockerfile` as the Dockerfile,
+and `/api/health` as the health-check path. `TIDB_SSL_CA_PATH` is optional when
+the provider requires a custom CA certificate. Configure the frontend host to
 rewrite `/api/*` to the backend; the frontend and backend must share the
 browser-visible origin for session cookies, and the hosting proxy must support
-WebSockets for `/api/events`.
+WebSockets for `/api/events`. In production, the backend issues a host-only,
+`HttpOnly`, `Secure`, `SameSite=Lax` session cookie so the same-origin Vercel
+rewrite can forward it without setting a cookie domain.
 
 ## Backend endpoints
 

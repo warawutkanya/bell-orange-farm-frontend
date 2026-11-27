@@ -21,6 +21,7 @@ let websocketConnectionCount = 0
 let farmApiState
 let farmApiRevision = 1
 let e2eDate
+let hangAuthSessionRequest = false
 
 async function login(username) {
   await page.getByLabel('ชื่อผู้ใช้').fill(username)
@@ -126,6 +127,10 @@ test.describe.serial('Orange Farm full-system browser E2E', () => {
       }
     })
     await context.route('**/api/auth/session', async (route) => {
+      if (hangAuthSessionRequest) {
+        await new Promise(() => {})
+        return
+      }
       const cookie = route.request().headers().cookie || ''
       const role = cookie.match(/orange-farm-e2e-role=(admin|order_taker|staff)/)?.[1]
       if (!role) {
@@ -200,6 +205,25 @@ test.describe.serial('Orange Farm full-system browser E2E', () => {
 
   test.afterAll(async () => {
     await context?.close()
+  })
+
+  test('shows a retryable login screen when the session endpoint times out', async () => {
+    const timeoutPage = await context.newPage()
+    hangAuthSessionRequest = true
+    try {
+      await timeoutPage.goto(baseURL)
+      await expect(timeoutPage.getByRole('alert')).toContainText('Backend ไม่ตอบกลับ', {
+        timeout: 15000,
+      })
+      const retryButton = timeoutPage.getByRole('button', { name: 'ลองเชื่อมต่อใหม่' })
+      await expect(retryButton).toBeVisible()
+      hangAuthSessionRequest = false
+      await retryButton.click()
+      await expect(timeoutPage.locator('#login-username')).toBeVisible()
+    } finally {
+      hangAuthSessionRequest = false
+      await timeoutPage.close()
+    }
   })
 
   test('Admin: clears old browser data, configures master data, product/pricing, and opens all 19 pages', async () => {
