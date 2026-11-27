@@ -17,7 +17,15 @@ function getItemsSummary(order) {
   return [items, ...transfers].join(' · ')
 }
 
-function OrderTable({ orders, onAdvanceStatus, onCancel, onPrint }) {
+function OrderTable({
+  orders,
+  onAdvanceStatus,
+  onCancel,
+  onReceivePayment,
+  onTransfer,
+  onEdit,
+  onPrint,
+}) {
   if (orders.length === 0) {
     return <p className="empty-state">ไม่พบรายการออเดอร์</p>
   }
@@ -32,7 +40,9 @@ function OrderTable({ orders, onAdvanceStatus, onCancel, onPrint }) {
             <th scope="col">รายการส้ม</th>
             <th scope="col">ยอดเงิน</th>
             <th scope="col">สถานะ</th>
-            {(onAdvanceStatus || onCancel || onPrint) && <th scope="col">จัดการ</th>}
+            {(onAdvanceStatus || onCancel || onReceivePayment || onTransfer || onEdit || onPrint) && (
+              <th scope="col">จัดการ</th>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -66,7 +76,7 @@ function OrderTable({ orders, onAdvanceStatus, onCancel, onPrint }) {
                     {orderStatusLabels[order.status] || order.status}
                   </span>
                 </td>
-                {(onAdvanceStatus || onCancel || onPrint) && (
+                {(onAdvanceStatus || onCancel || onReceivePayment || onTransfer || onEdit || onPrint) && (
                   <td>
                     <div className="orders-row-actions">
                       {onAdvanceStatus && (
@@ -89,6 +99,40 @@ function OrderTable({ orders, onAdvanceStatus, onCancel, onPrint }) {
                             ยกเลิกบิล
                           </button>
                         )}
+                      {onReceivePayment &&
+                        ['credit', 'deposit'].includes(order.paymentStatus) &&
+                        Number(order.remainingDue) > 0 && (
+                          <button
+                            className="primary-button"
+                            type="button"
+                            onClick={() => onReceivePayment(order)}
+                          >
+                            รับชำระ AR
+                          </button>
+                        )}
+                      {onTransfer &&
+                        order.status === 'sent' &&
+                        ['ขายส่ง (กก.)', 'ราดหน้า'].includes(order.channel) &&
+                        Number(order.orangeKg || 0) +
+                          Number(order.transferredInKg || 0) -
+                          Number(order.transferredOutKg || 0) > 0 && (
+                          <button
+                            className="secondary-button"
+                            type="button"
+                            onClick={() => onTransfer(order)}
+                          >
+                            โยกส้ม
+                          </button>
+                        )}
+                      {onEdit && order.status !== 'cancelled' && (
+                        <button
+                          className="text-button"
+                          type="button"
+                          onClick={() => onEdit(order)}
+                        >
+                          แก้ไขบิล
+                        </button>
+                      )}
                       {onPrint && (
                         <>
                           <button

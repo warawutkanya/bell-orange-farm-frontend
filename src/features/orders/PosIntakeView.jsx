@@ -247,6 +247,7 @@ function PosIntakeView() {
         addBasketMovement({
           id: createNextRecordId('BM', basketMovements),
           basketId,
+          orderId: id,
           customer: selectedCustomer.name,
           type: 'sent-with-order',
           quantity: basketsToSend,

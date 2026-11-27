@@ -1,11 +1,14 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { getTodayDateKey } from '../../context/orangeFarmState.js'
 import { useOrangeFarm } from '../../context/useOrangeFarm.js'
+import { adminAndStaffRoles, requireRole } from '../../navigation/rolePermissions.js'
 import './orders.css'
 
-function TransferView() {
+function TransferView({ role }) {
   const { orders, setOrders, transfers, addTransfer, addOrder } = useOrangeFarm()
-  const [sourceId, setSourceId] = useState('')
+  const [searchParams] = useSearchParams()
+  const [sourceId, setSourceId] = useState(() => searchParams.get('source') || '')
   const [destinationType, setDestinationType] = useState('order')
   const [destinationId, setDestinationId] = useState('')
   const [quantity, setQuantity] = useState('')
@@ -14,7 +17,8 @@ function TransferView() {
 
   const sourceOrders = orders.filter(
     (order) =>
-      (order.status === 'ready' || order.status === 'sent') &&
+      order.status === 'sent' &&
+      ['ขายส่ง (กก.)', 'ราดหน้า'].includes(order.channel) &&
       Number(order.orangeKg || 0) +
         Number(order.transferredInKg || 0) -
         Number(order.transferredOutKg || 0) > 0,
@@ -38,6 +42,9 @@ function TransferView() {
     event.preventDefault()
     setError('')
     setSuccess('')
+    if (!requireRole(role, adminAndStaffRoles, setError)) {
+      return
+    }
     const kg = Number(quantity)
     if (!sourceOrder) {
       setError('กรุณาเลือกบิลต้นทาง')

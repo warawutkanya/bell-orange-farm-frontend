@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { getTodayDateKey } from '../../context/orangeFarmState.js'
 import { useOrangeFarm } from '../../context/useOrangeFarm.js'
+import { adminRoles, requireRole } from '../../navigation/rolePermissions.js'
 import { formatCurrency, reserveOrderStock } from '../orders/orderUtils.js'
 import '../erp.css'
 
-function OutboundReturnView() {
+function OutboundReturnView({ role }) {
   const {
     stockLots,
     orangeKgStock,
@@ -37,6 +38,9 @@ function OutboundReturnView() {
     event.preventDefault()
     setError('')
     setSuccess('')
+    if (!requireRole(role, adminRoles, setError)) {
+      return
+    }
     const kg = Number(quantity)
     if (!Number.isFinite(kg) || kg <= 0) {
       setError('กรุณาระบุน้ำหนักที่นำออกให้มากกว่า 0')
@@ -75,6 +79,9 @@ function OutboundReturnView() {
     event.preventDefault()
     setError('')
     setSuccess('')
+    if (!requireRole(role, adminRoles, setError)) {
+      return
+    }
     const count = Number(basketQuantity)
     if (!truckBaskets || !Number.isInteger(count) || count <= 0 || count > truckBaskets.quantityOutstanding) {
       setError(`จำนวนตะกร้าที่คืนต้องอยู่ระหว่าง 1 ถึง ${truckBaskets?.quantityOutstanding || 0} ใบ`)

@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { addDaysToDateKey, getTodayDateKey } from '../../context/orangeFarmState.js'
 import { useOrangeFarm } from '../../context/useOrangeFarm.js'
+import { adminRoles, requireRole } from '../../navigation/rolePermissions.js'
 import { formatCurrency } from '../orders/orderUtils.js'
 import '../erp.css'
 
-function ApArView() {
+function ApArView({ role }) {
   const {
     orders,
     setOrders,
@@ -15,6 +16,7 @@ function ApArView() {
   } = useOrangeFarm()
   const [activeTab, setActiveTab] = useState('ar')
   const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
 
   const receivables = orders.filter(
     (order) =>
@@ -25,6 +27,10 @@ function ApArView() {
   const pendingRefunds = orders.filter((order) => Number(order.refundDue || 0) > 0)
 
   function extendDueDate(order, days) {
+    setError('')
+    if (!requireRole(role, adminRoles, setError)) {
+      return
+    }
     const dueDate = addDaysToDateKey(order.dueDate || getTodayDateKey(), days)
     setOrders((current) =>
       current.map((item) => item.id === order.id ? { ...item, dueDate } : item),
@@ -33,6 +39,10 @@ function ApArView() {
   }
 
   function receivePayment(order) {
+    setError('')
+    if (!requireRole(role, adminRoles, setError)) {
+      return
+    }
     setOrders((current) =>
       current.map((item) =>
         item.id === order.id
@@ -49,6 +59,10 @@ function ApArView() {
   }
 
   function payPayable(payable) {
+    setError('')
+    if (!requireRole(role, adminRoles, setError)) {
+      return
+    }
     setPayables((current) =>
       current.map((item) =>
         item.id === payable.id
@@ -60,6 +74,10 @@ function ApArView() {
   }
 
   function processRefund(order) {
+    setError('')
+    if (!requireRole(role, adminRoles, setError)) {
+      return
+    }
     const amount = Number(order.refundDue)
     if (!Number.isFinite(amount) || amount <= 0) {
       setMessage(`ยอดคืนเงินของบิล ${order.id} ไม่ถูกต้อง`)
@@ -107,6 +125,7 @@ function ApArView() {
           คืนเงิน ({pendingRefunds.length})
         </button>
       </div>
+      {error && <p className="erp-error" role="alert">{error}</p>}
       {message && <p className="erp-success" role="status">{message}</p>}
       {activeTab === 'ar' ? (
         <section className="erp-card">

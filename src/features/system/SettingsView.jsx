@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useOrangeFarm } from '../../context/useOrangeFarm.js'
+import { adminRoles, requireRole } from '../../navigation/rolePermissions.js'
 import { roleLabels } from '../../navigation/pages.js'
 import '../erp.css'
 
@@ -9,7 +10,7 @@ const editableLists = [
   { field: 'branches', label: 'รายชื่อสาขา' },
 ]
 
-function SettingsView() {
+function SettingsView({ role }) {
   const {
     masterData,
     setMasterData,
@@ -33,6 +34,10 @@ function SettingsView() {
 
   function addOrangeGrade(event) {
     event.preventDefault()
+    setError('')
+    if (!requireRole(role, adminRoles, setError)) {
+      return
+    }
     const grade = newGrade.trim()
     if (!/^\d+$/.test(grade)) {
       setError('รหัสเบอร์ส้มต้องเป็นตัวเลข')
@@ -51,6 +56,10 @@ function SettingsView() {
   }
 
   function removeOrangeGrade(grade) {
+    setError('')
+    if (!requireRole(role, adminRoles, setError)) {
+      return
+    }
     const usedByProducts = products.some(
       (product) =>
         product.grade === grade || Number(product.gradeAllocations?.[grade] || 0) > 0,
@@ -90,6 +99,10 @@ function SettingsView() {
   }
 
   function addMasterValue(field) {
+    setError('')
+    if (!requireRole(role, adminRoles, setError)) {
+      return
+    }
     const value = (newValues[field] || '').trim()
     if (!value) {
       setError('กรุณาระบุข้อมูลก่อนเพิ่ม')
@@ -115,6 +128,10 @@ function SettingsView() {
   }
 
   function removeMasterValue(field, value) {
+    setError('')
+    if (!requireRole(role, adminRoles, setError)) {
+      return
+    }
     if (field === 'boxTypes') {
       const inUse = products.some((product) => product.boxStockKey === value)
       if (inUse || Number(boxStock[value] || 0) > 0) {
@@ -142,6 +159,10 @@ function SettingsView() {
 
   function addUser(event) {
     event.preventDefault()
+    setError('')
+    if (!requireRole(role, adminRoles, setError)) {
+      return
+    }
     const username = newUser.username.trim()
     const displayName = newUser.displayName.trim()
     if (!username || !displayName) {
@@ -168,6 +189,10 @@ function SettingsView() {
 
   function saveSyncUrl(event) {
     event.preventDefault()
+    setError('')
+    if (!requireRole(role, adminRoles, setError)) {
+      return
+    }
     setMasterData((current) => ({ ...current, syncUrl: syncUrl.trim() }))
     setSuccess('บันทึก URL Realtime Sync ใน State แล้ว')
     setError('')

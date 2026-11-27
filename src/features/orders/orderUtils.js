@@ -219,3 +219,19 @@ export function restoreReservedOrderStock(order, stockLots, orangeKgStock, boxSt
     boxStock: nextBoxStock,
   }
 }
+
+export function replaceReservedOrderStock(
+  order,
+  nextItems,
+  stockLots,
+  orangeKgStock,
+  boxStock,
+) {
+  const restored = restoreReservedOrderStock(order, stockLots, orangeKgStock, boxStock)
+  return reserveOrderStock(
+    nextItems,
+    restored.stockLots,
+    restored.orangeKgStock,
+    restored.boxStock,
+  )
+}

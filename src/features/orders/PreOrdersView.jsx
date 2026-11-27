@@ -1,23 +1,39 @@
 import { useState } from 'react'
+import { getTodayDateKey } from '../../context/orangeFarmState.js'
 import { useOrangeFarm } from '../../context/useOrangeFarm.js'
-import { formatCurrency, reserveOrderStock } from './orderUtils.js'
+import { adminRoles, requireRole } from '../../navigation/rolePermissions.js'
+import {
+  formatCurrency,
+  reserveOrderStock,
+  restoreReservedOrderStock,
+} from './orderUtils.js'
 import './orders.css'
 
-function PreOrdersView() {
+function PreOrdersView({ role }) {
   const {
     orders,
     setOrders,
+    cancelOrder: cancelOrderRecord,
     stockLots,
     orangeKgStock,
     boxStock,
     setStockLots,
     setOrangeKgStock,
     setBoxStock,
+    setCustomers,
+    baskets,
+    setBaskets,
+    basketMovements,
+    addBasketMovement,
   } = useOrangeFarm()
   const [activeTab, setActiveTab] = useState('waiting')
   const [error, setError] = useState('')
-  const waitingOrders = orders.filter((order) => order.preOrder && !order.allocated)
-  const allocatedOrders = orders.filter((order) => order.preOrder && order.allocated)
+  const waitingOrders = orders.filter(
+    (order) => order.preOrder && !order.allocated && order.status !== 'cancelled',
+  )
+  const allocatedOrders = orders.filter(
+    (order) => order.preOrder && order.allocated && order.status !== 'cancelled',
+  )
   const visibleOrders = activeTab === 'waiting' ? waitingOrders : allocatedOrders
 
   function allocateOrder(order) {
@@ -48,6 +64,101 @@ function PreOrdersView() {
         allocationError instanceof Error
           ? allocationError.message
           : 'จัดสรรสต็อกไม่สำเร็จ',
+      )
+    }
+  }
+
+  function cancelPreOrder(order) {
+    setError('')
+    if (!requireRole(role, adminRoles, setError)) {
+      return
+    }
+    if (order.status === 'sent' || order.status === 'cancelled') {
+      setError('ยกเลิกบิลนี้ไม่ได้ เนื่องจากส่งแล้วหรือถูกยกเลิกแล้ว')
+      return
+    }
+    if (!window.confirm(`ยืนยันยกเลิกพรีออเดอร์ ${order.id} และคืนสต็อกหรือไม่?`)) {
+      return
+    }
+
+    try {
+      if (order.allocated) {
+        const restored = restoreReservedOrderStock(
+          order,
+          stockLots,
+          orangeKgStock,
+          boxStock,
+        )
+        setStockLots(restored.stockLots)
+        setOrangeKgStock(restored.orangeKgStock)
+        setBoxStock(restored.boxStock)
+      }
+
+      const basketQuantity = Number(order.basketCount || 0)
+      const basket = baskets.find((item) => item.customerId === order.customerId)
+      let returnedQuantity = 0
+      if (basketQuantity > 0 && basket) {
+        returnedQuantity = Math.min(basketQuantity, Number(basket.quantityOutstanding || 0))
+        setBaskets((current) =>
+          current.map((item) =>
+            item.id === basket.id
+              ? {
+                  ...item,
+                  quantityOutstanding: Math.max(
+                    0,
+                    Number(item.quantityOutstanding || 0) - returnedQuantity,
+                  ),
+                  lastMovement: getTodayDateKey(),
+                }
+              : item,
+          ),
+        )
+        if (returnedQuantity > 0) {
+          addBasketMovement({
+            id: `BM-${String(basketMovements.length + 1).padStart(3, '0')}`,
+            basketId: basket.id,
+            customer: basket.customer,
+            type: 'cancel-order',
+            quantity: returnedQuantity,
+            date: getTodayDateKey(),
+          })
+        }
+      }
+      setCustomers((current) =>
+        current.map((customer) =>
+          customer.id === order.customerId
+            ? {
+                ...customer,
+                lifetimeOrders: Math.max(
+                  0,
+                  Number(customer.lifetimeOrders || 0) -
+                    (Number(order.totalAmount || 0) > 0 ? 1 : 0),
+                ),
+                lifetimeSales: Math.max(
+                  0,
+                  Number(customer.lifetimeSales || 0) - Number(order.totalAmount || 0),
+                ),
+                outstandingBaskets: Math.max(
+                  0,
+                  Number(customer.outstandingBaskets || 0) - returnedQuantity,
+                ),
+              }
+            : customer,
+        ),
+      )
+      cancelOrderRecord(order.id, {
+        paymentStatus: 'cancelled',
+        remainingDue: 0,
+        refundDue: order.paymentStatus === 'paid'
+          ? Number(order.totalAmount || 0)
+          : Number(order.deposit || 0),
+        cancelledAt: getTodayDateKey(),
+      })
+    } catch (cancelError) {
+      setError(
+        cancelError instanceof Error
+          ? cancelError.message
+          : 'ยกเลิกพรีออเดอร์และคืนสต็อกไม่สำเร็จ',
       )
     }
   }
@@ -103,15 +214,26 @@ function PreOrdersView() {
                   ยอด {formatCurrency(order.totalAmount)} บาท · มัดจำ {formatCurrency(order.deposit)} บาท
                   · คงเหลือ {formatCurrency(order.remainingDue)} บาท
                 </span>
-                {!order.allocated && (
-                  <button
-                    className="primary-button"
-                    type="button"
-                    onClick={() => allocateOrder(order)}
-                  >
-                    จัดสรรสต็อก (FIFO)
-                  </button>
-                )}
+                <div className="erp-actions">
+                  {!order.allocated && (
+                    <button
+                      className="primary-button"
+                      type="button"
+                      onClick={() => allocateOrder(order)}
+                    >
+                      ตัดสต็อกเข้าคิวแพ็ค
+                    </button>
+                  )}
+                  {role === 'admin' && (
+                    <button
+                      className="text-button delete-button"
+                      type="button"
+                      onClick={() => cancelPreOrder(order)}
+                    >
+                      ยกเลิกพรีออเดอร์
+                    </button>
+                  )}
+                </div>
               </div>
             </article>
           ))}

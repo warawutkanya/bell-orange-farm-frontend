@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
 import { getTodayDateKey } from '../../context/orangeFarmState.js'
 import { useOrangeFarm } from '../../context/useOrangeFarm.js'
+import { adminRoles, requireRole } from '../../navigation/rolePermissions.js'
 import { formatCurrency, reserveOrderStock } from '../orders/orderUtils.js'
 import { addDaysToDateKey, getAverageLotCost } from './warehouseUtils.js'
 import '../erp.css'
 
-function StockAuditView() {
+function StockAuditView({ role }) {
   const {
     stockLots,
     orangeKgStock,
@@ -51,6 +52,9 @@ function StockAuditView() {
     event.preventDefault()
     setError('')
     setSuccess('')
+    if (!requireRole(role, adminRoles, setError)) {
+      return
+    }
     const count = Number(actualQuantity)
     if (
       !Number.isFinite(count) ||

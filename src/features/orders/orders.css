@@ -434,6 +434,35 @@
   background: #fff;
 }
 
+.edit-order-dialog-backdrop {
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: 24px;
+  background: rgb(17 24 39 / 45%);
+}
+
+.edit-order-dialog {
+  width: min(100%, 900px);
+  max-height: 95vh;
+  overflow: auto;
+  padding: 18px;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.edit-order-items {
+  display: grid;
+  gap: 12px;
+}
+
+.edit-order-items .orders-input {
+  min-width: 150px;
+}
+
 .print-dialog-actions {
   display: flex;
   justify-content: flex-end;

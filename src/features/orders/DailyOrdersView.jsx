@@ -1,8 +1,16 @@
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import QRCode from 'qrcode'
 import { getTodayDateKey } from '../../context/orangeFarmState.js'
 import { useOrangeFarm } from '../../context/useOrangeFarm.js'
+import {
+  adminAndStaffRoles,
+  adminRoles,
+  allRoles,
+  requireRole,
+} from '../../navigation/rolePermissions.js'
 import OrderTable from './OrderTable.jsx'
+import EditOrderDialog from './EditOrderDialog.jsx'
 import { formatCurrency, restoreReservedOrderStock } from './orderUtils.js'
 import './orders.css'
 
@@ -68,6 +76,7 @@ function PrintOrderDialog({ order, type, onClose }) {
             <div><dt>เบอร์โทร</dt><dd>{order.customerPhone || '—'}</dd></div>
             <div><dt>ที่อยู่</dt><dd>{order.customerAddress || '—'}</dd></div>
           </dl>
+          {(order.notes || order.note) && <p>หมายเหตุ: {order.notes || order.note}</p>}
           <h3>รายการสินค้า</h3>
           <ul>
             {(order.items || []).map((item) => (
@@ -96,9 +105,10 @@ function PrintOrderDialog({ order, type, onClose }) {
   )
 }
 
-function DailyOrdersView() {
+function DailyOrdersView({ role }) {
   const {
     orders,
+    updateOrder,
     updateOrderStatus,
     cancelOrder: cancelOrderRecord,
     stockLots,
@@ -112,9 +122,13 @@ function DailyOrdersView() {
     setCustomers,
     basketMovements,
     addBasketMovement,
+    products,
+    masterData,
   } = useOrangeFarm()
   const [printSelection, setPrintSelection] = useState(null)
+  const [editingOrder, setEditingOrder] = useState(null)
   const [error, setError] = useState('')
+  const navigate = useNavigate()
   const dailyOrders = orders.filter((order) => order.date === getTodayDateKey())
 
   function advanceStatus(order, nextStatus) {
@@ -126,6 +140,9 @@ function DailyOrdersView() {
 
   function cancelOrder(order) {
     setError('')
+    if (!requireRole(role, adminRoles, setError)) {
+      return
+    }
     if (
       order.status === 'sent' ||
       order.status === 'cancelled' ||
@@ -226,6 +243,40 @@ function DailyOrdersView() {
     }
   }
 
+  function receivePayment(order) {
+    if (!requireRole(role, adminRoles, setError)) {
+      return
+    }
+    if (!['credit', 'deposit'].includes(order.paymentStatus) || Number(order.remainingDue) <= 0) {
+      setError('บิลนี้ไม่มียอดลูกหนี้คงค้างให้รับชำระ')
+      return
+    }
+    try {
+      updateOrder(order.id, {
+        paymentStatus: 'paid',
+        remainingDue: 0,
+        paidAt: getTodayDateKey(),
+      })
+      setError('')
+    } catch (paymentError) {
+      setError(paymentError instanceof Error ? paymentError.message : 'รับชำระ AR ไม่สำเร็จ')
+    }
+  }
+
+  function saveEditedOrder(orderId, changes) {
+    if (!requireRole(role, allRoles, setError)) {
+      return
+    }
+    updateOrder(orderId, changes)
+  }
+
+  function openTransfer(order) {
+    if (!requireRole(role, adminAndStaffRoles, setError)) {
+      return
+    }
+    navigate(`/orders/transfer?source=${encodeURIComponent(order.id)}`)
+  }
+
   return (
     <div className="orders-page">
       <div className="orders-page-heading">
@@ -246,7 +297,17 @@ function DailyOrdersView() {
         <OrderTable
           orders={dailyOrders}
           onAdvanceStatus={advanceStatus}
-          onCancel={cancelOrder}
+          onCancel={role === 'admin' ? cancelOrder : undefined}
+          onReceivePayment={role === 'admin' ? receivePayment : undefined}
+          onTransfer={role === 'admin' || role === 'staff' ? openTransfer : undefined}
+          onEdit={role === 'admin' || role === 'order_taker' || role === 'staff'
+            ? (order) => {
+                if (!requireRole(role, allRoles, setError)) {
+                  return
+                }
+                setEditingOrder(order)
+              }
+            : undefined}
           onPrint={(order, type) => setPrintSelection({ order, type })}
         />
       </section>
@@ -255,6 +316,22 @@ function DailyOrdersView() {
           order={printSelection.order}
           type={printSelection.type}
           onClose={() => setPrintSelection(null)}
+        />
+      )}
+      {editingOrder && (
+        <EditOrderDialog
+          order={editingOrder}
+          role={role}
+          products={products}
+          masterData={masterData}
+          stockLots={stockLots}
+          orangeKgStock={orangeKgStock}
+          boxStock={boxStock}
+          setStockLots={setStockLots}
+          setOrangeKgStock={setOrangeKgStock}
+          setBoxStock={setBoxStock}
+          onSave={(changes) => saveEditedOrder(editingOrder.id, changes)}
+          onClose={() => setEditingOrder(null)}
         />
       )}
     </div>

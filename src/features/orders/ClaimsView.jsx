@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { getTodayDateKey } from '../../context/orangeFarmState.js'
 import { useOrangeFarm } from '../../context/useOrangeFarm.js'
+import { adminRoles, requireRole } from '../../navigation/rolePermissions.js'
 import { formatCurrency, reserveOrderStock } from './orderUtils.js'
 import './orders.css'
 
@@ -10,12 +11,13 @@ const claimActions = [
   { value: 'reduce_ar', label: 'ลดหนี้' },
 ]
 
-function ClaimsView() {
+function ClaimsView({ role }) {
   const {
     orders,
     claims,
     addClaim,
     updateClaim,
+    removeClaim: removeClaimRecord,
     masterData,
     stockLots,
     orangeKgStock,
@@ -144,6 +146,23 @@ function ClaimsView() {
           : 'ดำเนินการปิดเคลมไม่สำเร็จ',
       )
     }
+  }
+
+  function withdrawClaim(claim) {
+    setError('')
+    setSuccess('')
+    if (!requireRole(role, adminRoles, setError)) {
+      return
+    }
+    if (claim.status !== 'pending') {
+      setError('ถอนเคสได้เฉพาะเคลมที่ยังไม่ดำเนินการ')
+      return
+    }
+    if (!window.confirm(`ยืนยันถอนเคสเคลม ${claim.id} หรือไม่?`)) {
+      return
+    }
+    removeClaimRecord(claim.id)
+    setSuccess(`ถอนเคสเคลม ${claim.id} แล้ว`)
   }
 
   return (
@@ -329,6 +348,15 @@ function ClaimsView() {
                             >
                               ดำเนินการปิดเคลม
                             </button>
+                            {role === 'admin' && (
+                              <button
+                                className="text-button delete-button"
+                                type="button"
+                                onClick={() => withdrawClaim(claim)}
+                              >
+                                ถอนเคสเคลม
+                              </button>
+                            )}
                           </div>
                         ) : (
                           <span>

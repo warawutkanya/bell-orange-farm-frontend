@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useOrangeFarm } from '../../context/useOrangeFarm.js'
+import { adminRoles, requireRole } from '../../navigation/rolePermissions.js'
 import '../erp.css'
 
 const formatOptions = [
@@ -17,7 +18,7 @@ const boxWeightByType = {
   'กิ๊ฟเซ็ต 24 ลูกเบอร์ 5': 6,
 }
 
-function ProductBuilderView() {
+function ProductBuilderView({ role }) {
   const { products, setProducts, salesChannels, masterData } = useOrangeFarm()
   const [name, setName] = useState('')
   const [format, setFormat] = useState('weight')
@@ -65,6 +66,9 @@ function ProductBuilderView() {
     event.preventDefault()
     setError('')
     setSuccess('')
+    if (!requireRole(role, adminRoles, setError)) {
+      return
+    }
     const trimmedName = name.trim()
     const price = Number(basePrice)
     const weight = format === 'weight' ? 1 : Number(weightPerUnit)

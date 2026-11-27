@@ -1,15 +1,20 @@
 import { useState } from 'react'
 import { useOrangeFarm } from '../../context/useOrangeFarm.js'
+import { adminRoles, requireRole } from '../../navigation/rolePermissions.js'
 import { formatCurrency } from '../orders/orderUtils.js'
 import '../erp.css'
 
-function PricingMatrixView() {
+function PricingMatrixView({ role }) {
   const { products, setProducts, salesChannels, setSalesChannels } = useOrangeFarm()
   const [newChannel, setNewChannel] = useState('')
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
 
   function updatePrice(productId, channel, value) {
+    setError('')
+    if (!requireRole(role, adminRoles, setError)) {
+      return
+    }
     const price = value === '' ? '' : Number(value)
     setProducts((current) =>
       current.map((product) =>
@@ -23,6 +28,10 @@ function PricingMatrixView() {
 
   function addChannel(event) {
     event.preventDefault()
+    setError('')
+    if (!requireRole(role, adminRoles, setError)) {
+      return
+    }
     const channel = newChannel.trim()
     if (!channel) {
       setError('กรุณาระบุชื่อช่องทางขาย')

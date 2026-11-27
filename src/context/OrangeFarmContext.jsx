@@ -437,6 +437,13 @@ export function OrangeFarmProvider({ children }) {
       ),
     [updateField],
   )
+  const removeClaim = useCallback(
+    (claimId) =>
+      updateField('claims', (currentClaims) =>
+        currentClaims.filter((claim) => claim.id !== claimId),
+      ),
+    [updateField],
+  )
   const addTransfer = useCallback(
     (transfer) =>
       updateField('transfers', (currentTransfers) => [transfer, ...currentTransfers]),
@@ -472,6 +479,21 @@ export function OrangeFarmProvider({ children }) {
       broadcastOrderEvent('ORDER_CREATED', savedOrder)
     },
     [data.orders.length, setOrders, updateField, broadcastOrderEvent],
+  )
+
+  const updateOrder = useCallback(
+    (orderId, updates) => {
+      const currentOrder = data.orders.find((order) => order.id === orderId)
+      if (!currentOrder) {
+        throw new Error(`ไม่พบบิล ${orderId} สำหรับแก้ไข`)
+      }
+      const updatedOrder = { ...currentOrder, ...updates }
+      setOrders((currentOrders) =>
+        currentOrders.map((order) => (order.id === orderId ? updatedOrder : order)),
+      )
+      broadcastOrderEvent('ORDER_UPDATED', updatedOrder)
+    },
+    [data.orders, setOrders, broadcastOrderEvent],
   )
 
   const updateOrderStatus = useCallback(
@@ -512,6 +534,7 @@ export function OrangeFarmProvider({ children }) {
       ...data,
       setOrders,
       addOrder,
+      updateOrder,
       updateOrderStatus,
       cancelOrder,
       applyRemoteOrderEvent,
@@ -528,6 +551,7 @@ export function OrangeFarmProvider({ children }) {
       setStockThresholds,
       addClaim,
       updateClaim,
+      removeClaim,
       addTransfer,
       addReceivingRecord,
       addOutboundRecord,
@@ -539,6 +563,7 @@ export function OrangeFarmProvider({ children }) {
       data,
       setOrders,
       addOrder,
+      updateOrder,
       updateOrderStatus,
       cancelOrder,
       applyRemoteOrderEvent,
@@ -555,6 +580,7 @@ export function OrangeFarmProvider({ children }) {
       setStockThresholds,
       addClaim,
       updateClaim,
+      removeClaim,
       addTransfer,
       addReceivingRecord,
       addOutboundRecord,

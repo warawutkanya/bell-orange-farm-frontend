@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { getTodayDateKey } from '../../context/orangeFarmState.js'
 import { useOrangeFarm } from '../../context/useOrangeFarm.js'
+import { adminRoles, requireRole } from '../../navigation/rolePermissions.js'
 import { formatCurrency } from '../orders/orderUtils.js'
 import { addDaysToDateKey } from './warehouseUtils.js'
 import '../erp.css'
 
-function LotReceivingView() {
+function LotReceivingView({ role }) {
   const {
     stockLots,
     setStockLots,
@@ -48,6 +49,9 @@ function LotReceivingView() {
     event.preventDefault()
     setError('')
     setSuccess('')
+    if (!requireRole(role, adminRoles, setError)) {
+      return
+    }
     if (totalKg <= 0) {
       setError('กรุณาระบุจำนวนส้มที่รับเข้าอย่างน้อย 1 เบอร์')
       return

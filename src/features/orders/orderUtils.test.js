@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   calculateBoxCost,
+  replaceReservedOrderStock,
   reserveOrderStock,
   restoreReservedOrderStock,
 } from './orderUtils.js'
@@ -117,6 +118,27 @@ test('restores cancelled order stock to its original lots and box types', () => 
   assert.equal(result.orangeKgStock['4'], 7)
   assert.equal(result.boxStock['3kg'], 3)
   assert.equal(stockLots[0].remainingKg, 4)
+})
+
+test('rebalances edited order stock by restoring its old reservation before reserving new items', () => {
+  const result = replaceReservedOrderStock(
+    {
+      stockReservation: {
+        lotAllocations: [{ grade: '4', lotId: 'lot-1', quantityKg: 3 }],
+        boxAllocations: [{ boxType: '3kg', quantity: 1 }],
+      },
+    },
+    [{ grade: '4', quantity: 1, kgPerUnit: 5, boxStockKey: '3kg' }],
+    [{ id: 'lot-1', remainingKg: 7, remainingKgByGrade: { '4': 7 }, receivedAt: '2026-11-18' }],
+    { '4': 7 },
+    { '3kg': 1 },
+  )
+
+  assert.equal(result.orangeKgStock['4'], 5)
+  assert.equal(result.stockLots[0].remainingKgByGrade['4'], 5)
+  assert.equal(result.boxStock['3kg'], 1)
+  assert.equal(result.stockReservation.lotAllocations[0].quantityKg, 5)
+  assert.equal(result.stockReservation.boxAllocations[0].quantity, 1)
 })
 
 test('refuses to restore a reservation when its source lot no longer exists', () => {

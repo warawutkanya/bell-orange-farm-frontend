@@ -270,6 +270,11 @@ test.describe.serial('Orange Farm full-system browser E2E', () => {
     }
     await visit('/warehouse/stock', 'ภาพรวมสต็อก')
     await expect(page.getByRole('button', { name: 'รับคืน' }).first()).toBeVisible()
+    await expect(page.getByRole('button', { name: 'เพิ่มสต็อก / รับส้มเข้า' })).toBeVisible()
+    await visit('/orders/preorder', 'พรีออเดอร์')
+    await expect(page.getByRole('button', { name: 'ยกเลิกพรีออเดอร์' }).first()).toBeVisible()
+    await visit('/orders/daily', 'ออเดอร์ประจำวัน')
+    await expect(page.getByRole('button', { name: 'ยกเลิกบิล' }).first()).toBeVisible()
   })
 
   test('Order Taker: creates wholesale, TikTok, and preorder bills; prints and claims', async () => {
@@ -281,6 +286,9 @@ test.describe.serial('Orange Farm full-system browser E2E', () => {
 
     await visit('/warehouse/stock', 'ภาพรวมสต็อก')
     await expect(page.getByRole('button', { name: 'รับคืน' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'เพิ่มสต็อก / รับส้มเข้า' })).toHaveCount(0)
+    await visit('/orders/preorder', 'พรีออเดอร์')
+    await expect(page.getByRole('button', { name: 'ยกเลิกพรีออเดอร์' })).toHaveCount(0)
     await page.goto(`${baseURL}/finance/apar`)
     await expect(page).toHaveURL(/\/orders\/intake$/)
     await visit('/orders/intake', 'รับออเดอร์')
@@ -301,6 +309,8 @@ test.describe.serial('Orange Farm full-system browser E2E', () => {
     await tvPage.goto(`${baseURL}/monitor/tv`)
     await expect(tvPage.getByRole('heading', { name: 'สถานะการจัดออเดอร์' })).toBeVisible()
 
+    await visit('/monitor/packing', 'สรุปยอดแพ็คประจำวัน')
+    await expect(page.getByRole('heading', { name: 'สรุปยอดแพ็คประจำวัน' })).toBeVisible()
     await visit('/orders/intake', 'รับออเดอร์')
     await selectCustomer('คุณน้ำฝน')
     await page.getByLabel('ช่องทางขาย').selectOption('TikTok')
@@ -331,10 +341,25 @@ test.describe.serial('Orange Farm full-system browser E2E', () => {
     )
 
     await visit('/orders/daily', 'ออเดอร์ประจำวัน')
+    await expect(page.getByRole('button', { name: 'ยกเลิกบิล' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'รับชำระ AR' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'โยกส้ม' })).toHaveCount(0)
     for (const orderId of [wholesaleOrderId, tiktokOrderId, preorderOrderId]) {
       await expect(page.getByRole('row').filter({ hasText: orderId })).toBeVisible()
     }
     const wholesaleRow = page.getByRole('row').filter({ hasText: wholesaleOrderId })
+    const stockBeforeEdit = await getFarmData()
+    await wholesaleRow.getByRole('button', { name: 'แก้ไขบิล' }).click()
+    const editDialog = page.getByRole('dialog')
+    await editDialog.getByLabel('ที่อยู่จัดส่ง').fill('ที่อยู่ทดสอบหลังแก้ไข')
+    await editDialog.getByLabel('วันส่ง').fill(futureDateKey(2))
+    await editDialog.getByLabel('หมายเหตุ').fill('แก้ไขข้อมูลจัดส่ง')
+    await editDialog.getByLabel('จำนวนสินค้าแถว 1').fill('90')
+    await editDialog.getByRole('button', { name: 'บันทึกการแก้ไข' }).click()
+    await expect(page.getByRole('row').filter({ hasText: wholesaleOrderId })).toContainText('90 กก.')
+    const stockAfterEdit = await getFarmData()
+    expect(stockAfterEdit.orangeKgStock['5']).toBe(stockBeforeEdit.orangeKgStock['5'] + 10)
+
     await wholesaleRow.getByRole('button', { name: 'พิมพ์สลิป QR' }).click()
     const qrDialog = page.getByRole('dialog')
     await expect(qrDialog.getByRole('heading', { name: 'สลิป QR อ้างอิงบิล' })).toBeVisible()
@@ -363,6 +388,7 @@ test.describe.serial('Orange Farm full-system browser E2E', () => {
     expect(claimId).toBeTruthy()
     const claimRow = page.locator('tr').filter({ hasText: '5 กก. · เบอร์ 5' })
     await expect(claimRow).toContainText('5 กก.')
+    await expect(page.getByRole('button', { name: 'ถอนเคสเคลม' })).toHaveCount(0)
     await claimRow.getByRole('button', { name: 'ดำเนินการปิดเคลม' }).click()
     await expect(claimRow).toContainText('ตัดสต็อก')
 
@@ -393,12 +419,20 @@ test.describe.serial('Orange Farm full-system browser E2E', () => {
       page.locator('.monitor-order-card').filter({ hasText: wholesaleOrderId }),
     ).toContainText('ส่งแล้ว')
 
+    await visit('/orders/daily', 'ออเดอร์ประจำวัน')
+    await expect(page.getByRole('button', { name: 'ยกเลิกบิล' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'รับชำระ AR' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'โยกส้ม' }).click()
+    await expect(page).toHaveURL(new RegExp(`/orders/transfer\\?source=${wholesaleOrderId}$`))
+    await expect(page.getByLabel('บิลต้นทาง')).toHaveValue(wholesaleOrderId)
+
     await visit('/monitor/packing', 'สรุปยอดแพ็คประจำวัน')
     for (const channel of baseChannels) {
       await expect(page.getByText(channel, { exact: true })).toBeVisible()
     }
     await visit('/warehouse/stock', 'ภาพรวมสต็อก')
     await expect(page.getByRole('button', { name: 'รับคืน' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'ปรับยอดสต็อก' })).toHaveCount(0)
 
     await visit('/orders/transfer', 'โยกส้มระหว่างบิล')
     await page.getByLabel('บิลต้นทาง').selectOption(hiaSeedOrderId)
@@ -443,7 +477,7 @@ test.describe.serial('Orange Farm full-system browser E2E', () => {
     expect(data.baskets.find((basket) => basket.customerId === 'ORCHARD-TRUCK')
       .quantityOutstanding).toBe(28)
 
-    const hiaBasketRow = page.getByRole('row').filter({ hasText: 'เฮียตี๋ ค้าส่งผลไม้' })
+    const hiaBasketRow = page.getByRole('row').filter({ hasText: wholesaleOrderId })
     await hiaBasketRow.getByLabel('จำนวนตะกร้าคืนจาก เฮียตี๋ ค้าส่งผลไม้').fill('5')
     await hiaBasketRow.getByRole('button', { name: 'รับคืน' }).click()
     data = await getFarmData()
@@ -477,13 +511,22 @@ test.describe.serial('Orange Farm full-system browser E2E', () => {
     await visit('/finance/apar', 'ลูกหนี้และเจ้าหนี้')
     await expect(page.getByText('บิลเครดิตค้างชำระ')).toBeVisible()
     const arRow = page.getByRole('row').filter({ hasText: wholesaleOrderId })
-    await expect(arRow).toContainText('3,200.00 บาท')
+    await expect(arRow).toContainText('2,880.00 บาท')
     await arRow.getByRole('button', { name: '+3 วัน' }).click()
     await expect(page.locator('.erp-success')).toContainText('เลื่อนนัดชำระ')
     await arRow.getByRole('button', { name: 'รับเงิน / ปิดบิล' }).click()
     await expect(page.locator('.erp-success')).toContainText('ปิดยอดแล้ว')
     await expect(page.getByRole('row').filter({ hasText: wholesaleOrderId })).toHaveCount(0)
 
+    await visit('/orders/daily', 'ออเดอร์ประจำวัน')
+    const paidArOrderRow = page.getByRole('row').filter({ hasText: wholesaleOrderId })
+    await paidArOrderRow.getByRole('button', { name: 'แก้ไขบิล' }).click()
+    const paidArEditDialog = page.getByRole('dialog')
+    await expect(paidArEditDialog.getByText(/รับชำระแล้ว/)).toBeVisible()
+    await expect(paidArEditDialog.getByLabel('จำนวนสินค้าแถว 1')).toHaveCount(0)
+    await paidArEditDialog.getByRole('button', { name: 'ปิด' }).click()
+
+    await visit('/finance/apar', 'ลูกหนี้และเจ้าหนี้')
     await page.getByRole('tab', { name: 'เจ้าหนี้ (AP)' }).click()
     const apRows = page.locator('.erp-table tbody tr')
     await expect(apRows).toHaveCount(1)
