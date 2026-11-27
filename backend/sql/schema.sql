@@ -1,9 +1,3 @@
-CREATE DATABASE IF NOT EXISTS orange_farm
-  CHARACTER SET utf8mb4
-  COLLATE utf8mb4_unicode_ci;
-
-USE orange_farm;
-
 CREATE TABLE IF NOT EXISTS users (
   user_id VARCHAR(64) NOT NULL,
   username VARCHAR(100) NOT NULL,

@@ -3,8 +3,6 @@ import { useOrangeFarm } from '../../context/useOrangeFarm.js'
 import playBell from './playBell.js'
 import './monitor.css'
 
-const realtimeEventsEnabled = import.meta.env.VITE_REALTIME_EVENTS_ENABLED === 'true'
-
 const columns = [
   { status: 'packing', title: 'กำลังจัด' },
   { status: 'ready', title: 'จัดเสร็จ' },
@@ -33,13 +31,10 @@ function getActionLabel(status) {
 
 function TvMonitorView() {
   const monitorRef = useRef(null)
-  const { orders, updateOrderStatus, applyRemoteOrderEvent } = useOrangeFarm()
+  const { orders, updateOrderStatus, realtimeStatus } = useOrangeFarm()
   const [soundEnabled, setSoundEnabled] = useState(true)
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [monitorError, setMonitorError] = useState('')
-  const [realtimeStatus, setRealtimeStatus] = useState(
-    realtimeEventsEnabled ? 'connecting' : 'local-only',
-  )
 
   useEffect(() => {
     function updateFullscreenState() {
@@ -49,52 +44,6 @@ function TvMonitorView() {
     document.addEventListener('fullscreenchange', updateFullscreenState)
     return () => document.removeEventListener('fullscreenchange', updateFullscreenState)
   }, [])
-
-  useEffect(() => {
-    if (!realtimeEventsEnabled) {
-      return undefined
-    }
-
-    let active = true
-    let retryTimer
-    let retryDelay = 1000
-    let socket
-
-    function connect() {
-      if (!active) {
-        return
-      }
-
-      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-      socket = new WebSocket(`${protocol}//${window.location.host}/api/events`)
-      socket.onopen = () => {
-        retryDelay = 1000
-        setRealtimeStatus('connected')
-      }
-      socket.onmessage = (event) => {
-        try {
-          applyRemoteOrderEvent(JSON.parse(event.data))
-        } catch (error) {
-          console.error('[Orange Farm TV] Failed to process a realtime order update.', error)
-        }
-      }
-      socket.onerror = () => socket.close()
-      socket.onclose = () => {
-        if (active) {
-          setRealtimeStatus('offline')
-          retryTimer = window.setTimeout(connect, retryDelay)
-          retryDelay = Math.min(retryDelay * 2, 30000)
-        }
-      }
-    }
-
-    connect()
-    return () => {
-      active = false
-      window.clearTimeout(retryTimer)
-      socket?.close()
-    }
-  }, [applyRemoteOrderEvent])
 
   function moveOrder(orderId, status) {
     updateOrderStatus(orderId, status)

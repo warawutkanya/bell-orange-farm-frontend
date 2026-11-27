@@ -2,11 +2,14 @@ import { createServer } from 'node:http'
 import process from 'node:process'
 import express from 'express'
 import { WebSocket, WebSocketServer } from 'ws'
-import { getAuthenticatedRole, requireAuth } from './auth.js'
+import { getAuthenticatedUser, requireAuth } from './auth.js'
 import authRoutes from './routes/authRoutes.js'
 import ordersRoutes from './routes/ordersRoutes.js'
 import inventoryRoutes from './routes/inventoryRoutes.js'
 import customersRoutes from './routes/customersRoutes.js'
+import usersRoutes from './routes/usersRoutes.js'
+import stateModuleRoutes from './routes/stateModuleRoutes.js'
+import stateRoutes from './routes/stateRoutes.js'
 import pool from './config/database.js'
 import orangeEvents from './events/orangeEvents.js'
 
@@ -24,26 +27,31 @@ const allowedOrigins = new Set([
     .filter(Boolean),
 ])
 
-server.on('upgrade', (request, socket, head) => {
-  const pathname = new URL(request.url || '/', 'http://localhost').pathname
-  const origin = request.headers.origin
-  const originHost = origin && URL.canParse(origin) ? new URL(origin).host : ''
-  const isSameOrigin = originHost === request.headers.host
-  const role = getAuthenticatedRole(request)
-  if (
-    pathname !== '/api/events' ||
-    !origin ||
-    (!isSameOrigin && !allowedOrigins.has(origin)) ||
-    !role
-  ) {
-    const status = role ? '403 Forbidden' : '401 Unauthorized'
-    socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\n\r\n`)
-    return
-  }
+server.on('upgrade', async (request, socket, head) => {
+  try {
+    const pathname = new URL(request.url || '/', 'http://localhost').pathname
+    const origin = request.headers.origin
+    const originHost = origin && URL.canParse(origin) ? new URL(origin).host : ''
+    const isSameOrigin = originHost === request.headers.host
+    const user = await getAuthenticatedUser(pool, request)
+    if (
+      pathname !== '/api/events' ||
+      !origin ||
+      (!isSameOrigin && !allowedOrigins.has(origin)) ||
+      !user
+    ) {
+      const status = user ? '403 Forbidden' : '401 Unauthorized'
+      socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\n\r\n`)
+      return
+    }
 
-  webSocketServer.handleUpgrade(request, socket, head, (client) => {
-    webSocketServer.emit('connection', client, request)
-  })
+    webSocketServer.handleUpgrade(request, socket, head, (client) => {
+      webSocketServer.emit('connection', client, request)
+    })
+  } catch (error) {
+    console.error('[Orange Farm Realtime] Failed to authenticate WebSocket connection.', error)
+    socket.end('HTTP/1.1 500 Internal Server Error\r\nConnection: close\r\n\r\n')
+  }
 })
 
 webSocketServer.on('connection', (client) => {
@@ -97,6 +105,9 @@ orangeEvents.on('order-event', (event) => {
 orangeEvents.on('inventory:updated', () => {
   broadcastWebSocketMessage({ type: 'INVENTORY_UPDATED' })
 })
+orangeEvents.on('state-updated', (event) => {
+  broadcastWebSocketMessage(event)
+})
 
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error('PORT must be a valid TCP port number.')
@@ -128,19 +139,22 @@ app.use((req, res, next) => {
   return next()
 })
 
-app.use(express.json({ limit: '100kb' }))
+app.use(express.json({ limit: '5mb' }))
 app.get('/api/health', async (_req, res, next) => {
   try {
     await pool.query('SELECT 1')
-    return res.status(200).json({ status: 'ok' })
+    return res.status(200).json({ status: 'ok', realtime: true })
   } catch (error) {
     return next(error)
   }
 })
 app.use('/api/auth', authRoutes)
-app.use('/api/orders', requireAuth, ordersRoutes)
-app.use('/api/inventory', requireAuth, inventoryRoutes)
-app.use('/api/customers', requireAuth, customersRoutes)
+app.use('/api/orders', requireAuth(pool), ordersRoutes)
+app.use('/api/inventory', requireAuth(pool), inventoryRoutes)
+app.use('/api/customers', requireAuth(pool), customersRoutes)
+app.use('/api/users', requireAuth(pool), usersRoutes)
+app.use('/api/state', requireAuth(pool), stateRoutes)
+app.use('/api', requireAuth(pool), stateModuleRoutes)
 
 app.use((req, res) => {
   res.status(404).json({ error: 'ไม่พบเส้นทางที่เรียกใช้งาน' })

@@ -1,175 +1,86 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import process from 'node:process'
 import {
   authenticateCredentials,
-  createSessionToken,
-  getSessionRole,
-  verifySessionToken,
+  createSession,
+  getAuthenticatedUser,
+  hashPassword,
+  verifyPassword,
 } from '../src/auth.js'
 
-test('authenticates a configured user and returns their role', () => {
-  const previousUsername = process.env.APP_USERNAME
-  const previousPassword = process.env.APP_PASSWORD
-  const previousRole = process.env.APP_ROLE
-  const previousUsers = process.env.APP_USERS_JSON
-  delete process.env.APP_USERS_JSON
-  process.env.APP_USERNAME = 'farm-user'
-  process.env.APP_PASSWORD = 'farm-password'
-  process.env.APP_ROLE = 'staff'
+test('hashes passwords with a salted scrypt hash and verifies only the matching password', async () => {
+  const hash = await hashPassword('a-secure-password')
 
-  try {
-    assert.deepEqual(
-      authenticateCredentials({ username: 'farm-user', password: 'farm-password' }),
-      { role: 'staff' },
-    )
-    assert.equal(
-      authenticateCredentials({ username: 'farm-user', password: 'incorrect' }),
-      null,
-    )
-  } finally {
-    if (previousUsername === undefined) {
-      delete process.env.APP_USERNAME
-    } else {
-      process.env.APP_USERNAME = previousUsername
-    }
+  assert.match(hash, /^scrypt\$16384\$8\$1\$/)
+  assert.equal(hash.includes('a-secure-password'), false)
+  assert.equal(await verifyPassword('a-secure-password', hash), true)
+  assert.equal(await verifyPassword('another-password', hash), false)
+  assert.equal(await verifyPassword('a-secure-password', 'invalid'), false)
+  await assert.rejects(hashPassword('short'))
+})
 
-    if (previousPassword === undefined) {
-      delete process.env.APP_PASSWORD
-    } else {
-      process.env.APP_PASSWORD = previousPassword
-    }
-
-    if (previousRole === undefined) {
-      delete process.env.APP_ROLE
-    } else {
-      process.env.APP_ROLE = previousRole
-    }
-
-    if (previousUsers === undefined) {
-      delete process.env.APP_USERS_JSON
-    } else {
-      process.env.APP_USERS_JSON = previousUsers
-    }
+test('authenticates active users against stored password hashes', async () => {
+  const passwordHash = await hashPassword('staff-password')
+  const pool = {
+    async execute(query) {
+      assert.match(query, /FROM users WHERE username = \? AND active = 1/)
+      return [[{
+        user_id: 'USR-1',
+        username: 'packer',
+        display_name: 'Staff',
+        password_hash: passwordHash,
+        role: 'staff',
+      }]]
+    },
   }
+
+  assert.deepEqual(
+    await authenticateCredentials(pool, {
+      username: 'packer',
+      password: 'staff-password',
+    }),
+    {
+      id: 'USR-1',
+      username: 'packer',
+      displayName: 'Staff',
+      role: 'staff',
+    },
+  )
+  assert.equal(
+    await authenticateCredentials(pool, {
+      username: 'packer',
+      password: 'wrong-password',
+    }),
+    null,
+  )
+  assert.equal(await authenticateCredentials(pool, { username: 'packer' }), null)
 })
 
-test('authenticates the three default demo users with their configured roles', () => {
-  const previousUsername = process.env.APP_USERNAME
-  const previousPassword = process.env.APP_PASSWORD
-  const previousRole = process.env.APP_ROLE
-  const previousUsers = process.env.APP_USERS_JSON
-  process.env.APP_USERNAME = '1234'
-  process.env.APP_PASSWORD = '1234'
-  process.env.APP_ROLE = 'admin'
-  delete process.env.APP_USERS_JSON
-
-  try {
-    assert.deepEqual(
-      authenticateCredentials({ username: 'admin', password: '1234' }),
-      { role: 'admin' },
-    )
-    assert.deepEqual(
-      authenticateCredentials({ username: 'order_taker', password: '1234' }),
-      { role: 'order_taker' },
-    )
-    assert.deepEqual(
-      authenticateCredentials({ username: 'staff', password: '1234' }),
-      { role: 'staff' },
-    )
-    process.env.APP_ROLE = 'staff'
-    assert.deepEqual(
-      authenticateCredentials({ username: 'admin', password: '1234' }),
-      { role: 'admin' },
-    )
-    assert.deepEqual(
-      authenticateCredentials({ username: '1234', password: '1234' }),
-      { role: 'staff' },
-    )
-    assert.equal(
-      authenticateCredentials({ username: 'order_taker', password: 'wrong' }),
-      null,
-    )
-  } finally {
-    if (previousUsername === undefined) {
-      delete process.env.APP_USERNAME
-    } else {
-      process.env.APP_USERNAME = previousUsername
-    }
-
-    if (previousPassword === undefined) {
-      delete process.env.APP_PASSWORD
-    } else {
-      process.env.APP_PASSWORD = previousPassword
-    }
-
-    if (previousRole === undefined) {
-      delete process.env.APP_ROLE
-    } else {
-      process.env.APP_ROLE = previousRole
-    }
-
-    if (previousUsers === undefined) {
-      delete process.env.APP_USERS_JSON
-    } else {
-      process.env.APP_USERS_JSON = previousUsers
-    }
+test('persists only a hash of the session token and loads the database session', async () => {
+  let insertedValues
+  const pool = {
+    async execute(query, values) {
+      if (query.startsWith('INSERT INTO sessions')) {
+        insertedValues = values
+        return [{ affectedRows: 1 }]
+      }
+      assert.match(query, /FROM sessions s\s+JOIN users u/)
+      assert.equal(values[0], insertedValues[2])
+      return [[{
+        user_id: 'USR-2',
+        username: 'operator',
+        display_name: 'Order Taker',
+        role: 'order_taker',
+      }]]
+    },
   }
-})
+  const token = await createSession(pool, { id: 'USR-2', role: 'order_taker' })
+  const user = await getAuthenticatedUser(pool, {
+    headers: { cookie: `orange_farm_session=${token}` },
+  })
 
-test('supports separately configured users for each role', () => {
-  const previousUsers = process.env.APP_USERS_JSON
-  process.env.APP_USERS_JSON = JSON.stringify([
-    { username: 'admin', password: 'custom-admin-secret', role: 'admin' },
-    { username: 'operator', password: 'order-secret', role: 'order_taker' },
-    { username: 'packer', password: 'staff-secret', role: 'staff' },
-  ])
-
-  try {
-    assert.deepEqual(
-      authenticateCredentials({ username: 'admin', password: 'custom-admin-secret' }),
-      { role: 'admin' },
-    )
-    assert.equal(
-      authenticateCredentials({ username: 'admin', password: '1234' }),
-      null,
-    )
-    assert.deepEqual(
-      authenticateCredentials({ username: 'operator', password: 'order-secret' }),
-      { role: 'order_taker' },
-    )
-    assert.deepEqual(
-      authenticateCredentials({ username: 'packer', password: 'staff-secret' }),
-      { role: 'staff' },
-    )
-    assert.deepEqual(
-      authenticateCredentials({ username: 'order_taker', password: '1234' }),
-      { role: 'order_taker' },
-    )
-    assert.deepEqual(
-      authenticateCredentials({ username: 'staff', password: '1234' }),
-      { role: 'staff' },
-    )
-  } finally {
-    if (previousUsers === undefined) {
-      delete process.env.APP_USERS_JSON
-    } else {
-      process.env.APP_USERS_JSON = previousUsers
-    }
-  }
-})
-
-test('accepts a current session token with its signed role', () => {
-  const token = createSessionToken(undefined, 'order_taker')
-  assert.equal(verifySessionToken(token), true)
-  assert.equal(getSessionRole(token), 'order_taker')
-})
-
-test('rejects expired, malformed, and modified session tokens', () => {
-  const expiredToken = createSessionToken(1)
-  const currentToken = createSessionToken()
-
-  assert.equal(verifySessionToken(expiredToken), false)
-  assert.equal(verifySessionToken('not-a-session-token'), false)
-  assert.equal(verifySessionToken(`${currentToken}tampered`), false)
+  assert.equal(typeof token, 'string')
+  assert.notEqual(insertedValues[2], token)
+  assert.equal(user.role, 'order_taker')
+  assert.equal(user.id, 'USR-2')
 })

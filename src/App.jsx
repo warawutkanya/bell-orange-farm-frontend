@@ -5,6 +5,7 @@ import Login from './components/Login.jsx'
 import RoleGuard from './components/RoleGuard.jsx'
 import Sidebar from './components/Sidebar.jsx'
 import { OrangeFarmProvider } from './context/OrangeFarmContext.jsx'
+import { useOrangeFarm } from './context/useOrangeFarm.js'
 import PackingBoardView from './features/monitor/PackingBoardView.jsx'
 import TvMonitorView from './features/monitor/TvMonitorView.jsx'
 import ClaimsView from './features/orders/ClaimsView.jsx'
@@ -52,6 +53,88 @@ const implementedViews = {
   SalesAnalyticsView,
   CustomersView,
   SettingsView,
+}
+
+function AuthenticatedAppShell({ userRole, pageTitle, onLogout }) {
+  const {
+    apiStateLoaded,
+    apiSyncStatus,
+    apiSyncError,
+    retryApiSync,
+  } = useOrangeFarm()
+
+  if (apiSyncStatus === 'loading') {
+    return (
+      <main className="login-page">
+        <p className="empty-state" role="status">กำลังโหลดข้อมูลจากฐานข้อมูล...</p>
+      </main>
+    )
+  }
+
+  if (!apiStateLoaded) {
+    return (
+      <main className="login-page">
+        <section className="login-card">
+          <p className="login-error" role="alert">{apiSyncError}</p>
+          <button type="button" className="login-button" onClick={retryApiSync}>
+            เชื่อมต่อฐานข้อมูลอีกครั้ง
+          </button>
+        </section>
+      </main>
+    )
+  }
+
+  if (!['ready', 'saving', 'error'].includes(apiSyncStatus)) {
+    return null
+  }
+
+  return (
+    <div className="app-shell">
+      <Sidebar role={userRole} />
+      <div className="main-column">
+        <Header title={pageTitle} onLogout={onLogout} />
+        {apiSyncStatus === 'saving' && (
+          <p className="sync-status" role="status">กำลังบันทึกข้อมูลลงฐานข้อมูล...</p>
+        )}
+        {apiSyncError && (
+          <div className="sync-error" role="alert">
+            <span>{apiSyncError}</span>
+            <button type="button" className="secondary-button" onClick={retryApiSync}>
+              ลองซิงค์อีกครั้ง
+            </button>
+          </div>
+        )}
+        <main className="page-content">
+          <Routes>
+            <Route path="/" element={<Navigate to={homePathByRole[userRole]} replace />} />
+            <Route path="/admin" element={<Navigate to={homePathByRole[userRole]} replace />} />
+            {appPages.map((page) => {
+              const View = implementedViews[page.view]
+              const pageElement = View
+                ? <View role={userRole} />
+                : <PlaceholderPage page={page} />
+
+              return (
+                <Route
+                  key={page.path}
+                  path={page.path}
+                  element={
+                    <RoleGuard role={userRole} page={page}>
+                      {pageElement}
+                    </RoleGuard>
+                  }
+                />
+              )
+            })}
+            <Route
+              path="*"
+              element={<Navigate to={homePathByRole[userRole]} replace />}
+            />
+          </Routes>
+        </main>
+      </div>
+    </div>
+  )
 }
 
 function AppContent() {
@@ -168,49 +251,18 @@ function AppContent() {
   }
 
   return (
-    <div className="app-shell">
-      <Sidebar role={userRole} />
-      <div className="main-column">
-        <Header title={pageTitle} onLogout={handleLogout} />
-        <main className="page-content">
-          <Routes>
-            <Route path="/" element={<Navigate to={homePathByRole[userRole]} replace />} />
-            <Route path="/admin" element={<Navigate to={homePathByRole[userRole]} replace />} />
-            {appPages.map((page) => {
-              const View = implementedViews[page.view]
-              const pageElement = View
-                ? <View role={userRole} />
-                : <PlaceholderPage page={page} />
-
-              return (
-                <Route
-                  key={page.path}
-                  path={page.path}
-                  element={
-                    <RoleGuard role={userRole} page={page}>
-                      {pageElement}
-                    </RoleGuard>
-                  }
-                />
-              )
-            })}
-            <Route
-              path="*"
-              element={<Navigate to={homePathByRole[userRole]} replace />}
-            />
-          </Routes>
-        </main>
-      </div>
-    </div>
+    <OrangeFarmProvider key={userRole}>
+      <AuthenticatedAppShell
+        userRole={userRole}
+        pageTitle={pageTitle}
+        onLogout={handleLogout}
+      />
+    </OrangeFarmProvider>
   )
 }
 
 function App() {
-  return (
-    <OrangeFarmProvider>
-      <AppContent />
-    </OrangeFarmProvider>
-  )
+  return <AppContent />
 }
 
 export default App

@@ -11,11 +11,24 @@ database, and a WebSocket event endpoint.
    `.env`.
 
 The Compose stack initializes a new database volume with
-[`backend/sql/schema.sql`](backend/sql/schema.sql). For local development without
-Docker, install dependencies in the repository root and `backend`, configure
-`backend/.env`, run the schema against MySQL, then start `npm run dev` in both
-directories. The Vite development server proxies `/api` and WebSocket requests
-to `http://127.0.0.1:3000`.
+[`backend/sql/schema.sql`](backend/sql/schema.sql). For local development without Docker, install dependencies in the repository
+root and `backend`, then configure `backend/.env`. TiDB requires
+`TIDB_HOST`, `TIDB_PORT=4000`, `TIDB_USER`, `TIDB_PASSWORD`,
+`TIDB_DATABASE`, and `DB_SSL=true`. Create the database in TiDB, then run
+`npm run migrate` and `npm run seed` from `backend`. Local MySQL migrations
+are disabled unless `ALLOW_LOCAL_DATABASE_MIGRATIONS=true` is explicitly set.
+Start `npm run dev` in both directories. The Vite development server proxies
+`/api` and WebSocket requests to `http://127.0.0.1:3000`.
+
+For a deployed backend, set `PORT=3000`, the TiDB variables above,
+`APP_USERS_JSON` (initial credentials for all three roles), and
+`CORS_ORIGINS` in the hosting provider's secret environment. Run
+`npm run migrate && npm run seed` as the release/deployment command and
+`npm start` as the service command. `TIDB_SSL_CA_PATH` is optional when the
+provider requires a custom CA certificate. Configure the frontend host to
+rewrite `/api/*` to the backend; the frontend and backend must share the
+browser-visible origin for session cookies, and the hosting proxy must support
+WebSockets for `/api/events`.
 
 ## Backend endpoints
 
@@ -28,8 +41,23 @@ All business endpoints require an authenticated session cookie:
 | `POST` | `/api/orders/:id/cancel` | Cancel an order and restore its reserved stock |
 | `GET`, `POST` | `/api/inventory` | Read inventory and receive a stock lot |
 | `GET`, `POST` | `/api/customers` | List customers and create a customer |
+| `GET`, `PUT` | `/api/state` | Load or atomically save the versioned farm state |
+| `GET`, `POST`, `PATCH`, `DELETE` | `/api/users` | Admin-only user management; passwords are hashed |
+| `POST` | `/api/auth/login`, `/api/auth/logout` | Create or revoke an authenticated session |
+| `GET` | `/api/auth/session` | Check the current authenticated session |
+| `GET`, `POST`, `PUT` | `/api/preorders`, `/api/claims`, `/api/transfers`, `/api/harvest-forecasts` | Pre-order, claim, transfer, and forecast operations |
+| `GET`, `POST`, `PUT` | `/api/receiving-records`, `/api/outbound-records`, `/api/basket-movements` | Receiving, outbound, and basket workflows |
+| `GET`, `POST`, `PUT` | `/api/products`, `/api/payables`, `/api/refunds` | Product/pricing and AP/refund workflows |
+| `GET`, `PUT` | `/api/stock`, `/api/finance`, `/api/settings` | Stock, accounting, and system settings |
+| `GET` | `/api/sales`, `/api/audit` | Admin-only cash-basis report and audit history |
 | WebSocket | `/api/events` | Receive order and inventory events |
 | `GET` | `/api/health` | Check API and database connectivity |
+
+Module write requests use `{ "revision": n, "data": ... }`, where `revision` is
+the value returned by the corresponding `GET`. Writes are applied through the
+same transactional state validation and normalized-table synchronization as
+`PUT /api/state`. `GET /api/sales` recognizes collected payments and deposits
+only, and subtracts resolved AR reductions.
 
 Order events are `ORDER_CREATED`, `ORDER_STATUS_CHANGED`, and `ORDER_CANCELLED`.
 The WebSocket endpoint checks the session cookie and request origin.
@@ -58,26 +86,25 @@ npx playwright install chrome
 npx playwright test --headed
 ```
 
-The browser suite mocks the authentication HTTP endpoints and WebSocket
-connection, then exercises the frontend's local-storage workflow and
-same-origin tab synchronization. It does not validate live backend credentials,
-database transactions, or server-to-client WebSocket delivery.
+The browser suite mocks the authentication and state HTTP endpoints and
+WebSocket capability check. It exercises the frontend's API-backed workflow
+and same-origin tab synchronization. It does not validate live database
+transactions or server-to-client WebSocket delivery.
 
 ## Current persistence and deployment notes
 
-The existing React workflows still use browser `localStorage` for business
-state. The backend REST API and WebSocket endpoints are available, but the
-order-entry, receiving, and customer screens are not yet wired to use them as
-the shared source of truth. Do not treat frontend local data as synchronized
-across devices.
+The frontend loads and saves business state through the authenticated
+`/api/state` endpoint. TiDB stores a versioned state snapshot and updates the
+normalized ERP tables in one transaction;
+`localStorage` is only a browser cache. Concurrent edits with a stale revision
+are rejected and the latest server state is reloaded instead of silently
+overwritten.
 
-The TV monitor keeps realtime WebSocket connections disabled by default.
-Set `VITE_REALTIME_EVENTS_ENABLED=true` only when the deployed host supports
-the authenticated `/api/events` WebSocket endpoint; otherwise the monitor
-shows that it is using local-only data and does not retry a missing endpoint.
+The app checks `/api/health` before opening the authenticated `/api/events`
+WebSocket. If the API does not advertise realtime support, it shows Local-only
+and does not send repeated WebSocket requests.
 
-`backend/sql/schema.sql` creates the ERP tables for a new database. It is not a
-migration for an existing database or old `oranges` data. Back up existing data
-and apply a reviewed migration before reusing a production database. Configure
-database and login credentials only in the backend/VPS environment; never put
-secrets in Vite variables or commit them to Git.
+See [DATABASE_FLOWCHART.md](./DATABASE_FLOWCHART.md) for the relational model,
+state synchronization boundary, and order-to-finance flow. Configure TiDB
+credentials only in `backend/.env` or the backend deployment environment; never
+put database secrets in Vite variables or commit them to Git.

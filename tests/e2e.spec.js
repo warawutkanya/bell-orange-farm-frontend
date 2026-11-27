@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { getCashBasisRevenue } from '../src/features/finance/salesAnalytics.js'
+import { createInitialData } from '../src/context/orangeFarmInitialData.js'
 
 const storageKey = 'orange-farm-data-v1'
 const baseURL = 'http://127.0.0.1:4173'
@@ -17,6 +18,9 @@ let initialStock
 let orchardReceivingRecord
 let finalMetrics
 let websocketConnectionCount = 0
+let farmApiState
+let farmApiRevision = 1
+let e2eDate
 
 async function login(username) {
   await page.getByLabel('ชื่อผู้ใช้').fill(username)
@@ -75,7 +79,7 @@ async function getCreatedOrderId() {
 }
 
 function futureDateKey(daysAhead) {
-  const date = new Date()
+  const date = new Date(e2eDate)
   date.setDate(date.getDate() + daysAhead)
   return [
     date.getFullYear(),
@@ -93,7 +97,28 @@ function formatCurrency(value) {
 
 test.describe.serial('Orange Farm full-system browser E2E', () => {
   test.beforeAll(async ({ browser }) => {
+    farmApiState = createInitialData()
+    const seedOrderDate = farmApiState.orders.find((order) => order.status === 'packing').date
+    e2eDate = new Date(`${seedOrderDate}T12:00:00`)
     context = await browser.newContext()
+    // Keep date-sensitive UI checks aligned with fixture dates if the suite crosses midnight.
+    await context.addInitScript((fixedTime) => {
+      const RealDate = Date
+      class FixedDate extends RealDate {
+        constructor(...args) {
+          if (args.length === 0) {
+            super(fixedTime)
+          } else {
+            super(...args)
+          }
+        }
+
+        static now() {
+          return fixedTime
+        }
+      }
+      window.Date = FixedDate
+    }, e2eDate.getTime())
     await context.addInitScript(() => {
       if (!localStorage.getItem('__orange_farm_e2e_initialized')) {
         localStorage.clear()
@@ -138,6 +163,32 @@ test.describe.serial('Orange Farm full-system browser E2E', () => {
           'Set-Cookie': 'orange-farm-e2e-role=; Path=/; Max-Age=0; SameSite=Lax',
         },
         body: '',
+      })
+    })
+    farmApiRevision = 1
+    await context.route('**/api/state', async (route) => {
+      if (route.request().method() === 'GET') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ revision: farmApiRevision, data: farmApiState }),
+        })
+        return
+      }
+      const payload = route.request().postDataJSON()
+      farmApiState = payload.data
+      farmApiRevision += 1
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ revision: farmApiRevision, data: farmApiState }),
+      })
+    })
+    await context.route('**/api/health', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ status: 'ok', realtime: false }),
       })
     })
     await context.routeWebSocket('ws://127.0.0.1:4173/api/events', (socket) => {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { getDateKey, getTodayDateKey, OrangeFarmContext } from './orangeFarmState.js'
+import { getTodayDateKey, OrangeFarmContext } from './orangeFarmState.js'
 import {
   loadFarmData,
   ORANGE_FARM_STORAGE_KEY,
@@ -7,245 +7,21 @@ import {
 } from './orangeFarmPersistence.js'
 import { applyOrderBroadcast, isOrderBroadcast } from './orderSync.js'
 import { applyOrderTotalsDelta } from './customerOrderTotals.js'
-import {
-  defaultBaskets,
-  defaultBoxStock,
-  defaultCustomers,
-  defaultMasterData,
-  defaultOrangeKgStock,
-  defaultPayables,
-  defaultProducts,
-  defaultSalesChannels,
-  defaultStockLots,
-} from './orangeFarmDefaults.js'
-
-function getRelativeDateKey(dayOffset) {
-  const date = new Date()
-  date.setDate(date.getDate() + dayOffset)
-  return getDateKey(date)
-}
-
-function createInitialData() {
-  const today = getTodayDateKey()
-  const todayPrefix = `ORD-${today.replace(/-/g, '')}`
-  const yesterday = getRelativeDateKey(-1)
-  const yesterdayPrefix = `ORD-${yesterday.replace(/-/g, '')}`
-
-  return {
-    orders: [
-      {
-        id: `${yesterdayPrefix}-001`,
-        customerId: 'CUS-001',
-        customer: 'เฮียตี๋ ค้าส่งผลไม้',
-        channel: 'ขายส่ง (กก.)',
-        customerPhone: '080-000-1001',
-        customerAddress: 'ตลาดไท อ.คลองหลวง จ.ปทุมธานี',
-        items: [{
-          id: 'grade-5',
-          name: 'ส้มสายน้ำผึ้ง เบอร์ 5',
-          quantity: 80,
-          unit: 'กก.',
-          unitPrice: 32,
-          kgPerUnit: 1,
-          grade: '5',
-        }],
-        boxes: 0,
-        basketCount: 0,
-        orangeKg: 80,
-        totalAmount: 2560,
-        subtotal: 2560,
-        costOfGoods: 2280,
-        boxCostOfGoods: 0,
-        paymentMethod: 'credit',
-        paymentStatus: 'credit',
-        remainingDue: 2560,
-        dueDate: getRelativeDateKey(6),
-        status: 'sent',
-        date: yesterday,
-        deliveryDate: today,
-        stockReservation: {
-          lotAllocations: [{ lotId: 'LOT-20261120-01', grade: '5', quantityKg: 80 }],
-          boxAllocations: [],
-        },
-      },
-      {
-        id: `${todayPrefix}-001`,
-        customerId: 'CUS-007',
-        customer: 'คุณน้ำฝน (TikTok Shop)',
-        channel: 'TikTok',
-        customerPhone: '080-000-1007',
-        customerAddress: 'อ.เมือง จ.นนทบุรี',
-        items: [
-          {
-            id: 'box-3kg',
-            name: 'กล่อง TikTok ส้มสายน้ำผึ้ง 3 กก.',
-            quantity: 5,
-            unit: 'กล่อง',
-            unitPrice: 215,
-            kgPerUnit: 3,
-            grade: '4',
-            boxStockKey: 'กล่อง TikTok 3 กก.',
-          },
-          {
-            id: 'box-5kg',
-            name: 'กล่องหูหิ้วทอง ส้มสายน้ำผึ้ง 5 กก.',
-            quantity: 2,
-            unit: 'กล่อง',
-            unitPrice: 350,
-            kgPerUnit: 5,
-            grade: '4',
-            boxStockKey: 'กล่องหูหิ้วทอง 5 กก.',
-          },
-        ],
-        boxes: 7,
-        orangeKg: 25,
-        totalAmount: 1775,
-        subtotal: 1775,
-        costOfGoods: 712.5,
-        boxCostOfGoods: 77.5,
-        paymentMethod: 'cash',
-        paymentStatus: 'paid',
-        remainingDue: 0,
-        dueDate: today,
-        status: 'packing',
-        date: today,
-        stockReservation: {
-          lotAllocations: [{ lotId: 'LOT-20261120-01', grade: '4', quantityKg: 25 }],
-          boxAllocations: [
-            { boxType: 'กล่อง TikTok 3 กก.', quantity: 5 },
-            { boxType: 'กล่องหูหิ้วทอง 5 กก.', quantity: 2 },
-          ],
-        },
-      },
-      {
-        id: `${yesterdayPrefix}-002`,
-        customerId: 'CUS-003',
-        customer: 'Gourmet Market - The Mall Siam Paragon',
-        channel: 'The Mall',
-        customerPhone: '080-000-1003',
-        customerAddress: '991 ศูนย์การค้าสยามพารากอน เขตปทุมวัน กรุงเทพฯ',
-        items: [{
-          id: 'box-5kg',
-          name: 'กล่องหูหิ้วทอง ส้มสายน้ำผึ้ง 5 กก.',
-          quantity: 16,
-          unit: 'กล่อง',
-          unitPrice: 380,
-          kgPerUnit: 5,
-          grade: '4',
-          boxStockKey: 'กล่องหูหิ้วทอง 5 กก.',
-        }],
-        boxes: 16,
-        basketCount: 0,
-        orangeKg: 80,
-        totalAmount: 6080,
-        subtotal: 6080,
-        costOfGoods: null,
-        boxCostOfGoods: 0,
-        paymentMethod: 'cash',
-        paymentStatus: 'deposit',
-        deposit: 5000,
-        remainingDue: 1080,
-        dueDate: getRelativeDateKey(7),
-        preOrder: true,
-        allocated: false,
-        status: 'preorder',
-        date: yesterday,
-        deliveryDate: getRelativeDateKey(7),
-        stockReservation: null,
-      },
-      {
-        id: `${todayPrefix}-002`,
-        customerId: 'CUS-004',
-        customer: 'ร้านราดหน้าป้าภา สาขา 1',
-        channel: 'ราดหน้า',
-        customerPhone: '080-000-1004',
-        customerAddress: 'ต.เวียง อ.ฝาง จ.เชียงใหม่',
-        items: [{
-          id: 'grade-6',
-          name: 'ส้มสายน้ำผึ้ง เบอร์ 6',
-          quantity: 30,
-          unit: 'กก.',
-          unitPrice: 38,
-          kgPerUnit: 1,
-          grade: '6',
-        }],
-        boxes: 0,
-        basketCount: 0,
-        orangeKg: 30,
-        totalAmount: 1140,
-        subtotal: 1140,
-        costOfGoods: 750,
-        boxCostOfGoods: 0,
-        paymentMethod: 'cash',
-        paymentStatus: 'paid',
-        remainingDue: 0,
-        dueDate: today,
-        status: 'ready',
-        date: today,
-        stockReservation: {
-          lotAllocations: [{ lotId: 'LOT-20261122-01', grade: '6', quantityKg: 30 }],
-          boxAllocations: [],
-        },
-      },
-      {
-        id: `ORD-${getRelativeDateKey(-3).replace(/-/g, '')}-001`,
-        customerId: 'CUS-002',
-        customer: 'เจ๊หงส์ ส้มสด',
-        channel: 'ขายส่ง (กก.)',
-        customerPhone: '080-000-1002',
-        customerAddress: 'ตลาดสี่มุมเมือง อ.ลำลูกกา จ.ปทุมธานี',
-        items: [{
-          id: 'grade-4',
-          name: 'ส้มสายน้ำผึ้ง เบอร์ 4',
-          quantity: 20,
-          unit: 'กก.',
-          unitPrice: 38,
-          kgPerUnit: 1,
-          grade: '4',
-        }],
-        boxes: 0,
-        orangeKg: 20,
-        totalAmount: 760,
-        subtotal: 760,
-        costOfGoods: 570,
-        boxCostOfGoods: 0,
-        paymentMethod: 'cash',
-        paymentStatus: 'cancelled',
-        remainingDue: 0,
-        refundDue: 760,
-        refundStatus: null,
-        status: 'cancelled',
-        date: getRelativeDateKey(-3),
-      },
-    ],
-    stockLots: defaultStockLots,
-    orangeKgStock: defaultOrangeKgStock,
-    boxStock: defaultBoxStock,
-    baskets: defaultBaskets,
-    claims: [],
-    transfers: [],
-    receivingRecords: [],
-    outboundRecords: [],
-    basketMovements: [],
-    auditLogs: [],
-    refundHistory: [],
-    payables: defaultPayables,
-    salesChannels: defaultSalesChannels,
-    products: defaultProducts,
-    masterData: defaultMasterData,
-    stockThresholds: { '3': 45, '4': 50, '5': 45, '6': 30, juicing: 25 },
-    users: [
-      { id: 'USR-001', username: 'admin', displayName: 'ผู้ดูแลระบบ', role: 'admin' },
-      { id: 'USR-002', username: 'order_taker', displayName: 'พนักงานรับออเดอร์', role: 'order_taker' },
-      { id: 'USR-003', username: 'staff', displayName: 'พนักงาน', role: 'staff' },
-    ],
-    customers: defaultCustomers,
-  }
-}
+import { createInitialData } from './orangeFarmInitialData.js'
 
 export function OrangeFarmProvider({ children }) {
   const broadcastChannelRef = useRef(null)
   const skipPersistenceRef = useRef(new Set())
+  const apiRevisionRef = useRef(null)
+  const serverSnapshotRef = useRef(null)
+  const pendingSnapshotRef = useRef(null)
+  const syncRunningRef = useRef(false)
+  const [apiStateLoaded, setApiStateLoaded] = useState(false)
+  const [apiSyncStatus, setApiSyncStatus] = useState('loading')
+  const [apiSyncError, setApiSyncError] = useState('')
+  const [realtimeStatus, setRealtimeStatus] = useState('local-only')
+  const [loadAttempt, setLoadAttempt] = useState(0)
+  const [syncRetry, setSyncRetry] = useState(0)
   const [data, setData] = useState(() => {
     if (typeof window === 'undefined') {
       return createInitialData()
@@ -260,7 +36,7 @@ export function OrangeFarmProvider({ children }) {
   })
 
   useEffect(() => {
-    if (typeof window === 'undefined') {
+    if (typeof window === 'undefined' || !apiStateLoaded) {
       return
     }
 
@@ -273,7 +49,134 @@ export function OrangeFarmProvider({ children }) {
     } catch (error) {
       console.error('[Orange Farm] Failed to save farm data.', error)
     }
-  }, [data])
+  }, [apiStateLoaded, data])
+
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return undefined
+    }
+
+    const controller = new AbortController()
+    let active = true
+    fetch('/api/state', { cache: 'no-store', signal: controller.signal })
+      .then(async (response) => {
+        const payload = response.headers.get('content-type')?.includes('application/json')
+          ? await response.json()
+          : null
+        if (!response.ok) {
+          throw new Error(
+            payload?.error || `โหลดข้อมูลจากฐานข้อมูลไม่สำเร็จ (HTTP ${response.status})`,
+          )
+        }
+        if (
+          !Number.isSafeInteger(payload?.revision) ||
+          payload.revision < 1 ||
+          !payload.data ||
+          typeof payload.data !== 'object'
+        ) {
+          throw new Error('ข้อมูลจาก API มีรูปแบบไม่ถูกต้อง')
+        }
+        if (!active) {
+          return
+        }
+        apiRevisionRef.current = payload.revision
+        serverSnapshotRef.current = payload.data
+        setData(payload.data)
+        setApiStateLoaded(true)
+        setApiSyncError('')
+        setApiSyncStatus('ready')
+      })
+      .catch((error) => {
+        if (!active || error.name === 'AbortError') {
+          return
+        }
+        setApiSyncError(error instanceof Error ? error.message : 'โหลดข้อมูลจากฐานข้อมูลไม่สำเร็จ')
+        setApiSyncStatus('error')
+      })
+
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [loadAttempt])
+
+  useEffect(() => {
+    if (!apiStateLoaded || apiRevisionRef.current === null) {
+      return
+    }
+
+    pendingSnapshotRef.current = JSON.parse(JSON.stringify(data))
+    if (syncRunningRef.current) {
+      return
+    }
+    syncRunningRef.current = true
+
+    async function flushPendingSnapshot() {
+      try {
+        while (pendingSnapshotRef.current) {
+          const snapshot = pendingSnapshotRef.current
+          pendingSnapshotRef.current = null
+          if (JSON.stringify(snapshot) === JSON.stringify(serverSnapshotRef.current)) {
+            continue
+          }
+
+          setApiSyncStatus('saving')
+          const response = await fetch('/api/state', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              revision: apiRevisionRef.current,
+              data: snapshot,
+            }),
+          })
+          const payload = response.headers.get('content-type')?.includes('application/json')
+            ? await response.json()
+            : null
+          if (response.status === 409) {
+            const latestResponse = await fetch('/api/state', { cache: 'no-store' })
+            const latestPayload = latestResponse.headers
+              .get('content-type')
+              ?.includes('application/json')
+              ? await latestResponse.json()
+              : null
+            if (!latestResponse.ok || !latestPayload?.data) {
+              throw new Error(
+                latestPayload?.error || 'โหลดข้อมูลล่าสุดหลังเกิดรายการชนกันไม่สำเร็จ',
+              )
+            }
+            apiRevisionRef.current = latestPayload.revision
+            serverSnapshotRef.current = latestPayload.data
+            setData(latestPayload.data)
+            setApiSyncError('มีการแก้ไขข้อมูลจากเครื่องอื่น รายการล่าสุดถูกโหลดแล้ว กรุณาตรวจสอบและทำรายการอีกครั้ง')
+            setApiSyncStatus('ready')
+            pendingSnapshotRef.current = null
+            break
+          }
+          if (!response.ok) {
+            throw new Error(
+              payload?.error || `บันทึกข้อมูลลงฐานข้อมูลไม่สำเร็จ (HTTP ${response.status})`,
+            )
+          }
+          if (!Number.isSafeInteger(payload?.revision) || !payload.data) {
+            throw new Error('คำตอบจาก API บันทึกข้อมูลมีรูปแบบไม่ถูกต้อง')
+          }
+
+          apiRevisionRef.current = payload.revision
+          serverSnapshotRef.current = payload.data
+          setApiSyncError('')
+          setApiSyncStatus('ready')
+        }
+      } catch (error) {
+        setApiSyncError(error instanceof Error ? error.message : 'บันทึกข้อมูลลงฐานข้อมูลไม่สำเร็จ')
+        setApiSyncStatus('error')
+        pendingSnapshotRef.current = JSON.parse(JSON.stringify(data))
+      } finally {
+        syncRunningRef.current = false
+      }
+    }
+
+    flushPendingSnapshot()
+  }, [apiStateLoaded, data, syncRetry])
 
   const applyOrderMessage = useCallback((message, skipPersistence = false) => {
     setData((currentData) => {
@@ -306,6 +209,126 @@ export function OrangeFarmProvider({ children }) {
     },
     [applyOrderMessage, broadcastOrderEvent],
   )
+
+  const refreshRemoteState = useCallback(async () => {
+    const response = await fetch('/api/state', { cache: 'no-store' })
+    const payload = response.headers.get('content-type')?.includes('application/json')
+      ? await response.json()
+      : null
+    if (!response.ok || !Number.isSafeInteger(payload?.revision) || !payload?.data) {
+      throw new Error(payload?.error || `โหลดข้อมูลเรียลไทม์ไม่สำเร็จ (HTTP ${response.status})`)
+    }
+    apiRevisionRef.current = payload.revision
+    serverSnapshotRef.current = payload.data
+    pendingSnapshotRef.current = null
+    setData(payload.data)
+    setApiSyncError('')
+    setApiSyncStatus('ready')
+  }, [])
+
+  const createUser = useCallback(async (user) => {
+    const response = await fetch('/api/users', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(user),
+    })
+    const payload = response.headers.get('content-type')?.includes('application/json')
+      ? await response.json()
+      : null
+    if (!response.ok) {
+      throw new Error(payload?.error || `สร้างบัญชีผู้ใช้ไม่สำเร็จ (HTTP ${response.status})`)
+    }
+    await refreshRemoteState()
+    return payload
+  }, [refreshRemoteState])
+
+  useEffect(() => {
+    if (!apiStateLoaded) {
+      return undefined
+    }
+
+    let active = true
+    let retryTimer
+    let socket
+    let retryDelay = 1000
+
+    async function probeRealtime() {
+      try {
+        const response = await fetch('/api/health', { cache: 'no-store' })
+        const health = response.headers.get('content-type')?.includes('application/json')
+          ? await response.json()
+          : null
+        if (!response.ok || health?.realtime !== true) {
+          setRealtimeStatus('local-only')
+          retryTimer = window.setTimeout(probeRealtime, 30000)
+          return
+        }
+        connect()
+      } catch {
+        if (active) {
+          setRealtimeStatus('offline')
+          retryTimer = window.setTimeout(probeRealtime, 30000)
+        }
+      }
+    }
+
+    function connect() {
+      if (!active) {
+        return
+      }
+      setRealtimeStatus('connecting')
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+      socket = new WebSocket(`${protocol}//${window.location.host}/api/events`)
+      socket.onopen = () => {
+        retryDelay = 1000
+        setRealtimeStatus('connected')
+      }
+      socket.onmessage = (event) => {
+        try {
+          const message = JSON.parse(event.data)
+          if (message.type === 'STATE_UPDATED') {
+            refreshRemoteState().catch((error) => {
+              console.error('[Orange Farm Sync] Failed to load a realtime update.', error)
+              setApiSyncError(error.message)
+            })
+          } else if (isOrderBroadcast(message)) {
+            refreshRemoteState().catch((error) => {
+              console.error('[Orange Farm Sync] Failed to load an order update.', error)
+              setApiSyncError(error.message)
+            })
+          }
+        } catch (error) {
+          console.error('[Orange Farm Sync] Received an invalid realtime message.', error)
+        }
+      }
+      socket.onerror = () => socket.close()
+      socket.onclose = () => {
+        if (active) {
+          setRealtimeStatus('offline')
+          retryTimer = window.setTimeout(connect, retryDelay)
+          retryDelay = Math.min(retryDelay * 2, 30000)
+        }
+      }
+    }
+
+    probeRealtime()
+    return () => {
+      active = false
+      window.clearTimeout(retryTimer)
+      socket?.close()
+    }
+  }, [apiStateLoaded, refreshRemoteState])
+
+  const retryApiSync = useCallback(() => {
+    setApiSyncError('')
+    if (apiStateLoaded) {
+      setApiSyncStatus('saving')
+      setSyncRetry((attempt) => attempt + 1)
+    } else {
+      setApiSyncStatus('loading')
+      setLoadAttempt((attempt) => attempt + 1)
+    }
+  }, [apiStateLoaded])
 
   useEffect(() => {
     if (typeof BroadcastChannel === 'undefined') {
@@ -536,6 +559,12 @@ export function OrangeFarmProvider({ children }) {
   const value = useMemo(
     () => ({
       ...data,
+      apiStateLoaded,
+      apiSyncStatus,
+      apiSyncError,
+      realtimeStatus,
+      retryApiSync,
+      createUser,
       setOrders,
       addOrder,
       updateOrder,
@@ -565,6 +594,12 @@ export function OrangeFarmProvider({ children }) {
     }),
     [
       data,
+      apiStateLoaded,
+      apiSyncStatus,
+      apiSyncError,
+      realtimeStatus,
+      retryApiSync,
+      createUser,
       setOrders,
       addOrder,
       updateOrder,

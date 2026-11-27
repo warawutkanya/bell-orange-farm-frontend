@@ -22,7 +22,8 @@ services:
 
   backend:
     build:
-      context: ./backend
+      context: .
+      dockerfile: backend/Dockerfile
     restart: unless-stopped
     environment:
       NODE_ENV: production
@@ -32,11 +33,10 @@ services:
       DB_USER: ${DB_USER:-orange_app}
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
       DB_NAME: ${DB_NAME:-orange_farm}
-      APP_USERNAME: ${APP_USERNAME:-1234}
-      APP_PASSWORD: ${APP_PASSWORD:-1234}
-      APP_ROLE: ${APP_ROLE:-admin}
-      APP_USERS_JSON: ${APP_USERS_JSON:-}
+      ALLOW_LOCAL_DATABASE_MIGRATIONS: "true"
+      APP_USERS_JSON: ${APP_USERS_JSON:?Set APP_USERS_JSON in .env}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost}
+    command: sh -c "node src/db/migrate.js && node src/db/seed.js && npm start"
     depends_on:
       database:
         condition: service_healthy

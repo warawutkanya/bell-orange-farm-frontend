@@ -2,32 +2,45 @@ import { Router } from 'express'
 import {
   authenticateCredentials,
   clearSessionCookie,
+  createSession,
+  destroySession,
   requireAuth,
   setSessionCookie,
 } from '../auth.js'
+import pool from '../config/database.js'
 
 const router = Router()
 
-router.post('/login', (request, response) => {
-  const user = authenticateCredentials(request.body)
-  if (!user) {
-    return response.status(401).json({ error: 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง' })
-  }
+router.post('/login', async (request, response, next) => {
+  try {
+    const user = await authenticateCredentials(pool, request.body)
+    if (!user) {
+      return response.status(401).json({ error: 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง' })
+    }
 
-  setSessionCookie(response, user.role)
-  response.setHeader('Cache-Control', 'no-store')
-  return response.status(200).json({ authenticated: true, role: user.role })
+    const token = await createSession(pool, user)
+    setSessionCookie(response, token)
+    response.setHeader('Cache-Control', 'no-store')
+    return response.status(200).json({ authenticated: true, role: user.role })
+  } catch (error) {
+    return next(error)
+  }
 })
 
-router.get('/session', requireAuth, (request, response) => {
+router.get('/session', requireAuth(pool), (request, response) => {
   response.setHeader('Cache-Control', 'no-store')
   return response.status(200).json({ authenticated: true, role: request.user.role })
 })
 
-router.post('/logout', (_request, response) => {
-  clearSessionCookie(response)
-  response.setHeader('Cache-Control', 'no-store')
-  return response.status(204).end()
+router.post('/logout', async (request, response, next) => {
+  try {
+    await destroySession(pool, request)
+    clearSessionCookie(response)
+    response.setHeader('Cache-Control', 'no-store')
+    return response.status(204).end()
+  } catch (error) {
+    return next(error)
+  }
 })
 
 export default router

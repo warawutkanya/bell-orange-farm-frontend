@@ -15,7 +15,7 @@ function SettingsView({ role }) {
     masterData,
     setMasterData,
     users,
-    setUsers,
+    createUser,
     boxStock,
     setBoxStock,
     products,
@@ -27,7 +27,12 @@ function SettingsView({ role }) {
   } = useOrangeFarm()
   const [newValues, setNewValues] = useState({})
   const [newGrade, setNewGrade] = useState('')
-  const [newUser, setNewUser] = useState({ username: '', displayName: '', role: 'staff' })
+  const [newUser, setNewUser] = useState({
+    username: '',
+    displayName: '',
+    role: 'staff',
+    password: '',
+  })
   const [syncUrl, setSyncUrl] = useState(masterData.syncUrl)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
@@ -157,7 +162,7 @@ function SettingsView({ role }) {
     setError('')
   }
 
-  function addUser(event) {
+  async function addUser(event) {
     event.preventDefault()
     setError('')
     if (!requireRole(role, adminRoles, setError)) {
@@ -165,26 +170,27 @@ function SettingsView({ role }) {
     }
     const username = newUser.username.trim()
     const displayName = newUser.displayName.trim()
-    if (!username || !displayName) {
-      setError('กรุณาระบุชื่อผู้ใช้และชื่อที่แสดง')
+    if (!username || !displayName || newUser.password.length < 8) {
+      setError('กรุณาระบุชื่อผู้ใช้ ชื่อที่แสดง และรหัสผ่านอย่างน้อย 8 ตัวอักษร')
       return
     }
     if (users.some((user) => user.username.toLowerCase() === username.toLowerCase())) {
       setError('ชื่อผู้ใช้นี้มีอยู่แล้ว')
       return
     }
-    setUsers((current) => [
-      ...current,
-      {
-        id: `USR-${String(current.length + 1).padStart(3, '0')}`,
+    try {
+      await createUser({
         username,
         displayName,
         role: newUser.role,
-      },
-    ])
-    setNewUser({ username: '', displayName: '', role: 'staff' })
-    setError('')
-    setSuccess(`เพิ่มผู้ใช้ ${username} ในรายการนี้แล้ว`)
+        password: newUser.password,
+      })
+      setNewUser({ username: '', displayName: '', role: 'staff', password: '' })
+      setError('')
+      setSuccess(`สร้างบัญชีผู้ใช้ ${username} แล้ว`)
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : 'สร้างบัญชีผู้ใช้ไม่สำเร็จ')
+    }
   }
 
   function saveSyncUrl(event) {
@@ -247,13 +253,13 @@ function SettingsView({ role }) {
       </section>
 
       <section className="erp-card">
-        <div className="erp-section-heading"><div><h2>บัญชีผู้ใช้งาน</h2><p>รายการ role สำหรับข้อมูล State ปัจจุบัน</p></div></div>
-        <p className="erp-note">การเพิ่มรายชื่อในหน้านี้ยังไม่สร้างบัญชีในระบบยืนยันตัวตน Backend</p>
+        <div className="erp-section-heading"><div><h2>บัญชีผู้ใช้งาน</h2><p>บัญชีเหล่านี้ใช้เข้าสู่ระบบ Backend</p></div></div>
         <form className="erp-form-grid settings-user-form" onSubmit={addUser}>
           <div className="erp-field"><label htmlFor="settings-username">ชื่อผู้ใช้</label><input id="settings-username" className="erp-input" value={newUser.username} onChange={(event) => setNewUser((current) => ({ ...current, username: event.target.value }))} /></div>
           <div className="erp-field"><label htmlFor="settings-displayname">ชื่อที่แสดง</label><input id="settings-displayname" className="erp-input" value={newUser.displayName} onChange={(event) => setNewUser((current) => ({ ...current, displayName: event.target.value }))} /></div>
+          <div className="erp-field"><label htmlFor="settings-user-password">รหัสผ่าน (อย่างน้อย 8 ตัวอักษร)</label><input id="settings-user-password" type="password" autoComplete="new-password" className="erp-input" value={newUser.password} onChange={(event) => setNewUser((current) => ({ ...current, password: event.target.value }))} /></div>
           <div className="erp-field"><label htmlFor="settings-role">บทบาท</label><select id="settings-role" className="erp-input" value={newUser.role} onChange={(event) => setNewUser((current) => ({ ...current, role: event.target.value }))}>{Object.entries(roleLabels).map(([role, label]) => <option key={role} value={role}>{label}</option>)}</select></div>
-          <button className="secondary-button" type="submit">เพิ่มผู้ใช้ในรายการ</button>
+          <button className="secondary-button" type="submit">สร้างบัญชีผู้ใช้</button>
         </form>
         <div className="erp-table-wrap">
           <table className="erp-table">
