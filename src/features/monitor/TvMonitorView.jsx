@@ -3,6 +3,8 @@ import { useOrangeFarm } from '../../context/useOrangeFarm.js'
 import playBell from './playBell.js'
 import './monitor.css'
 
+const realtimeEventsEnabled = import.meta.env.VITE_REALTIME_EVENTS_ENABLED === 'true'
+
 const columns = [
   { status: 'packing', title: 'กำลังจัด' },
   { status: 'ready', title: 'จัดเสร็จ' },
@@ -35,6 +37,9 @@ function TvMonitorView() {
   const [soundEnabled, setSoundEnabled] = useState(true)
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [monitorError, setMonitorError] = useState('')
+  const [realtimeStatus, setRealtimeStatus] = useState(
+    realtimeEventsEnabled ? 'connecting' : 'local-only',
+  )
 
   useEffect(() => {
     function updateFullscreenState() {
@@ -46,6 +51,10 @@ function TvMonitorView() {
   }, [])
 
   useEffect(() => {
+    if (!realtimeEventsEnabled) {
+      return undefined
+    }
+
     let active = true
     let retryTimer
     let retryDelay = 1000
@@ -60,6 +69,7 @@ function TvMonitorView() {
       socket = new WebSocket(`${protocol}//${window.location.host}/api/events`)
       socket.onopen = () => {
         retryDelay = 1000
+        setRealtimeStatus('connected')
       }
       socket.onmessage = (event) => {
         try {
@@ -71,6 +81,7 @@ function TvMonitorView() {
       socket.onerror = () => socket.close()
       socket.onclose = () => {
         if (active) {
+          setRealtimeStatus('offline')
           retryTimer = window.setTimeout(connect, retryDelay)
           retryDelay = Math.min(retryDelay * 2, 30000)
         }
@@ -124,7 +135,15 @@ function TvMonitorView() {
           <h2>สถานะการจัดออเดอร์</h2>
         </div>
         <div className="monitor-actions">
-          <span className="sample-data-badge">ข้อมูลตัวอย่าง</span>
+          <span className="sample-data-badge">
+            {realtimeStatus === 'connected'
+              ? 'เชื่อมต่อเรียลไทม์แล้ว'
+              : realtimeStatus === 'connecting'
+                ? 'กำลังเชื่อมต่อเรียลไทม์'
+                : realtimeStatus === 'offline'
+                  ? 'Offline · ใช้ข้อมูลในเครื่อง'
+                  : 'Local-only · ใช้ข้อมูลในเครื่อง'}
+          </span>
           <button
             className="secondary-button"
             type="button"

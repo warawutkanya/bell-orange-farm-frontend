@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { getCashBasisRevenue } from '../src/features/finance/salesAnalytics.js'
 
 const storageKey = 'orange-farm-data-v1'
 const baseURL = 'http://127.0.0.1:4173'
@@ -15,6 +16,7 @@ let hiaSeedOrderId
 let initialStock
 let orchardReceivingRecord
 let finalMetrics
+let websocketConnectionCount = 0
 
 async function login(username) {
   await page.getByLabel('ชื่อผู้ใช้').fill(username)
@@ -139,6 +141,7 @@ test.describe.serial('Orange Farm full-system browser E2E', () => {
       })
     })
     await context.routeWebSocket('ws://127.0.0.1:4173/api/events', (socket) => {
+      websocketConnectionCount += 1
       socket.close()
     })
     page = await context.newPage()
@@ -152,6 +155,9 @@ test.describe.serial('Orange Farm full-system browser E2E', () => {
     await page.goto(baseURL)
     await login('admin')
     await expect(page).toHaveURL(/\/finance\/sales$/)
+    await visit('/monitor/tv', 'สถานะการจัดออเดอร์')
+    await expect(page.getByText('Local-only · ใช้ข้อมูลในเครื่อง')).toBeVisible()
+    expect(websocketConnectionCount).toBe(0)
 
     await page.waitForFunction((key) => localStorage.getItem(key) !== null, storageKey)
     const seed = await getFarmData()
@@ -551,7 +557,7 @@ test.describe.serial('Orange Farm full-system browser E2E', () => {
         order.status !== 'cancelled',
     )
     const revenue = includedOrders.reduce(
-      (sum, order) => sum + Number(order.totalAmount || 0),
+      (sum, order) => sum + getCashBasisRevenue(order, data.claims),
       0,
     )
     const cogs = includedOrders.reduce(
@@ -579,7 +585,10 @@ test.describe.serial('Orange Farm full-system browser E2E', () => {
         channel,
         includedOrders
           .filter((order) => order.channel === channel)
-          .reduce((sum, order) => sum + Number(order.totalAmount || 0), 0),
+          .reduce(
+            (sum, order) => sum + getCashBasisRevenue(order, data.claims),
+            0,
+          ),
       ]),
     )
     finalMetrics = {

@@ -71,6 +71,11 @@ order-entry, receiving, and customer screens are not yet wired to use them as
 the shared source of truth. Do not treat frontend local data as synchronized
 across devices.
 
+The TV monitor keeps realtime WebSocket connections disabled by default.
+Set `VITE_REALTIME_EVENTS_ENABLED=true` only when the deployed host supports
+the authenticated `/api/events` WebSocket endpoint; otherwise the monitor
+shows that it is using local-only data and does not retry a missing endpoint.
+
 `backend/sql/schema.sql` creates the ERP tables for a new database. It is not a
 migration for an existing database or old `oranges` data. Back up existing data
 and apply a reviewed migration before reusing a production database. Configure

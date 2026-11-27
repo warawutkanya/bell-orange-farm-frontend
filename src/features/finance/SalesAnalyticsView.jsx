@@ -2,10 +2,11 @@ import { useMemo, useState } from 'react'
 import { getTodayDateKey } from '../../context/orangeFarmState.js'
 import { useOrangeFarm } from '../../context/useOrangeFarm.js'
 import { calculateBoxCost, formatCurrency } from '../orders/orderUtils.js'
+import { getCashBasisRevenue } from './salesAnalytics.js'
 import '../erp.css'
 
 function SalesAnalyticsView() {
-  const { orders, salesChannels, masterData } = useOrangeFarm()
+  const { orders, claims, salesChannels, masterData } = useOrangeFarm()
   const [month, setMonth] = useState(getTodayDateKey().slice(0, 7))
   const monthOrders = orders.filter(
     (order) =>
@@ -15,7 +16,10 @@ function SalesAnalyticsView() {
       order.status !== 'cancelled',
   )
   const metrics = useMemo(() => {
-    const sales = monthOrders.reduce((sum, order) => sum + Number(order.totalAmount || 0), 0)
+    const sales = monthOrders.reduce(
+      (sum, order) => sum + getCashBasisRevenue(order, claims),
+      0,
+    )
     const cost = monthOrders.reduce(
       (sum, order) =>
         sum +
@@ -24,20 +28,20 @@ function SalesAnalyticsView() {
       0,
     )
     return { sales, cost, profit: sales - cost }
-  }, [monthOrders, masterData.boxCosts])
+  }, [claims, monthOrders, masterData.boxCosts])
 
   const channelSales = salesChannels.map((channel) => ({
     channel,
     sales: monthOrders
       .filter((order) => order.channel === channel)
-      .reduce((sum, order) => sum + Number(order.totalAmount || 0), 0),
+      .reduce((sum, order) => sum + getCashBasisRevenue(order, claims), 0),
   }))
   const maxChannelSales = Math.max(1, ...channelSales.map((item) => item.sales))
   const branchSales = monthOrders
     .filter((order) => order.channel === 'ราดหน้า' || order.customer?.includes('ราดหน้า'))
     .reduce((groups, order) => {
       const branch = order.customer || 'สาขาร้านราดหน้า'
-      groups[branch] = (groups[branch] || 0) + Number(order.totalAmount || 0)
+      groups[branch] = (groups[branch] || 0) + getCashBasisRevenue(order, claims)
       return groups
     }, {})
 
@@ -56,7 +60,7 @@ function SalesAnalyticsView() {
         <article className="erp-card"><span className="erp-muted">บิลในช่วงรายงาน</span><p className="erp-stat-value">{monthOrders.length} บิล</p></article>
       </div>
       <section className="erp-card">
-        <div className="erp-section-heading"><div><h2>สัดส่วนยอดขายตามช่องทาง</h2><p>คำนวณจากยอดบิลในช่วงที่เลือก</p></div></div>
+        <div className="erp-section-heading"><div><h2>สัดส่วนยอดขายตามช่องทาง</h2><p>คำนวณจากยอดที่รับเงินจริงในช่วงที่เลือก</p></div></div>
         <div className="channel-sales-list">
           {channelSales.map((item) => (
             <div className="channel-sales-row" key={item.channel}>

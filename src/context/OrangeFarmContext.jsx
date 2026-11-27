@@ -6,6 +6,7 @@ import {
   saveFarmData,
 } from './orangeFarmPersistence.js'
 import { applyOrderBroadcast, isOrderBroadcast } from './orderSync.js'
+import { applyOrderTotalsDelta } from './customerOrderTotals.js'
 import {
   defaultBaskets,
   defaultBoxStock,
@@ -491,9 +492,12 @@ export function OrangeFarmProvider({ children }) {
       setOrders((currentOrders) =>
         currentOrders.map((order) => (order.id === orderId ? updatedOrder : order)),
       )
+      updateField('customers', (currentCustomers) =>
+        applyOrderTotalsDelta(currentCustomers, currentOrder, updatedOrder),
+      )
       broadcastOrderEvent('ORDER_UPDATED', updatedOrder)
     },
-    [data.orders, setOrders, broadcastOrderEvent],
+    [data.orders, setOrders, updateField, broadcastOrderEvent],
   )
 
   const updateOrderStatus = useCallback(
