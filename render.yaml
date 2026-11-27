@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: bell-orange-farm-frontend
+    runtime: docker
+    repo: https://github.com/warawutkanya/bell-orange-farm-frontend
+    branch: main
+    autoDeployTrigger: commit
+    dockerContext: .
+    dockerfilePath: ./backend/Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: PORT
+        value: "3000"
+      - key: TIDB_HOST
+        sync: false
+      - key: TIDB_PORT
+        value: "4000"
+      - key: TIDB_USER
+        sync: false
+      - key: TIDB_PASSWORD
+        sync: false
+      - key: TIDB_DATABASE
+        value: orange_farm
+      - key: DB_SSL
+        value: "true"
+      - key: APP_USERS_JSON
+        sync: false
+      - key: CORS_ORIGINS
+        value: https://bell-orange-farm-frontend.vercel.app
