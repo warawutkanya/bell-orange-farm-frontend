@@ -8678,6 +8678,135 @@
     let firebaseDatabaseRef = null;
     let isCloudSyncActive = false;
     let isRemoteUpdateInProgress = false;
+    let customerApiRevision = 1;
+    let customerApiLoaded = false;
+    let customerApiSaving = false;
+    let customerApiSaveTimer = null;
+    let customerApiPollingTimer = null;
+
+    async function customerApiFetch(url, options = {}, timeoutMs = 12000) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        return await fetch(url, { ...options, signal: controller.signal });
+      } catch (error) {
+        if (controller.signal.aborted) {
+          throw new Error('Backend ไม่ตอบกลับภายใน 12 วินาที');
+        }
+        throw error;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    function collectCustomerAppState() {
+      const snapshot = {};
+      const values = {
+        orders, orangeKgStock, boxStock, basketStock, customers, auditLogs,
+        stockLots, outboundLogs, usersDatabase, systemSettings, radnaBranches,
+        orderTakers, realtimeConfig, claimsRegistry, apManualRecords,
+        expectedHarvestBatches, boxCategories, productCatalog,
+        pricingChannels, receivingSources
+      };
+      for (const [key, value] of Object.entries(values)) {
+        if (typeof value !== 'undefined') snapshot[key] = value;
+      }
+      return snapshot;
+    }
+
+    function applyCustomerAppState(data) {
+      if (!data || typeof data !== 'object') return false;
+      isRemoteUpdateInProgress = true;
+      try {
+        if (Array.isArray(data.orders)) orders = data.orders;
+        if (Array.isArray(data.orangeKgStock)) orangeKgStock = data.orangeKgStock;
+        if (Array.isArray(data.boxStock)) boxStock = data.boxStock;
+        if (Array.isArray(data.basketStock)) basketStock = data.basketStock;
+        if (Array.isArray(data.customers)) customers = data.customers;
+        if (Array.isArray(data.auditLogs)) auditLogs = data.auditLogs;
+        if (Array.isArray(data.stockLots)) stockLots = data.stockLots;
+        if (Array.isArray(data.outboundLogs)) outboundLogs = data.outboundLogs;
+        if (Array.isArray(data.radnaBranches)) radnaBranches = data.radnaBranches;
+        if (Array.isArray(data.orderTakers)) orderTakers = data.orderTakers;
+        if (data.systemSettings && typeof data.systemSettings === 'object') {
+          systemSettings = Object.assign(systemSettings, data.systemSettings);
+        }
+        if (Array.isArray(data.usersDatabase)) {
+          usersDatabase = data.usersDatabase.map((user) => ({
+            username: user.username,
+            name: user.name || user.displayName,
+            role: user.role
+          }));
+        }
+        if (typeof boxCategories !== 'undefined' && Array.isArray(data.boxCategories)) boxCategories = data.boxCategories;
+        if (typeof productCatalog !== 'undefined' && Array.isArray(data.productCatalog)) productCatalog = data.productCatalog;
+        if (typeof pricingChannels !== 'undefined' && Array.isArray(data.pricingChannels)) pricingChannels = data.pricingChannels;
+        if (typeof receivingSources !== 'undefined' && Array.isArray(data.receivingSources)) receivingSources = data.receivingSources;
+        if (typeof claimsRegistry !== 'undefined' && Array.isArray(data.claimsRegistry)) claimsRegistry = data.claimsRegistry;
+        if (typeof apManualRecords !== 'undefined' && Array.isArray(data.apManualRecords)) apManualRecords = data.apManualRecords;
+        if (typeof expectedHarvestBatches !== 'undefined' && Array.isArray(data.expectedHarvestBatches)) expectedHarvestBatches = data.expectedHarvestBatches;
+        return true;
+      } finally {
+        isRemoteUpdateInProgress = false;
+      }
+    }
+
+    async function loadCustomerAppStateFromBackend(showLoadedToast = false) {
+      try {
+        const response = await customerApiFetch('/api/customer-state', { cache: 'no-store' });
+        const payload = response.headers.get('content-type')?.includes('application/json')
+          ? await response.json()
+          : null;
+        if (!response.ok) throw new Error(payload?.error || 'โหลดข้อมูล TiDB ไม่สำเร็จ');
+        customerApiRevision = Number(payload.revision || 1);
+        if (applyCustomerAppState(payload.data)) {
+          customerApiLoaded = true;
+          if (showLoadedToast) showToast('โหลดข้อมูลล่าสุดจาก TiDB สำเร็จ', 'success');
+          return true;
+        }
+        customerApiLoaded = true;
+        return false;
+      } catch (error) {
+        showToast(error instanceof Error ? error.message : 'เชื่อมต่อ TiDB ไม่สำเร็จ', 'warn');
+        return false;
+      }
+    }
+
+    async function saveCustomerAppStateToBackend() {
+      if (!customerApiLoaded || customerApiSaving) return;
+      customerApiSaving = true;
+      try {
+        const response = await customerApiFetch('/api/customer-state', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            revision: customerApiRevision,
+            data: collectCustomerAppState()
+          })
+        });
+        const payload = response.headers.get('content-type')?.includes('application/json')
+          ? await response.json()
+          : null;
+        if (response.status === 409) {
+          const loadedFromBackend = await loadCustomerAppStateFromBackend(false);
+          if (!loadedFromBackend) scheduleCustomerAppStateSave();
+          showToast('ข้อมูลถูกแก้ไขจากเครื่องอื่น โหลดข้อมูลล่าสุดแล้ว กรุณาทำรายการอีกครั้ง', 'warn');
+          return;
+        }
+        if (!response.ok) throw new Error(payload?.error || 'บันทึก TiDB ไม่สำเร็จ');
+        customerApiRevision = Number(payload.revision);
+      } catch (error) {
+        showToast(error instanceof Error ? error.message : 'บันทึก TiDB ไม่สำเร็จ', 'warn');
+      } finally {
+        customerApiSaving = false;
+      }
+    }
+
+    function scheduleCustomerAppStateSave() {
+      if (!customerApiLoaded) return;
+      if (customerApiSaveTimer) clearTimeout(customerApiSaveTimer);
+      customerApiSaveTimer = setTimeout(saveCustomerAppStateToBackend, 600);
+    }
 
     let realtimeConfig = {
       firebaseUrl: DEFAULT_FIREBASE_DATABASE_URL || '',
@@ -30542,19 +30671,33 @@
     let basketStock = [];
     let customers = [];
 
-    function initApp() {
+    async function initApp() {
       initRealtimeEngines();
+      try {
+        const sessionResponse = await customerApiFetch('/api/auth/session', { cache: 'no-store' });
+        if (sessionResponse.ok) {
+          const session = await sessionResponse.json();
+          const role = session.role;
+          currentUser = {
+            username: role === 'order_taker' ? 'order' : role,
+            name: role === 'admin'
+              ? 'แบงค์ (เจ้าของ)'
+              : role === 'staff'
+                ? 'พนักงานคัดส้ม (โรงแพ็ค)'
+                : 'แอดมินรับออเดอร์ (หน้าบ้าน)',
+            role
+          };
+        } else {
+          currentUser = null;
+        }
+      } catch (error) {
+        currentUser = null;
+        showToast('เชื่อมต่อ Backend ไม่สำเร็จ กรุณาลองเข้าสู่ระบบใหม่', 'warn');
+      }
       try {
         try { localStorage.removeItem('PIYAPORN_CHANNEL_EXPENSES_V1'); } catch (e) {}
         const savedUsers = localStorage.getItem(STORAGE_AUTH_DB);
         if (savedUsers) usersDatabase = JSON.parse(savedUsers);
-
-        const savedUser = localStorage.getItem(STORAGE_AUTH_USER);
-        if (savedUser) {
-          currentUser = JSON.parse(savedUser);
-        } else {
-          currentUser = null;
-        }
 
         const savedOrders = localStorage.getItem(STORAGE_ORDERS);
         orders = savedOrders ? JSON.parse(savedOrders) : [...defaultOrders];
@@ -30647,6 +30790,19 @@
         auditLogs = JSON.parse(JSON.stringify(defaultAuditLogs));
         stockLots = JSON.parse(JSON.stringify(defaultStockLots));
         outboundLogs = JSON.parse(JSON.stringify(defaultOutboundLogs));
+      }
+
+      if (currentUser) {
+        const loadedFromBackend = await loadCustomerAppStateFromBackend(false);
+        if (!loadedFromBackend) scheduleCustomerAppStateSave();
+        if (customerApiPollingTimer) clearInterval(customerApiPollingTimer);
+        customerApiPollingTimer = setInterval(async () => {
+          if (document.hidden || !currentUser || customerApiSaving) return;
+          try {
+            await loadCustomerAppStateFromBackend(false);
+            renderAll();
+          } catch (error) {}
+        }, 5000);
       }
 
       // ผูก customerId และซิงค์รายการสินค้าจากออเดอร์เข้าแคตตาล็อกเสมอ (ทำงานได้ 100% แม้เบราว์เซอร์บล็อก localStorage)
@@ -30754,23 +30910,44 @@
       }
     }
 
-    function handleLoginSubmit(event) {
+    async function handleLoginSubmit(event) {
       if (event) event.preventDefault();
       const uInput = document.getElementById('login-username').value.trim();
       const pInput = document.getElementById('login-password').value.trim();
       const errorMsg = document.getElementById('login-error-msg');
+      const submitButton = document.querySelector('#login-form button[type="submit"]');
+      if (submitButton) submitButton.disabled = true;
 
-      const matched = usersDatabase.find(u => u.username.toLowerCase() === uInput.toLowerCase() && u.password === pInput);
+      try {
+        const apiUsername = uInput.toLowerCase() === 'order' ? 'order_taker' : uInput;
+        const response = await customerApiFetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: apiUsername, password: pInput })
+        });
+        const payload = response.headers.get('content-type')?.includes('application/json')
+          ? await response.json()
+          : null;
+        if (!response.ok) throw new Error(payload?.error || 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง');
 
-      if (matched) {
-        currentUser = { username: matched.username, name: matched.name, role: matched.role };
+        const role = payload.role;
+        currentUser = {
+          username: role === 'order_taker' ? 'order' : uInput,
+          name: role === 'admin'
+            ? 'แบงค์ (เจ้าของ)'
+            : role === 'staff'
+              ? 'พนักงานคัดส้ม (โรงแพ็ค)'
+              : 'แอดมินรับออเดอร์ (หน้าบ้าน)',
+          role
+        };
         try { localStorage.setItem(STORAGE_AUTH_USER, JSON.stringify(currentUser)); } catch(e) {}
+        await loadCustomerAppStateFromBackend(false);
         if (errorMsg) errorMsg.classList.add('hidden');
-        if (matched.role === 'order_taker') {
-          selectedOrderTaker = matched.name;
+        if (role === 'order_taker') {
+          selectedOrderTaker = currentUser.name;
           if (typeof lastActiveViewByGroup !== 'undefined') lastActiveViewByGroup.orders = 'pos_intake';
           activeViewName = 'pos_intake';
-        } else if (matched.role === 'staff') {
+        } else if (role === 'staff') {
           activeViewName = 'tv';
         } else {
           activeViewName = 'tv';
@@ -30778,14 +30955,17 @@
         checkAuthGate();
         if (typeof renderOrderTakerChips === 'function') renderOrderTakerChips();
         renderAll();
-        if (matched.role === 'order_taker' && typeof switchView === 'function') {
+        if (role === 'order_taker' && typeof switchView === 'function') {
           switchView('pos_intake');
         }
         playBeep();
         showToast(`ยินดีต้อนรับ ${currentUser.name}`);
-      } else {
+      } catch (error) {
         if (errorMsg) errorMsg.classList.remove('hidden');
-        showToast('ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง', 'warn');
+        if (errorMsg) errorMsg.textContent = error instanceof Error ? error.message : 'เชื่อมต่อ Backend ไม่สำเร็จ';
+        showToast(error instanceof Error ? error.message : 'เชื่อมต่อ Backend ไม่สำเร็จ', 'warn');
+      } finally {
+        if (submitButton) submitButton.disabled = false;
       }
     }
 
@@ -30818,8 +30998,11 @@
       if (modal) modal.classList.add('hidden');
     }
 
-    function executeLogout() {
+    async function executeLogout() {
       closeLogoutModal();
+      try {
+        await customerApiFetch('/api/auth/logout', { method: 'POST' });
+      } catch (error) {}
       currentUser = null;
       try { localStorage.removeItem(STORAGE_AUTH_USER); } catch (e) {}
       const uIn = document.getElementById('login-username');
@@ -31076,6 +31259,7 @@
       if (!skipBroadcast && !isRemoteUpdateInProgress) {
         broadcastRealtimeState('DATA_CHANGED');
       }
+      if (!skipBroadcast) scheduleCustomerAppStateSave();
     }
 
     let _lastSystemDateStr = null;
