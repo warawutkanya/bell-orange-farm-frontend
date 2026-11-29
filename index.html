@@ -1645,7 +1645,7 @@
           <label class="block text-xs font-semibold text-slate-300 mb-1.5 flex items-center justify-between">
             <span><i class="fas fa-user-circle text-orange-400 mr-1.5"></i>ชื่อผู้ใช้งาน (Username)</span>
           </label>
-          <input type="text" id="login-username" value="" required autocomplete="username" placeholder="กรอกชื่อผู้ใช้งาน (admin, order หรือ staff)" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 transition-all">
+          <input type="text" id="login-username" value="" required autocomplete="username" placeholder="กรอกชื่อผู้ใช้งาน (admin, order_taker หรือ staff)" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 transition-all">
         </div>
 
         <div>
@@ -1685,7 +1685,7 @@
               <span class="px-1.5 py-0.2 rounded bg-emerald-500 text-slate-950 text-[9px] font-black">POS ใหม่</span>
             </div>
             <div class="text-[10px] text-slate-300 font-sans">รับออเดอร์ • มือถือ/iPad/คอม</div>
-            <div class="text-[10px] text-slate-400 mt-1">user: <span class="text-white">order</span> / <span class="text-slate-300">order1234</span></div>
+            <div class="text-[10px] text-slate-400 mt-1">user: <span class="text-white">order_taker</span> / <span class="text-slate-300">order1234</span></div>
           </button>
           <button type="button" onclick="fillRoleCredentials('staff')" class="text-left bg-slate-950/80 hover:bg-slate-800 p-2.5 rounded-xl border border-slate-800 hover:border-sky-500/50 transition-all">
             <div class="text-sky-400 font-bold font-sans text-xs">3. บัญชี Staff</div>
@@ -8865,7 +8865,7 @@
 
     let usersDatabase = [
       { username: 'admin', password: 'admin1234', name: 'แบงค์ (เจ้าของ)', role: 'admin' },
-      { username: 'order', password: 'order1234', name: 'แอดมินรับออเดอร์ (หน้าบ้าน)', role: 'order_taker' },
+      { username: 'order_taker', password: 'order1234', name: 'แอดมินรับออเดอร์ (หน้าบ้าน)', role: 'order_taker' },
       { username: 'staff', password: 'staff1234', name: 'พนักงานคัดส้ม (โรงแพ็ค)', role: 'staff' }
     ];
 
@@ -30679,7 +30679,7 @@
           const session = await sessionResponse.json();
           const role = session.role;
           currentUser = {
-            username: role === 'order_taker' ? 'order' : role,
+            username: role === 'order_taker' ? 'order_taker' : role,
             name: role === 'admin'
               ? 'แบงค์ (เจ้าของ)'
               : role === 'staff'
@@ -30942,7 +30942,7 @@
 
         const role = payload.role;
         currentUser = {
-          username: role === 'order_taker' ? 'order' : uInput,
+          username: role === 'order_taker' ? 'order_taker' : uInput,
           name: role === 'admin'
             ? 'แบงค์ (เจ้าของ)'
             : role === 'staff'
@@ -31042,7 +31042,7 @@
 
       const orderPassIn = document.getElementById('setting-order-pass');
       const adminUser = usersDatabase.find(u => u.username === 'admin');
-      const orderUser = usersDatabase.find(u => u.username === 'order');
+      const orderUser = usersDatabase.find(u => u.username === 'order_taker');
       const staffUser = usersDatabase.find(u => u.username === 'staff');
       if (adminPassIn && adminUser) adminPassIn.value = adminUser.password;
       if (orderPassIn && orderUser) orderPassIn.value = orderUser.password;
@@ -34076,9 +34076,9 @@
       const adminUser = usersDatabase.find(u => u.username === 'admin');
       if (adminUser) adminUser.password = adminPass;
 
-      let orderUser = usersDatabase.find(u => u.username === 'order');
+      let orderUser = usersDatabase.find(u => u.username === 'order_taker');
       if (!orderUser) {
-        orderUser = { username: 'order', password: orderPass, name: 'แอดมินรับออเดอร์ (หน้าบ้าน)', role: 'order_taker' };
+        orderUser = { username: 'order_taker', password: orderPass, name: 'แอดมินรับออเดอร์ (หน้าบ้าน)', role: 'order_taker' };
         usersDatabase.push(orderUser);
       } else {
         orderUser.password = orderPass;
@@ -63236,9 +63236,9 @@
     // --- 3. 3RD ROLE (ORDER TAKER) MIGRATION & QUICK SWITCHER ---
     function ensureOrderTakerUserPresent() {
       if (!Array.isArray(usersDatabase)) return;
-      if (!usersDatabase.some(u => u.role === 'order_taker' || u.username === 'order')) {
+      if (!usersDatabase.some(u => u.role === 'order_taker' || u.username === 'order_taker')) {
         usersDatabase.splice(1, 0, {
-          username: 'order',
+          username: 'order_taker',
           password: 'order1234',
           name: 'แอดมินรับออเดอร์ (หน้าบ้าน)',
           role: 'order_taker'
@@ -63253,8 +63253,15 @@
     function fillRoleCredentials(roleOrUser) {
       ensureOrderTakerUserPresent();
       const matched = usersDatabase.find(u => u.role === roleOrUser || u.username === roleOrUser);
-      if (!matched) return;
-      fillQuickLogin(matched.username, matched.password);
+      const quickCredentials = {
+        admin: ['admin', 'admin1234'],
+        order_taker: ['order_taker', 'order1234'],
+        staff: ['staff', 'staff1234']
+      };
+      const credentials = quickCredentials[roleOrUser]
+        || (matched ? [matched.username, matched.password] : null);
+      if (!credentials) return;
+      fillQuickLogin(credentials[0], credentials[1]);
       const uIn = document.getElementById('login-username');
       if (uIn) uIn.focus();
     }
