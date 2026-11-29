@@ -50,12 +50,12 @@ if (
       typeof user?.username !== 'string' ||
       user.username.trim().length === 0 ||
       typeof user.password !== 'string' ||
-      user.password.length < 8 ||
+      user.password.length < 6 ||
       !requiredRoles.includes(user.role),
   )
 ) {
   throw new Error(
-    'APP_USERS_JSON must include valid users for admin, order_taker, and staff with passwords of at least 8 characters.',
+    'APP_USERS_JSON must include valid users for admin, order_taker, and staff with passwords of at least 6 characters.',
   )
 }
 

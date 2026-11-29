@@ -170,8 +170,8 @@ function SettingsView({ role }) {
     }
     const username = newUser.username.trim()
     const displayName = newUser.displayName.trim()
-    if (!username || !displayName || newUser.password.length < 8) {
-      setError('กรุณาระบุชื่อผู้ใช้ ชื่อที่แสดง และรหัสผ่านอย่างน้อย 8 ตัวอักษร')
+    if (!username || !displayName || newUser.password.length < 6) {
+      setError('กรุณาระบุชื่อผู้ใช้ ชื่อที่แสดง และรหัสผ่านอย่างน้อย 6 ตัวอักษร')
       return
     }
     if (users.some((user) => user.username.toLowerCase() === username.toLowerCase())) {
@@ -257,7 +257,7 @@ function SettingsView({ role }) {
         <form className="erp-form-grid settings-user-form" onSubmit={addUser}>
           <div className="erp-field"><label htmlFor="settings-username">ชื่อผู้ใช้</label><input id="settings-username" className="erp-input" value={newUser.username} onChange={(event) => setNewUser((current) => ({ ...current, username: event.target.value }))} /></div>
           <div className="erp-field"><label htmlFor="settings-displayname">ชื่อที่แสดง</label><input id="settings-displayname" className="erp-input" value={newUser.displayName} onChange={(event) => setNewUser((current) => ({ ...current, displayName: event.target.value }))} /></div>
-          <div className="erp-field"><label htmlFor="settings-user-password">รหัสผ่าน (อย่างน้อย 8 ตัวอักษร)</label><input id="settings-user-password" type="password" autoComplete="new-password" className="erp-input" value={newUser.password} onChange={(event) => setNewUser((current) => ({ ...current, password: event.target.value }))} /></div>
+          <div className="erp-field"><label htmlFor="settings-user-password">รหัสผ่าน (อย่างน้อย 6 ตัวอักษร)</label><input id="settings-user-password" type="password" autoComplete="new-password" className="erp-input" value={newUser.password} onChange={(event) => setNewUser((current) => ({ ...current, password: event.target.value }))} /></div>
           <div className="erp-field"><label htmlFor="settings-role">บทบาท</label><select id="settings-role" className="erp-input" value={newUser.role} onChange={(event) => setNewUser((current) => ({ ...current, role: event.target.value }))}>{Object.entries(roleLabels).map(([role, label]) => <option key={role} value={role}>{label}</option>)}</select></div>
           <button className="secondary-button" type="submit">สร้างบัญชีผู้ใช้</button>
         </form>

@@ -66,7 +66,7 @@ export function createUsersController(pool, events) {
         displayName.trim().length > 150 ||
         !roles.has(role) ||
         typeof password !== 'string' ||
-        password.length < 8
+        password.length < 6
       ) {
         return response.status(400).json({ error: 'กรุณาระบุชื่อผู้ใช้ ชื่อแสดง role และรหัสผ่านอย่างถูกต้อง' })
       }
@@ -117,7 +117,7 @@ export function createUsersController(pool, events) {
           (typeof displayName !== 'string' || !displayName.trim() || displayName.length > 150)) ||
         (role !== undefined && !roles.has(role)) ||
         (password !== undefined &&
-          (typeof password !== 'string' || password.length < 8)) ||
+          (typeof password !== 'string' || password.length < 6)) ||
         (active !== undefined && typeof active !== 'boolean')
       ) {
         return response.status(400).json({ error: 'ข้อมูลแก้ไขบัญชีไม่ถูกต้อง' })

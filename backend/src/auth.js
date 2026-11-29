@@ -10,8 +10,8 @@ const validRoles = new Set(['admin', 'order_taker', 'staff'])
 const scryptOptions = { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 }
 
 export async function hashPassword(password) {
-  if (typeof password !== 'string' || password.length < 8) {
-    throw new Error('รหัสผ่านต้องมีความยาวอย่างน้อย 8 ตัวอักษร')
+  if (typeof password !== 'string' || password.length < 6) {
+    throw new Error('รหัสผ่านต้องมีความยาวอย่างน้อย 6 ตัวอักษร')
   }
   const salt = randomBytes(16)
   const derivedKey = await scrypt(password, salt, 64, scryptOptions)
