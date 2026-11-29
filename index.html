@@ -30869,8 +30869,18 @@
 
         if (currentUserNameEl) currentUserNameEl.textContent = currentUser.name || currentUser.username;
         if (currentUserRoleEl) {
-          currentUserRoleEl.textContent = isAdmin ? 'ผู้ดูแลระบบ (Admin)' : 'พนักงานหน้าบ้าน (Staff)';
-          currentUserRoleEl.className = isAdmin ? 'text-[9px] text-amber-400 font-bold leading-tight' : 'text-[9px] text-sky-400 font-bold leading-tight';
+          currentUserRoleEl.textContent =
+            isAdmin
+              ? 'ผู้ดูแลระบบ (Admin)'
+              : currentUser.role === 'order_taker'
+                ? 'คนรับออเดอร์ (POS)'
+                : 'พนักงานหน้าบ้าน (Staff)';
+          currentUserRoleEl.className =
+            isAdmin
+              ? 'text-[9px] text-amber-400 font-bold leading-tight'
+              : currentUser.role === 'order_taker'
+                ? 'text-[9px] text-orange-400 font-bold leading-tight'
+                : 'text-[9px] text-sky-400 font-bold leading-tight';
         }
         if (brandSubEl) {
           brandSubEl.textContent = isAdmin

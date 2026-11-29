@@ -67,6 +67,16 @@ router.put('/', async (request, response, next) => {
          VALUES ('main', 1, ?, ?)`,
         [JSON.stringify(data), request.user.id],
       )
+      await connection.execute(
+        `INSERT INTO audit_logs
+         (audit_id, actor_user_id, action, entity_type, entity_id, details)
+         VALUES (?, ?, 'CUSTOMER_APP_STATE_CREATED', 'customer_app_state', 'main', ?)`,
+        [
+          `AUD-${randomUUID()}`,
+          request.user.id,
+          JSON.stringify({ revision: 1 }),
+        ],
+      )
       await connection.commit()
       orangeEvents.emit('state-updated', { type: 'STATE_UPDATED', revision: 1 })
       return response.status(200).json({ revision: 1, data })
