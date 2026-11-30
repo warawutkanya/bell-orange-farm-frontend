@@ -31,6 +31,7 @@ const editableCollections = {
     'boxStock',
     'baskets',
     'basketMovements',
+    'auditLogs',
     'claims',
     'customers',
   ]),
@@ -41,6 +42,7 @@ const editableCollections = {
     'boxStock',
     'baskets',
     'basketMovements',
+    'auditLogs',
     'claims',
     'transfers',
     'customers',
@@ -351,6 +353,14 @@ export function validateStateMutation(role, oldState, newState) {
       ['return', 'return-to-orchard'].includes(movement.type)
     ) {
       return 'รับคืนตะกร้าได้เฉพาะผู้ดูแลระบบ'
+    }
+  }
+
+  const oldAuditLogs = new Map(oldState.auditLogs.map((entry) => [entry.id, entry]))
+  const newAuditLogs = new Map(newState.auditLogs.map((entry) => [entry.id, entry]))
+  for (const [auditId, oldEntry] of oldAuditLogs) {
+    if (safeJson(oldEntry) !== safeJson(newAuditLogs.get(auditId))) {
+      return 'แก้ไขหรือลบประวัติ Audit ได้เฉพาะผู้ดูแลระบบ'
     }
   }
 

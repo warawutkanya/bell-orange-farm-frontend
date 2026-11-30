@@ -1,0 +1,157 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { reservationMatchesItems } from '../src/erpValidation.js'
+import { projectCustomerAppState } from '../src/services/customerAppStateProjection.js'
+
+test('projects customer UI mock values into ERP customer, product, inventory, and order records', () => {
+  const state = projectCustomerAppState({
+    customers: [{
+      id: 'CUST-1',
+      name: 'QA Customer',
+      phone: '-',
+      address: 'Test address',
+      ordersCount: 2,
+      basketsHold: 3,
+    }],
+    productCatalog: [{
+      id: 'prod-kg4',
+      name: 'Orange grade 4',
+      unit: 'กก.',
+      categoryId: 'fresh_kg',
+      targetGrades: ['kg_4'],
+      kgDeduct: 1,
+      channels: ['general_kg'],
+      channelPrices: { general_kg: 50 },
+    }, {
+      id: 'prod-box5',
+      name: 'Five kg box',
+      unit: 'กล่อง',
+      categoryId: 'box',
+      boxStockId: 'box-5kg',
+      targetGrades: ['kg_4'],
+      kgDeduct: 5,
+      channelPrices: { general: 300 },
+    }],
+    orangeKgStock: [{
+      id: 'kg_4',
+      name: 'Orange grade 4',
+      kg: 10,
+      minAlert: 2,
+      costPrice: 20,
+      sellPrice: 50,
+    }],
+    boxStock: [{
+      id: 'box-5kg',
+      name: 'Five kg box',
+      count: 4,
+      costPrice: 15,
+    }],
+    basketStock: [{ id: 'basket-green', name: 'Green basket', count: 10 }],
+    stockLots: [{
+      id: 'LOT-1',
+      lotNo: 'LOT-1',
+      sourceType: 'own_orchard',
+      receivedDate: '2026-11-29',
+      expiryDate: '2026-12-06',
+      items: [{
+        itemId: 'kg_4',
+        qty: 20,
+        remainingQty: 12,
+        costPrice: 20,
+      }],
+    }],
+    orders: [{
+      id: 'ORDER-1',
+      customerId: 'CUST-1',
+      customerName: 'QA Customer',
+      phone: '0800000000',
+      address: 'Test address',
+      channel: 'general',
+      deliveryDate: '2026-11-30',
+      items: [
+        { label: 'Orange grade 4', qty: 2, unit: 'กก.', unitPrice: 50, lotNo: 'LOT-1' },
+        { label: 'Five kg box', qty: 1, unit: 'กล่อง', unitPrice: 300, lotNo: 'LOT-1' },
+      ],
+      basketCount: 1,
+      status: 'packing',
+      shippingCost: 20,
+      discountAmount: 10,
+    }],
+    pricingChannels: [{ id: 'general', name: 'ทั่วไป (กล่อง)' }],
+    radnaBranches: ['Branch A'],
+    realtimeConfig: { firebaseUrl: '' },
+  }, [{
+    id: 'USR-1',
+    username: 'admin',
+    displayName: 'Admin',
+    role: 'admin',
+    active: true,
+  }])
+
+  assert.equal(state.customers[0].phone, 'CUST-1')
+  assert.equal(state.customers[0].lifetimeOrders, 2)
+  assert.equal(state.baskets[0].quantityOutstanding, 3)
+  assert.equal(state.products[0].grade, '4')
+  assert.equal(state.products[1].boxStockKey, 'box-5kg')
+  assert.equal(state.orangeKgStock['4'], 10)
+  assert.equal(state.boxStock['box-5kg'], 4)
+  assert.equal(state.stockLots[0].remainingKgByGrade['4'], 13)
+  assert.equal(state.orders[0].totalAmount, 410)
+  assert.equal(state.orders[0].boxes, 1)
+  assert.equal(state.orders[0].orangeKg, 7)
+  assert.equal(state.orders[0].items[0].productId, 'prod-kg4')
+  assert.equal(
+    reservationMatchesItems(state.orders[0].items, state.orders[0].stockReservation),
+    true,
+  )
+  assert.deepEqual(state.orders[0].stockReservation.boxAllocations, [{
+    boxType: 'box-5kg',
+    quantity: 1,
+  }])
+  assert.equal(state.users[0].role, 'admin')
+})
+
+test('projects UI orange-transfer history into the normalized transfer ledger', () => {
+  const state = projectCustomerAppState({
+    customers: [],
+    productCatalog: [],
+    orangeKgStock: [],
+    boxStock: [],
+    basketStock: [],
+    stockLots: [],
+    orders: [{
+      id: 'TRANSFER-NEW',
+      customerName: 'Destination customer',
+      transferOrder: true,
+      transferInMeta: {
+        trfId: 'TRANSFER-1',
+        fromOrderId: 'ORDER-OLD',
+        fromName: 'Source customer',
+        movedKg: 12,
+        timestamp: '2026-11-29T10:00:00.000Z',
+      },
+      items: [],
+    }],
+    auditLogs: [{
+      id: 'TRANSFER-1',
+      type: 'transfer',
+      itemId: 'TRANSFER-NEW',
+      systemQtyBefore: 12,
+      reason: 'Moved from #ORDER-OLD to destination',
+      timestamp: '2026-11-29T10:00:00.000Z',
+    }],
+  })
+
+  assert.deepEqual(state.transfers, [{
+    id: 'TRANSFER-1',
+    sourceOrderId: 'ORDER-OLD',
+    sourceCustomer: 'Source customer',
+    destinationType: 'customer',
+    destinationOrderId: 'TRANSFER-NEW',
+    destination: 'Destination customer',
+    orangeKg: 12,
+    date: '2026-11-29',
+  }])
+  assert.equal(state.auditLogs[0].action, 'CUSTOMER_APP_TRANSFER')
+  assert.equal(state.auditLogs[0].entityId, 'TRANSFER-NEW')
+})

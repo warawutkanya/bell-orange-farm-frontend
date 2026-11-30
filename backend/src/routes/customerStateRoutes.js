@@ -2,6 +2,12 @@ import { Router } from 'express'
 import { randomUUID } from 'node:crypto'
 import pool from '../config/database.js'
 import orangeEvents from '../events/orangeEvents.js'
+import {
+  validateFarmState,
+  validateStateMutation,
+} from '../controllers/farmStateController.js'
+import { syncFarmStateTables } from '../db/farmStateRepository.js'
+import { projectCustomerAppState } from '../services/customerAppStateProjection.js'
 
 const router = Router()
 
@@ -9,6 +15,83 @@ function badRequest(message) {
   const error = new Error(message)
   error.status = 400
   return error
+}
+
+function changedFields(previous, next) {
+  const fields = new Set([...Object.keys(previous || {}), ...Object.keys(next || {})])
+  return [...fields].filter(
+    (field) => JSON.stringify(previous?.[field]) !== JSON.stringify(next?.[field]),
+  )
+}
+
+function staffCustomerChangesAreMetricsOnly(previous, next) {
+  const oldCustomers = new Map(
+    (Array.isArray(previous?.customers) ? previous.customers : []).map((customer) => [
+      customer.id,
+      customer,
+    ]),
+  )
+  const nextCustomers = Array.isArray(next?.customers) ? next.customers : []
+  if (oldCustomers.size !== nextCustomers.length) return false
+  const metrics = new Set([
+    'ordersCount',
+    'totalKg',
+    'totalBoxes',
+    'basketsHold',
+    'lifetimeOrders',
+    'lifetimeSales',
+    'claimCreditBalance',
+    'priceHistory',
+  ])
+  return nextCustomers.every((customer) => {
+    const oldCustomer = oldCustomers.get(customer.id)
+    if (!oldCustomer) return false
+    const fields = new Set([...Object.keys(oldCustomer), ...Object.keys(customer)])
+    for (const field of fields) {
+      if (
+        !metrics.has(field) &&
+        JSON.stringify(oldCustomer[field]) !== JSON.stringify(customer[field])
+      ) {
+        return false
+      }
+    }
+    return true
+  })
+}
+
+function authorizeChanges(role, previous, next) {
+  if (role === 'admin') return
+  if (changedFields(previous, next).includes('usersDatabase')) {
+    const error = new Error('จัดการบัญชีผู้ใช้ได้ผ่านหน้า Settings เท่านั้น')
+    error.status = 403
+    throw error
+  }
+  const allowed = role === 'order_taker'
+    ? new Set([
+      'orders', 'customers', 'orangeKgStock', 'boxStock', 'basketStock',
+      'stockLots', 'claimsRegistry', 'auditLogs',
+    ])
+    : role === 'staff'
+      ? new Set([
+        'orders', 'customers', 'orangeKgStock', 'boxStock', 'basketStock', 'stockLots',
+        'claimsRegistry', 'auditLogs',
+      ])
+      : new Set()
+  const forbidden = changedFields(previous, next).filter((field) => !allowed.has(field))
+  if (forbidden.length > 0) {
+    const error = new Error('role นี้ไม่มีสิทธิ์แก้ไขข้อมูลที่ส่งมา')
+    error.status = 403
+    throw error
+  }
+  if (
+    role === 'staff' &&
+    changedFields(previous, next).includes('customers') &&
+    !staffCustomerChangesAreMetricsOnly(previous, next)
+  ) {
+    const error = new Error('พนักงานไม่สามารถแก้ไขข้อมูลทะเบียนลูกค้าได้')
+    error.status = 403
+    throw error
+  }
 }
 
 router.get('/', async (request, response, next) => {
@@ -57,16 +140,24 @@ router.put('/', async (request, response, next) => {
   try {
     await connection.beginTransaction()
     const [rows] = await connection.execute(
-      `SELECT revision FROM customer_app_state
+      `SELECT revision, state_json FROM customer_app_state
        WHERE state_id = 'main' FOR UPDATE`,
     )
+    const previousData = rows.length
+      ? typeof rows[0].state_json === 'string'
+        ? JSON.parse(rows[0].state_json)
+        : rows[0].state_json
+      : null
+    authorizeChanges(request.user.role, previousData, data)
     if (rows.length === 0) {
+      const state = await buildFarmState(connection, data)
       await connection.execute(
         `INSERT INTO customer_app_state
          (state_id, revision, state_json, updated_by)
          VALUES ('main', 1, ?, ?)`,
         [JSON.stringify(data), request.user.id],
       )
+      await writeFarmState(connection, state, request.user)
       await connection.execute(
         `INSERT INTO audit_logs
          (audit_id, actor_user_id, action, entity_type, entity_id, details)
@@ -91,12 +182,14 @@ router.put('/', async (request, response, next) => {
     }
 
     const nextRevision = currentRevision + 1
+    const state = await buildFarmState(connection, data)
     await connection.execute(
       `UPDATE customer_app_state
        SET revision = ?, state_json = ?, updated_by = ?
        WHERE state_id = 'main'`,
       [nextRevision, JSON.stringify(data), request.user.id],
     )
+    await writeFarmState(connection, state, request.user)
     await connection.execute(
       `INSERT INTO audit_logs
        (audit_id, actor_user_id, action, entity_type, entity_id, details)
@@ -117,5 +210,70 @@ router.put('/', async (request, response, next) => {
     connection.release()
   }
 })
+
+async function buildFarmState(connection, data) {
+  const [userRows] = await connection.execute(
+    `SELECT user_id, username, display_name, role, active
+     FROM users ORDER BY username`,
+  )
+  const users = userRows.map((user) => ({
+    id: user.user_id,
+    username: user.username,
+    displayName: user.display_name,
+    role: user.role,
+    active: Boolean(user.active),
+  }))
+  return projectCustomerAppState(data, users)
+}
+
+async function writeFarmState(connection, state, user) {
+  const [rows] = await connection.execute(
+    `SELECT revision, state_json FROM farm_state WHERE state_id = 'main' FOR UPDATE`,
+  )
+  if (rows.length === 0) {
+    const error = new Error('ฐานข้อมูลยังไม่มีข้อมูล ERP เริ่มต้น')
+    error.status = 503
+    throw error
+  }
+  const validationError = validateFarmState(state)
+  if (validationError) {
+    const error = new Error(validationError)
+    error.status = 400
+    throw error
+  }
+  const currentState = typeof rows[0].state_json === 'string'
+    ? JSON.parse(rows[0].state_json)
+    : rows[0].state_json
+  const [userRows] = await connection.execute(
+    `SELECT user_id, username, display_name, role, active
+     FROM users ORDER BY username`,
+  )
+  currentState.users = userRows.map((entry) => ({
+    id: entry.user_id,
+    username: entry.username,
+    displayName: entry.display_name,
+    role: entry.role,
+    active: Boolean(entry.active),
+  }))
+  const currentAuditIds = new Set(currentState.auditLogs.map((entry) => entry.id))
+  state.auditLogs = [
+    ...currentState.auditLogs,
+    ...state.auditLogs.filter((entry) => !currentAuditIds.has(entry.id)),
+  ]
+  const authorizationError = validateStateMutation(user.role, currentState, state)
+  if (authorizationError) {
+    const error = new Error(authorizationError)
+    error.status = 403
+    throw error
+  }
+  const revision = Number(rows[0].revision) + 1
+  await connection.execute(
+    `UPDATE farm_state
+     SET revision = ?, state_json = ?, updated_by = ?
+     WHERE state_id = 'main'`,
+    [revision, JSON.stringify(state), user.id],
+  )
+  await syncFarmStateTables(connection, state)
+}
 
 export default router

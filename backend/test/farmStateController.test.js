@@ -125,3 +125,16 @@ test('blocks non-admin basket returns and basket movement history edits', () => 
   })
   assert.match(validateStateMutation('order_taker', oldState, returnMovement), /รับคืนตะกร้า/)
 })
+
+test('allows appending audit entries but keeps existing entries immutable', () => {
+  const oldState = createState()
+  oldState.auditLogs = [{ id: 'AUD-1', action: 'EXISTING' }]
+
+  const appended = structuredClone(oldState)
+  appended.auditLogs.push({ id: 'AUD-2', action: 'NEW' })
+  assert.equal(validateStateMutation('staff', oldState, appended), null)
+
+  const modified = structuredClone(oldState)
+  modified.auditLogs[0].action = 'CHANGED'
+  assert.match(validateStateMutation('staff', oldState, modified), /แก้ไขหรือลบประวัติ Audit/)
+})

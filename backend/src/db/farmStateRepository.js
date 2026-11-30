@@ -39,6 +39,7 @@ export async function syncFarmStateTables(connection, state) {
     'channel_pricing',
     'stock_lots',
     'inventory_boxes',
+    'basket_inventory',
     'orange_kg_stock',
     'box_stock',
     'baskets',
@@ -104,12 +105,14 @@ export async function syncFarmStateTables(connection, state) {
   for (const lot of state.stockLots) {
     await connection.execute(
       `INSERT INTO stock_lots (
-        lot_id, source, received_at, expires_at, received_kg, remaining_kg,
+        lot_id, lot_no, closed_manual, source, received_at, expires_at, received_kg, remaining_kg,
         received_kg_by_grade, remaining_kg_by_grade, cost_per_kg, cost_by_grade,
         basket_count
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         String(lot.id),
+        String(lot.lotNo || lot.id),
+        lot.closedManual ? 1 : 0,
         String(lot.source || ''),
         sqlDate(lot.receivedAt, 'receivedAt'),
         sqlDate(lot.expiresAt, 'expiresAt'),
@@ -134,13 +137,38 @@ export async function syncFarmStateTables(connection, state) {
   }
   for (const [boxType, quantity] of Object.entries(state.boxStock)) {
     const unitCost = numberOrZero(state.masterData.boxCosts?.[boxType])
+    const boxDetails = (state.masterData.boxTypes || []).find((box) => box.id === boxType)
     await connection.execute(
-      'INSERT INTO inventory_boxes (box_type, quantity, unit_cost) VALUES (?, ?, ?)',
-      [boxType, numberOrZero(quantity), unitCost],
+      `INSERT INTO inventory_boxes (
+        box_type, quantity, unit_cost, maximum, min_alert
+      ) VALUES (?, ?, ?, ?, ?)`,
+      [
+        boxType,
+        numberOrZero(quantity),
+        unitCost,
+        numberOrZero(boxDetails?.max),
+        numberOrZero(boxDetails?.minAlert),
+      ],
     )
     await connection.execute(
       'INSERT INTO box_stock (box_type, quantity) VALUES (?, ?)',
       [boxType, numberOrZero(quantity)],
+    )
+  }
+  for (const basket of state.basketInventory || []) {
+    await connection.execute(
+      `INSERT INTO basket_inventory (
+        basket_type, name, category, quantity, maximum, min_alert, in_use
+      ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [
+        String(basket.id),
+        String(basket.name || ''),
+        String(basket.category || ''),
+        numberOrZero(basket.quantity),
+        numberOrZero(basket.maximum),
+        numberOrZero(basket.minAlert),
+        numberOrZero(basket.inUse),
+      ],
     )
   }
 
