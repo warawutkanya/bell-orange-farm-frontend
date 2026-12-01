@@ -144,6 +144,7 @@ app.use(express.json({ limit: '5mb' }))
 app.get('/api/health', async (_req, res, next) => {
   try {
     await pool.query('SELECT 1')
+    res.set('X-Backend-Commit', process.env.RENDER_GIT_COMMIT || 'unknown')
     return res.status(200).json({ status: 'ok', realtime: true })
   } catch (error) {
     return next(error)

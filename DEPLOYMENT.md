@@ -4,6 +4,8 @@
 
 `vercel.json` forwards `/api/*` requests through the same site to the existing Render API. The frontend checks its session and submits login credentials to that API; orange data endpoints require the server-issued, HTTP-only session cookie. Push the changes to the branch connected to Vercel and Render to trigger their deployments.
 
+Render deploys commits pushed to `main`. Verify the running backend commit with `curl -i https://bell-orange-farm-frontend.onrender.com/api/health` and check that the `X-Backend-Commit` response header matches the deployed commit SHA.
+
 The backend accepts `APP_USERS_JSON` for multiple role-based accounts, for example:
 
 ```json
