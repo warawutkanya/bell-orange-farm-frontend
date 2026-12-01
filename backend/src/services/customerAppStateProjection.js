@@ -296,6 +296,7 @@ function mapOrder(order, products, boxes, lots) {
     customerPhone: String(order.phone || order.customerPhone || ''),
     customerAddress: String(order.address || order.customerAddress || ''),
     channel: String(order.channel || 'general'),
+    createdByUsername: String(order.orderTaker || ''),
     date: dateValue(order.createdAt, order.orderDate, order.date, order.deliveryDate),
     deliveryDate: dateValue(order.deliveryDate),
     boxes: Math.round(boxesCount),

@@ -67,6 +67,7 @@ test('projects customer UI mock values into ERP customer, product, inventory, an
       phone: '0800000000',
       address: 'Test address',
       channel: 'general',
+      orderTaker: 'warawut',
       deliveryDate: '2026-11-30',
       items: [
         { label: 'Orange grade 4', qty: 2, unit: 'กก.', unitPrice: 50, lotNo: 'LOT-1' },
@@ -97,6 +98,7 @@ test('projects customer UI mock values into ERP customer, product, inventory, an
   assert.equal(state.boxStock['box-5kg'], 4)
   assert.equal(state.stockLots[0].remainingKgByGrade['4'], 13)
   assert.equal(state.orders[0].totalAmount, 410)
+  assert.equal(state.orders[0].createdByUsername, 'warawut')
   assert.equal(state.orders[0].boxes, 1)
   assert.equal(state.orders[0].orangeKg, 7)
   assert.equal(state.orders[0].items[0].productId, 'prod-kg4')

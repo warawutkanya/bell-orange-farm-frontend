@@ -5628,15 +5628,12 @@
               <button type="button" id="btn-pos-mode-preorder" onclick="setPosIntakeOrderMode('preorder')" class="px-2 py-1 rounded-lg font-semibold text-violet-300 hover:bg-slate-800 transition-all whitespace-nowrap">🗓️ จอง</button>
             </div>
 
-            <!-- Inline Compact Order Taker Selector -->
+            <!-- Logged-in username is the immutable creator identity for this order. -->
             <div class="flex items-center gap-1.5 flex-wrap bg-slate-900/95 border border-amber-500/30 rounded-xl px-2.5 py-1">
               <span class="text-[10px] font-bold text-amber-400 flex items-center gap-1 whitespace-nowrap">
                 <i class="fas fa-user-pen"></i> ผู้รับบิล:
               </span>
-              <div id="order-taker-chips-container" class="flex items-center gap-1 flex-wrap"></div>
-              <button type="button" onclick="promptAddOrderTakerModal()" title="เพิ่มชื่อผู้รับออเดอร์" class="px-1.5 py-0.5 rounded-md bg-amber-600/20 hover:bg-amber-600/40 text-amber-300 border border-amber-500/40 text-[10px] font-bold flex items-center gap-0.5 shrink-0">
-                <i class="fas fa-plus"></i> เพิ่ม
-              </button>
+              <span id="order-creator-username" class="text-xs font-extrabold text-amber-200">-</span>
             </div>
 
             <button type="button" id="btn-reset-docked-pos-order" onclick="resetDockedPosOrderForm()" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-rose-950/70 text-slate-300 hover:text-rose-300 border border-slate-700 text-[11px] font-bold flex items-center gap-1 transition-colors shrink-0" title="ล้างข้อมูลเพื่อเริ่มคีย์บิลลูกค้าคนถัดไป">
@@ -5813,30 +5810,6 @@
                   <span class="w-5 h-5 rounded-full bg-orange-600 text-white text-[11px] flex items-center justify-center font-black">1</span>
                   ข้อมูลลูกค้า & การจัดส่ง
                 </span>
-                <!-- Collapsible Chat Paste Trigger -->
-                <button type="button" id="btn-toggle-gen-chat-box" onclick="toggleGenChatPasteBox()" class="px-2.5 py-1 rounded-lg bg-orange-600/20 hover:bg-orange-600/35 text-orange-300 border border-orange-500/40 text-[11px] font-bold flex items-center gap-1 transition-all">
-                  <i class="fas fa-paste"></i>
-                  <span id="lbl-toggle-gen-chat-box">วางแชทกรอกอัตโนมัติ</span>
-                  <i id="icon-toggle-gen-chat-box" class="fas fa-chevron-down text-[9px] ml-0.5"></i>
-                </button>
-              </div>
-
-              <!-- พับเก็บได้: วางข้อความแชทลูกค้าทั่วไป -->
-              <div id="gen-chat-paste-body" class="hidden bg-slate-950 p-2.5 rounded-xl border border-orange-500/40 space-y-1.5 shadow-inner">
-                <div class="flex items-center justify-between">
-                  <label class="font-semibold text-orange-400 text-[11px] flex items-center gap-1">
-                    <i class="fas fa-wand-magic-sparkles"></i> วางแชท LINE / Facebook เพื่อแยกลงฟอร์มอัตโนมัติ:
-                  </label>
-                  <button type="button" onclick="loadSampleChatGeneral()" class="text-[10px] bg-slate-800 hover:bg-slate-700 text-amber-300 px-2 py-0.5 rounded border border-slate-700 font-semibold">
-                    ลองข้อความตัวอย่าง
-                  </button>
-                </div>
-                <textarea id="raw-general-text" rows="2" placeholder="วางข้อความแชท เช่น ส้มกล่อง 24 ลูก เบอร์ 5 2 กล่อง ส่ง คุณวิชัย มีทรัพย์ 88/2 หมู่ 3 ฝาง เชียงใหม่ 089-998-7766" class="w-full bg-slate-900 border border-slate-800 rounded-lg p-2 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-orange-500"></textarea>
-                <div class="flex justify-end">
-                  <button type="button" onclick="parseChatGeneral()" class="px-3 py-1 bg-orange-600 hover:bg-orange-500 text-white rounded-lg text-xs font-bold flex items-center gap-1 shadow">
-                    <i class="fas fa-wand-magic-sparkles"></i> สกัดแยกลงฟอร์มทันที
-                  </button>
-                </div>
               </div>
 
               <!-- สมุดลูกค้าประจำ (หมวด: ทั่วไปกล่อง) -->
@@ -30679,12 +30652,12 @@
           const session = await sessionResponse.json();
           const role = session.role;
           currentUser = {
-            username: role === 'order_taker' ? 'order_taker' : role,
-            name: role === 'admin'
+            username: session.username || role,
+            name: session.displayName || (role === 'admin'
               ? 'แบงค์ (เจ้าของ)'
               : role === 'staff'
                 ? 'พนักงานคัดส้ม (โรงแพ็ค)'
-                : 'แอดมินรับออเดอร์ (หน้าบ้าน)',
+                : 'แอดมินรับออเดอร์ (หน้าบ้าน)'),
             role
           };
         } else {
@@ -30942,12 +30915,12 @@
 
         const role = payload.role;
         currentUser = {
-          username: role === 'order_taker' ? 'order_taker' : uInput,
-          name: role === 'admin'
+          username: payload.username || apiUsername,
+          name: payload.displayName || (role === 'admin'
             ? 'แบงค์ (เจ้าของ)'
             : role === 'staff'
               ? 'พนักงานคัดส้ม (โรงแพ็ค)'
-              : 'แอดมินรับออเดอร์ (หน้าบ้าน)',
+              : 'แอดมินรับออเดอร์ (หน้าบ้าน)'),
           role
         };
         try { localStorage.setItem(STORAGE_AUTH_USER, JSON.stringify(currentUser)); } catch(e) {}
@@ -31123,9 +31096,20 @@
       }
     }
 
+    function getOrderCreatorUsername() {
+      const originalOrder = editingOrderId ? orders.find(order => order.id === editingOrderId) : null;
+      return originalOrder?.orderTaker || currentUser?.username || 'unknown';
+    }
+
+    function getOrderCreatorDisplayName() {
+      const originalOrder = editingOrderId ? orders.find(order => order.id === editingOrderId) : null;
+      return originalOrder?.orderTakerDisplayName || originalOrder?.orderTaker || currentUser?.name || currentUser?.username || 'unknown';
+    }
+
     function renderOrderTakerChips() {
       const container = document.getElementById('order-taker-chips-container');
       const badge = document.getElementById('current-taker-badge');
+      const creatorUsername = document.getElementById('order-creator-username');
       if (!selectedOrderTaker && orderTakers.length > 0) {
         selectedOrderTaker = orderTakers[0];
       }
@@ -31145,7 +31129,8 @@
         });
       }
 
-      if (badge) badge.textContent = selectedOrderTaker || '-';
+      if (badge) badge.textContent = getOrderCreatorDisplayName();
+      if (creatorUsername) creatorUsername.textContent = getOrderCreatorDisplayName();
       renderAllResponsiblePersonChips();
     }
 
@@ -34094,7 +34079,7 @@
 
     function resetAllOrderFormInputs() {
       const textIds = [
-        'raw-general-text', 'gen-customer-name', 'gen-customer-phone', 'gen-addr-detail', 'gen-notes',
+        'gen-customer-name', 'gen-customer-phone', 'gen-addr-detail', 'gen-notes',
         'kg-customer-name', 'kg-customer-phone', 'kg-customer-address', 'kg-notes',
         'gen-addr-subdistrict-custom', 'tt-order-id', 'tt-customer-name', 'tt-notes',
         'mall-branch-name', 'mall-phone', 'mall-notes',
@@ -34189,7 +34174,7 @@
       const headerDesc = document.getElementById('modal-order-header-desc');
       const submitBtnText = document.getElementById('btn-submit-order-text');
       if (headerTitle) headerTitle.textContent = 'รับออเดอร์ใหม่ ไร่ส้มปิยพร (แยกตาม 5 ช่องทาง)';
-      if (headerDesc) headerDesc.textContent = 'เลือกผู้รับออเดอร์และเลือกแท็บช่องทางด้านล่างเพื่อกรอกรายการ';
+      if (headerDesc) headerDesc.textContent = 'กรอกข้อมูลลูกค้า เลือกแท็บช่องทาง และเลือกสินค้าเพื่อสร้างออเดอร์';
       if (submitBtnText) submitBtnText.textContent = 'บันทึกเข้าคิวมอนิเตอร์';
 
       activeChannel = channel;
@@ -34228,15 +34213,9 @@
       const headerDesc = document.getElementById('modal-order-header-desc');
       const submitBtnText = document.getElementById('btn-submit-order-text');
       if (headerTitle) headerTitle.textContent = `แก้ไขข้อมูลออเดอร์ #${order.id} (คิวที่ #${order.queueNo})`;
-      if (headerDesc) headerDesc.textContent = 'แก้ไขข้อมูลลูกค้า รายการส้ม หรือเปลี่ยนชื่อผู้รับออเดอร์ แล้วกดบันทึกการแก้ไข';
+      if (headerDesc) headerDesc.textContent = 'แก้ไขข้อมูลลูกค้า รายการสินค้า หรือรายละเอียดการจัดส่ง แล้วกดบันทึกการแก้ไข';
       if (submitBtnText) submitBtnText.textContent = 'บันทึกการแก้ไขข้อมูล';
 
-      if (order.orderTaker) {
-        if (!orderTakers.includes(order.orderTaker)) {
-          orderTakers.push(order.orderTaker);
-        }
-        selectedOrderTaker = order.orderTaker;
-      }
       renderOrderTakerChips();
 
       const ch = order.channel || 'general';
@@ -34509,10 +34488,6 @@
 
       if (activeChannel === 'general') {
         // หากผู้ใช้วางข้อความแชทไว้แต่ลืมกดปุ่ม "สกัดแยกลงฟอร์ม" ให้สกัดอัตโนมัติก่อนตรวจรายการ
-        const rawChatTxt = (document.getElementById('raw-general-text')?.value || '').trim();
-        if (rawChatTxt && !document.getElementById('gen-customer-name').value.trim()) {
-          parseChatGeneral(true);
-        }
         customerName = document.getElementById('gen-customer-name').value.trim();
         if (!customerName) {
           const selGenId = document.getElementById('gen-customer-select')?.value || '';
@@ -34795,7 +34770,8 @@
           isEditing: Boolean(editingOrderId),
           editingOrderId: editingOrderId,
           channel: activeChannel,
-          orderTaker: selectedOrderTaker || 'แบงค์ (เจ้าของ)',
+          orderTaker: getOrderCreatorUsername(),
+          orderTakerDisplayName: getOrderCreatorDisplayName(),
           customerName,
           phone,
           deliveryDate,
@@ -34995,7 +34971,6 @@
           }
 
           existingOrder.channel = activeChannel;
-          existingOrder.orderTaker = selectedOrderTaker || 'แบงค์ (เจ้าของ)';
           existingOrder.branch = branch;
           existingOrder.customerName = customerName;
           existingOrder.phone = phone;
@@ -35125,7 +35100,8 @@
         queueNo: maxQ + 1,
         time: new Date().toTimeString().slice(0, 5),
         channel: activeChannel,
-        orderTaker: selectedOrderTaker || 'แบงค์ (เจ้าของ)',
+        orderTaker: getOrderCreatorUsername(),
+        orderTakerDisplayName: getOrderCreatorDisplayName(),
         branch: branch,
         customerName: customerName,
         phone: phone,
@@ -36696,164 +36672,6 @@
       toastHideTimer = setTimeout(() => {
         toast.classList.add('opacity-0', '-translate-y-16');
       }, 3400);
-    }
-
-    function loadSampleChatGeneral() {
-      if (typeof toggleGenChatPasteBox === 'function') toggleGenChatPasteBox(true);
-      const txt = 'ส้มกล่อง 24 ลูก (เบอร์ 5) 2 กล่อง ส่ง คุณวิชัย มีทรัพย์ 88/2 หมู่ 3 ต.แม่สูน อ.ฝาง จ.เชียงใหม่ 50110 โทร 089-998-7766 ส่งขนส่งนอก';
-      document.getElementById('raw-general-text').value = txt;
-      parseChatGeneral();
-    }
-
-    function parseChatGeneral(silentMode = false) {
-      const raw = (document.getElementById('raw-general-text')?.value || '').trim();
-      if (!raw) return;
-
-      const pMatch = raw.match(/(0\d{1,2}-?\d{3,4}-?\d{3,4})/);
-      if (pMatch) document.getElementById('gen-customer-phone').value = pMatch[0];
-
-      // สกัดชื่อลูกค้า รองรับ คุณ / นาย / นาง / น.ส. / พี่ / เฮีย / เจ๊ / ป้า / ร้าน หรือหลังคำว่า ส่ง/ชื่อผู้รับ
-      const honorificMatch = raw.match(/(?:ผู้รับ|ชื่อ|ส่ง(?:ให้)?\s+)?((?:คุณ|นาย|นางสาว|น\.ส\.|นาง|พี่|เฮีย|เจ๊|ป้า|ลุง|ร้าน)\s*[^\s\d,]{2,25}(?:\s+[^\s\d,0-9]{2,25})?)/);
-      if (honorificMatch) {
-        const cleanFull = honorificMatch[1].replace(/\s+(?:บ้านเลขที่|หมู่|ม\.|ต\.|อ\.|จ\.|ซอย|ถ\.|ถนน|แขวง|เขต|โทร).*$/, '').trim();
-        if (cleanFull) document.getElementById('gen-customer-name').value = cleanFull;
-      } else {
-        const afterSend = raw.match(/ส่ง\s+(?!ขนส่ง)([^\s\d]{2,20}(?:\s+[^\s\d]{2,20})?)/);
-        if (afterSend) {
-          const cleanName = afterSend[1].replace(/\s+(?:บ้านเลขที่|หมู่|ม\.|ต\.|อ\.|จ\.|โทร).*$/, '').trim();
-          if (cleanName) document.getElementById('gen-customer-name').value = cleanName.startsWith('คุณ') ? cleanName : ('คุณ' + cleanName);
-        }
-      }
-
-      if (raw.includes('มารับเอง') || raw.includes('รับเอง')) {
-        const r = document.querySelector('input[name="gen-shipping"][value="มารับเองที่สวน"]');
-        if (r) r.checked = true;
-      } else if (raw.includes('เราไปส่ง') || raw.includes('ร้านไปส่ง') || raw.includes('รถสวน')) {
-        const r = document.querySelector('input[name="gen-shipping"][value="ทางร้านเราไปส่ง"]');
-        if (r) r.checked = true;
-      } else if (raw.includes('ขนส่ง') || raw.includes('ส่งขนส่ง')) {
-        const r = document.querySelector('input[name="gen-shipping"][value="ส่งขนส่งนอก"]');
-        if (r) r.checked = true;
-      }
-
-      // ตรวจจับจังหวัด
-      let detectedProv = '';
-      for (const p of provincesList) {
-        if (raw.includes(p) || (p === 'กรุงเทพมหานคร' && (raw.includes('กรุงเทพ') || raw.includes('กทม')))) {
-          detectedProv = p;
-          break;
-        }
-      }
-
-      // ตรวจจับอำเภอ/เขต
-      let detectedDist = '';
-      if (detectedProv && thaiDistrictDatabase[detectedProv]) {
-        for (const item of thaiDistrictDatabase[detectedProv]) {
-          const dClean = item[0].replace(/^เขต|^อำเภอ/, '');
-          if (raw.includes(item[0]) || raw.includes('อ.' + dClean) || raw.includes('อำเภอ' + dClean) || raw.includes('เขต' + dClean) || raw.includes(dClean)) {
-            detectedDist = item[0];
-            break;
-          }
-        }
-      } else {
-        for (const [p, dList] of Object.entries(thaiDistrictDatabase)) {
-          for (const item of dList) {
-            const dClean = item[0].replace(/^เขต|^อำเภอ/, '');
-            if (dClean.length >= 3 && (raw.includes('อ.' + dClean) || raw.includes('อำเภอ' + dClean) || raw.includes('เขต' + dClean))) {
-              detectedProv = p;
-              detectedDist = item[0];
-              break;
-            }
-          }
-          if (detectedProv) break;
-        }
-      }
-
-      // ตรวจจับตำบล/แขวง
-      const subMatch = raw.match(/(?:ต\.|ตำบล|แขวง)\s*([^\s\d]{2,25})/);
-      const detectedSub = subMatch ? subMatch[1].trim() : '';
-
-      // ตรวจจับรหัสไปรษณีย์ 5 หลัก
-      const zipMatch = raw.match(/\b([1-9]\d{4})\b/);
-      const detectedZip = zipMatch ? zipMatch[1] : '';
-
-      if (detectedProv) {
-        document.getElementById('gen-addr-province').value = detectedProv;
-        onProvinceChange(detectedProv, 'gen', detectedDist, detectedSub);
-        if (detectedZip) {
-          document.getElementById('gen-addr-zipcode').value = detectedZip;
-        }
-      }
-
-      // สกัดจำนวนกล่องทุกขนาด (5 กก., 10 กก., กล่องนับลูก 24/40/84/18/30/72 ลูก, คละเบอร์, และกล่อง Add-on!)
-      const extractQtyNear = (patternRegex, fallbackQty = 1) => {
-        const m = raw.match(patternRegex);
-        if (!m) return 0;
-        const afterStr = raw.slice(m.index + m[0].length, m.index + m[0].length + 28);
-        const qMatch = afterStr.match(/(?:จำนวน|=|:)?\s*(\d+)\s*(?:กล่อง|ใบ|ชุด|ลัง)/);
-        if (qMatch) return parseInt(qMatch[1], 10) || fallbackQty;
-        const numOnly = afterStr.match(/^\s*(\d+)\b/);
-        if (numOnly) return parseInt(numOnly[1], 10) || fallbackQty;
-        return fallbackQty;
-      };
-
-      let matchedAnyBox = false;
-      const genProducts = getDynamicProductsForChannel('general');
-      genProducts.forEach(p => {
-        const cleanName = (p.name || '').trim();
-        const shortCountMatch = cleanName.match(/(\d+)\s*ลูก(?:\s*\(?เบอร์\s*(\d+)\)?)?/);
-        let regexToTest = null;
-        if (shortCountMatch) {
-          const cntNum = shortCountMatch[1];
-          const grdNum = shortCountMatch[2];
-          regexToTest = grdNum
-            ? new RegExp(`${cntNum}\\s*ลูก(?:\\s*\\(?เบอร์\\s*${grdNum}\\)?)?`)
-            : new RegExp(`${cntNum}\\s*ลูก`);
-        } else if (cleanName) {
-          const escaped = cleanName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-          regexToTest = new RegExp(escaped);
-        }
-        if (regexToTest && regexToTest.test(raw)) {
-          const q = extractQtyNear(regexToTest, 1);
-          const el = document.getElementById(`addon-qty-general-${p.id}`);
-          if (el && q > 0) {
-            el.value = q;
-            matchedAnyBox = true;
-          }
-        }
-      });
-
-      if (!matchedAnyBox) {
-        if (/10\s*(?:กก\.?|กิโล|โล)/.test(raw)) {
-          const q = extractQtyNear(/10\s*(?:กก\.?|กิโล(?:กรัม)?|โล)(?:\s*คละ(?:เบอร์)?)?/, 1);
-          const mix10 = genProducts.find(p => (p.name || '').includes('10 กก.') && ((p.categoryId === 'mixed') || p.isMixedPerOrder));
-          if (mix10) {
-            const el = document.getElementById(`addon-qty-general-${mix10.id}`);
-            if (el) el.value = q;
-          }
-        } else if (/(?<!1)5\s*(?:กก\.?|กิโล|โล)/.test(raw)) {
-          const q = extractQtyNear(/(?<!1)5\s*(?:กก\.?|กิโล(?:กรัม)?|โล)(?:\s*คละ(?:เบอร์)?)?/, 1);
-          const mix5 = genProducts.find(p => (p.name || '').includes('5 กก.') && ((p.categoryId === 'mixed') || p.isMixedPerOrder));
-          if (mix5) {
-            const el = document.getElementById(`addon-qty-general-${mix5.id}`);
-            if (el) el.value = q;
-          }
-        }
-      }
-
-      // สกัดที่อยู่รายละเอียด (บ้านเลขที่ หมู่ ซอย ถนน)
-      const addrStartMatch = raw.match(/(\d+\s*(?:\/\d+)?\s*(?:หมู่|ม\.|ซ\.|ซอย|ถ\.|ถนน)[^0-9]{0,40}|บ้านเลขที่\s*[^\s]+.*)/);
-      if (addrStartMatch) {
-        let det = addrStartMatch[1]
-          .replace(/(?:ต\.|ตำบล|แขวง|อ\.|อำเภอ|เขต|จ\.|จังหวัด|โทร).*$/, '')
-          .trim();
-        if (det) document.getElementById('gen-addr-detail').value = det;
-      }
-
-      if (typeof updateOrderModalLiveSummary === 'function') updateOrderModalLiveSummary();
-      if (!silentMode) {
-        showToast('สกัดข้อมูลลูกค้า รายการกล่อง และที่อยู่ลงฟอร์มเรียบร้อยแล้ว!');
-      }
     }
 
     let customModalCallback = null;
@@ -51692,7 +51510,7 @@
           <div class="sm:text-right">
             <span class="text-slate-400">วันส่ง & การจัดส่ง:</span>
             <div class="font-bold ${isFutureDate ? 'text-amber-300' : 'text-emerald-300'} mt-0.5">📅 ${dateDisplay} • ${escapeReviewHtml(data.shippingMethod)}</div>
-            <div class="text-slate-400">ผู้คีย์บิล: <strong class="text-amber-300">${escapeReviewHtml(data.orderTaker)}</strong> ${data.priority === 'urgent' ? '• <span class="text-rose-400 font-bold">🔥 ด่วนพิเศษ</span>' : ''}</div>
+            <div class="text-slate-400">ผู้รับบิล: <strong class="text-amber-300">${escapeReviewHtml(data.orderTakerDisplayName || data.orderTaker)}</strong> ${data.priority === 'urgent' ? '• <span class="text-rose-400 font-bold">🔥 ด่วนพิเศษ</span>' : ''}</div>
           </div>
           <div class="sm:col-span-2 pt-1.5 border-t border-slate-800/80 text-slate-300">
             📍 <span class="text-slate-400">สถานที่จัดส่ง:</span> ${escapeReviewHtml(data.address || '-')}
@@ -59567,15 +59385,6 @@
       return ['general', 'general_kg', 'tiktok', 'themall', 'radna'].includes(ch) ? ch : 'custom';
     }
 
-    function toggleGenChatPasteBox(forceOpen = null) {
-      const body = document.getElementById('gen-chat-paste-body');
-      const icon = document.getElementById('icon-toggle-gen-chat-box');
-      if (!body) return;
-      const shouldShow = forceOpen !== null ? Boolean(forceOpen) : body.classList.contains('hidden');
-      body.classList.toggle('hidden', !shouldShow);
-      if (icon) icon.className = shouldShow ? 'fas fa-chevron-up text-[9px] ml-0.5' : 'fas fa-chevron-down text-[9px] ml-0.5';
-    }
-
     function toggleOrderOptionalDrawer(prefix, forceOpen = null) {
       const body = document.getElementById(`opt-drawer-body-${prefix}`);
       const chev = document.getElementById(`opt-chevron-${prefix}`);
@@ -59878,7 +59687,6 @@
         const clr = document.getElementById(`btn-pos-clear-search-${sk}`);
         if (clr) clr.classList.add('hidden');
       });
-      toggleGenChatPasteBox(false);
       ['gen', 'kg', 'mall', 'radna', 'custch'].forEach(p => toggleOrderOptionalDrawer(p, false));
     }
 
@@ -64012,13 +63820,6 @@
           return res;
         };
       }
-
-      const _prevToggleChat = toggleGenChatPasteBox;
-      toggleGenChatPasteBox = function() {
-        const res = _prevToggleChat.apply(this, arguments);
-        scheduleOrderIntakeAutoFit();
-        return res;
-      };
 
       const _prevToggleDrawer = toggleOrderOptionalDrawer;
       toggleOrderOptionalDrawer = function() {

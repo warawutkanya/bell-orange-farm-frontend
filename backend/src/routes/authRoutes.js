@@ -21,7 +21,12 @@ router.post('/login', async (request, response, next) => {
     const token = await createSession(pool, user)
     setSessionCookie(response, token)
     response.setHeader('Cache-Control', 'no-store')
-    return response.status(200).json({ authenticated: true, role: user.role })
+    return response.status(200).json({
+      authenticated: true,
+      username: user.username,
+      displayName: user.displayName,
+      role: user.role,
+    })
   } catch (error) {
     return next(error)
   }
@@ -29,7 +34,12 @@ router.post('/login', async (request, response, next) => {
 
 router.get('/session', requireAuth(pool), (request, response) => {
   response.setHeader('Cache-Control', 'no-store')
-  return response.status(200).json({ authenticated: true, role: request.user.role })
+  return response.status(200).json({
+    authenticated: true,
+    username: request.user.username,
+    displayName: request.user.displayName,
+    role: request.user.role,
+  })
 })
 
 router.post('/logout', async (request, response, next) => {

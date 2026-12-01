@@ -12,7 +12,9 @@ test('projects the saved state into transactional ERP tables', async () => {
     },
   }
 
-  await syncFarmStateTables(connection, createInitialData())
+  const state = createInitialData()
+  state.orders[0].createdByUsername = 'warawut'
+  await syncFarmStateTables(connection, state)
 
   const orders = statements.filter(({ query }) => query.startsWith('INSERT INTO orders'))
   const orderItems = statements.filter(({ query }) => query.startsWith('INSERT INTO order_items'))
@@ -21,7 +23,9 @@ test('projects the saved state into transactional ERP tables', async () => {
   )
 
   assert.equal(orders.length, 5)
-  assert.equal(orders[0].values.length, 34)
+  assert.equal(orders[0].values.length, 35)
+  assert.match(orders[0].query, /created_by_username/)
+  assert.equal(orders[0].values[6], 'warawut')
   assert.ok(orderItems.length > 0)
   assert.ok(reservations.length > 0)
   assert.ok(statements.some(({ query }) => query.startsWith('INSERT INTO customers')))

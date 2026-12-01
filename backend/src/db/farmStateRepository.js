@@ -213,13 +213,13 @@ export async function syncFarmStateTables(connection, state) {
     await connection.execute(
       `INSERT INTO orders (
         order_id, customer_id, customer_name, customer_phone, customer_address,
-        channel, order_date, delivery_date, boxes, basket_count, orange_kg,
+        channel, created_by_username, order_date, delivery_date, boxes, basket_count, orange_kg,
         total_amount, cost_of_goods, box_cost_of_goods, subtotal, discount,
         delivery_fee, payment_method, payment_status, deposit, remaining_due,
         due_date, pre_order, allocated, status, items, stock_reservation_ledger,
         transfer_order, transferred_in_kg, transferred_out_kg, refund_due,
         refund_status, refunded_at, cancelled_at
-      ) VALUES (${new Array(34).fill('?').join(', ')})`,
+      ) VALUES (${new Array(35).fill('?').join(', ')})`,
       [
         orderId,
         String(order.customerId || 'walk-in'),
@@ -227,6 +227,7 @@ export async function syncFarmStateTables(connection, state) {
         String(order.customerPhone || ''),
         String(order.customerAddress || ''),
         String(order.channel || ''),
+        String(order.createdByUsername || ''),
         sqlDate(order.date, 'order.date'),
         sqlDate(order.deliveryDate, 'order.deliveryDate', true),
         numberOrZero(order.boxes),
