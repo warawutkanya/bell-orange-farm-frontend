@@ -24,6 +24,10 @@ function dateValue(...values) {
 
 function mapProduct(product, boxes) {
   const targetGrades = list(product.targetGrades).map(gradeKey).filter(Boolean)
+  const channelPrices = product.channelPrices || {}
+  const channels = Array.isArray(product.channels)
+    ? product.channels.map(String)
+    : Object.keys(channelPrices)
   const allocations = product.gradeAllocations ||
     (targetGrades.length > 1
       ? Object.fromEntries(targetGrades.map((grade) => [grade, 1 / targetGrades.length]))
@@ -41,7 +45,11 @@ function mapProduct(product, boxes) {
     unit: String(product.unit || ''),
     kgPerUnit: number(product.kgDeduct, 1),
     boxStockKey,
-    prices: product.channelPrices || {},
+    prices: Object.fromEntries(
+      channels
+        .filter((channel) => Object.hasOwn(channelPrices, channel))
+        .map((channel) => [channel, channelPrices[channel]]),
+    ),
     active: product.active !== false,
   }
 }

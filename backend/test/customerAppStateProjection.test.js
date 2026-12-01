@@ -155,3 +155,24 @@ test('projects UI orange-transfer history into the normalized transfer ledger', 
   assert.equal(state.auditLogs[0].action, 'CUSTOMER_APP_TRANSFER')
   assert.equal(state.auditLogs[0].entityId, 'TRANSFER-NEW')
 })
+
+test('projects only enabled sales channels into ERP product prices', () => {
+  const state = projectCustomerAppState({
+    customers: [],
+    productCatalog: [{
+      id: 'prod-qa',
+      name: 'QA product',
+      unit: 'กก.',
+      categoryId: 'fresh_kg',
+      channels: ['general_kg'],
+      channelPrices: { general: 50, general_kg: 45, tiktok: 40 },
+    }],
+    orangeKgStock: [],
+    boxStock: [],
+    basketStock: [],
+    stockLots: [],
+    orders: [],
+  })
+
+  assert.deepEqual(state.products[0].prices, { general_kg: 45 })
+})
