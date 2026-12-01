@@ -129,6 +129,58 @@ function mapLot(lot) {
   }
 }
 
+function applyOutboundLotAdjustments(stockLots, outboundLogs) {
+  const fifoLots = [...stockLots].sort((a, b) =>
+    String(a.receivedAt || '').localeCompare(String(b.receivedAt || '')) ||
+    String(a.id || '').localeCompare(String(b.id || '')),
+  )
+  const movements = list(outboundLogs)
+    .map((record, index) => ({
+      record,
+      index,
+      timestamp: Date.parse(record.timestamp || record.isoDate || record.date || ''),
+    }))
+    .filter(({ record }) => String(record.cat || record.type || '') === 'kg')
+    .sort((a, b) => {
+      const aTimestamp = Number.isFinite(a.timestamp) ? a.timestamp : 0
+      const bTimestamp = Number.isFinite(b.timestamp) ? b.timestamp : 0
+      return aTimestamp - bTimestamp || a.index - b.index
+    })
+
+  for (const { record } of movements) {
+    const grade = gradeKey(record.itemId || record.gradeId || record.grade)
+    let remainingQty = number(record.qty ?? record.orangeKg ?? record.quantity)
+    if (!grade || remainingQty <= 0) continue
+
+    const lotId = String(record.lotId || '')
+    const lotNo = String(record.lotNo || '')
+    const hasLotReference = Boolean(lotId || (lotNo && lotNo !== '-'))
+    const candidates = hasLotReference
+      ? stockLots.filter((lot) =>
+        (lotId && lot.id === lotId) || (!lotId && lot.lotNo === lotNo),
+      )
+      : fifoLots
+    if (hasLotReference && candidates.length === 0) continue
+
+    for (const lot of candidates) {
+      if (lot.closedManual) continue
+      const availableQty = number(lot.remainingKgByGrade[grade])
+      const deductedQty = Math.min(availableQty, remainingQty)
+      if (deductedQty <= 0) continue
+      lot.remainingKgByGrade[grade] = Number((availableQty - deductedQty).toFixed(2))
+      remainingQty = Number((remainingQty - deductedQty).toFixed(2))
+      if (remainingQty <= 0) break
+    }
+
+    for (const lot of candidates) {
+      lot.remainingKg = Object.values(lot.remainingKgByGrade).reduce(
+        (sum, quantity) => sum + number(quantity),
+        0,
+      )
+    }
+  }
+}
+
 function mapOrderItem(item, products, boxes, lots, defaultLotNo) {
   const label = String(item.label || item.name || '')
   const product = findProduct(item, products)
@@ -360,6 +412,7 @@ export function projectCustomerAppState(data, users = []) {
       0,
     )
   }
+  applyOutboundLotAdjustments(stockLots, data.outboundLogs)
   const orangeKgStock = Object.fromEntries(
     orangeRows.map((entry) => [gradeKey(entry.id || entry.grade), number(entry.kg)]),
   )

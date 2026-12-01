@@ -176,3 +176,63 @@ test('projects only enabled sales channels into ERP product prices', () => {
 
   assert.deepEqual(state.products[0].prices, { general_kg: 45 })
 })
+
+test('deducts outbound orange from the referenced stock lot', () => {
+  const state = projectCustomerAppState({
+    customers: [],
+    productCatalog: [],
+    orangeKgStock: [{ id: 'kg_3', kg: 0 }],
+    boxStock: [],
+    basketStock: [],
+    stockLots: [{
+      id: 'LOT-QA',
+      lotNo: 'LOT-QA',
+      receivedDate: '2026-12-01',
+      items: [{ itemId: 'kg_3', qty: 1, remainingQty: 0, costPrice: 27 }],
+    }],
+    orders: [],
+    outboundLogs: [{
+      id: 'OUT-1',
+      cat: 'kg',
+      itemId: 'kg_3',
+      lotId: 'LOT-QA',
+      qty: 1,
+      unit: 'กก.',
+    }],
+  })
+
+  assert.equal(state.stockLots[0].remainingKgByGrade['3'], 0)
+  assert.equal(state.stockLots[0].remainingKg, 0)
+})
+
+test('allocates outbound without a lot reference in FIFO order', () => {
+  const state = projectCustomerAppState({
+    customers: [],
+    productCatalog: [],
+    orangeKgStock: [{ id: 'kg_3', kg: 4 }],
+    boxStock: [],
+    basketStock: [],
+    stockLots: [{
+      id: 'LOT-OLD',
+      lotNo: 'LOT-OLD',
+      receivedDate: '2026-11-29',
+      items: [{ itemId: 'kg_3', qty: 2, costPrice: 27 }],
+    }, {
+      id: 'LOT-NEW',
+      lotNo: 'LOT-NEW',
+      receivedDate: '2026-11-30',
+      items: [{ itemId: 'kg_3', qty: 3, costPrice: 27 }],
+    }],
+    orders: [],
+    outboundLogs: [{
+      id: 'OUT-2',
+      cat: 'kg',
+      itemId: 'kg_3',
+      qty: 1,
+      unit: 'กก.',
+    }],
+  })
+
+  assert.equal(state.stockLots[0].remainingKgByGrade['3'], 1)
+  assert.equal(state.stockLots[1].remainingKgByGrade['3'], 3)
+})
