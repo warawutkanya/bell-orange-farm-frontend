@@ -23,6 +23,12 @@ const displayNames = {
 
 async function mockBackend(page, { delaySession = false, customerState = {} } = {}) {
   const savedSnapshots = []
+  const updatedUsers = []
+  const users = [
+    { id: 'USR-admin', username: 'admin', displayName: 'Admin Display', role: 'admin', active: true },
+    { id: 'USR-order', username: 'order_taker', displayName: 'Order Taker Display', role: 'order_taker', active: true },
+    { id: 'USR-staff', username: 'staff', displayName: 'Staff Display', role: 'staff', active: true },
+  ]
   let revision = 1
 
   await page.addInitScript(() => {
@@ -98,6 +104,26 @@ async function mockBackend(page, { delaySession = false, customerState = {} } = 
     })
   })
 
+  await page.route('**/api/users**', async (route) => {
+    if (route.request().method() === 'GET') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(users),
+      })
+      return
+    }
+
+    const body = route.request().postDataJSON()
+    const userId = new URL(route.request().url()).pathname.split('/').pop()
+    updatedUsers.push({ id: userId, body })
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(users.find((user) => user.id === userId)),
+    })
+  })
+
   await page.route('**/api/customer-state', async (route) => {
     if (route.request().method() === 'GET') {
       await route.fulfill({
@@ -118,7 +144,7 @@ async function mockBackend(page, { delaySession = false, customerState = {} } = 
     })
   })
 
-  return { savedSnapshots }
+  return { savedSnapshots, updatedUsers }
 }
 
 async function login(page, username) {
@@ -236,6 +262,58 @@ test.describe('Orange Farm active HTML app E2E', () => {
     await expect(page.getByText('ลองข้อความตัวอย่าง')).toHaveCount(0)
     await expect(page.evaluate(() => window.getOrderCreatorUsername())).resolves.toBe('warawut')
     await expect(page.evaluate(() => window.getOrderCreatorDisplayName())).resolves.toBe('วราวุธ เจ้าของ')
+  })
+
+  test('saves account password changes through the backend without local password storage', async ({ page }) => {
+    const { savedSnapshots, updatedUsers } = await mockBackend(page)
+    await page.goto('/')
+    await page.evaluate(() => window.fillRoleCredentials('admin'))
+    await expect(page.locator('#login-password')).toHaveValue('')
+    await login(page, 'admin')
+    await page.evaluate(() => window.switchView('settings'))
+
+    await expect(page.locator('#setting-admin-pass')).toHaveValue('')
+    await expect(page.locator('#setting-order-pass')).toHaveValue('')
+    await expect(page.locator('#setting-staff-pass')).toHaveValue('')
+    await page.locator('#setting-brand-name').fill('E2E Orange Farm')
+    await page.locator('#setting-staff-pass').fill('new-staff-password')
+    await page.locator('button[onclick="saveSecuritySettings()"]').click()
+
+    const confirmModal = page.locator('#modal-universal-summary-review')
+    await expect(confirmModal).toBeVisible()
+    await confirmModal.locator('#btn-summary-review-confirm').click()
+    await expect.poll(() => updatedUsers.length).toBe(1)
+    await expect.poll(
+      () => savedSnapshots.some((snapshot) =>
+        snapshot.systemSettings?.brandName === 'E2E Orange Farm'),
+    ).toBe(true)
+
+    expect(updatedUsers).toEqual([{
+      id: 'USR-staff',
+      body: { password: 'new-staff-password' },
+    }])
+    await expect(page.locator('#setting-staff-pass')).toHaveValue('')
+    expect(await page.evaluate(() =>
+      localStorage.getItem('PIYAPORN_USERS_DB_V18_RECV'))).toBeNull()
+    expect(JSON.stringify(savedSnapshots)).not.toContain('new-staff-password')
+  })
+
+  test('requires a fresh login after changing the active admin password', async ({ page }) => {
+    const { updatedUsers } = await mockBackend(page)
+    await page.goto('/')
+    await login(page, 'admin')
+    await page.evaluate(() => window.switchView('settings'))
+    await page.locator('#setting-admin-pass').fill('new-admin-password')
+    await page.locator('button[onclick="saveSecuritySettings()"]').click()
+
+    const confirmModal = page.locator('#modal-universal-summary-review')
+    await expect(confirmModal).toBeVisible()
+    await confirmModal.locator('#btn-summary-review-confirm').click()
+    await expect(page.locator('#login-overlay')).toBeVisible()
+    expect(updatedUsers).toEqual([{
+      id: 'USR-admin',
+      body: { password: 'new-admin-password' },
+    }])
   })
 
   test('keeps login usable when the session check times out', async ({ page }) => {

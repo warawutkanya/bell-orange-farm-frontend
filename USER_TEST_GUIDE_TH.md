@@ -111,7 +111,7 @@ npm --prefix backend test
 
 - `lint` ตรวจรูปแบบและกฎโค้ด; `build` ตรวจ production bundle
 - Frontend unit tests และ Backend tests ใช้ Node test runner
-- Playwright E2E ปรับให้ทดสอบหน้าเว็บ HTML จริงที่ `index.html`; ผลล่าสุดผ่านครบ 8 tests: session timeout/login, รหัสผ่านผิด/Logout, Admin เปิดครบ 19 views, Order taker เพิ่มลูกค้าและส่ง snapshot, Staff/Order taker ถูกจำกัดหน้าใน UI, ตัวกรองทุกวันแสดงบิลย้อนหลัง/วันนี้/ล่วงหน้า, ไม่มีฟังก์ชันวางแชท และบอร์ดข้อมูลหนาแน่นแบบเลื่อนได้ โดยเก็บ username ผู้สร้างแต่แสดง `display_name` ในช่องผู้รับบิล
+- Playwright E2E ปรับให้ทดสอบหน้าเว็บ HTML จริงที่ `index.html`; ผลล่าสุดผ่านครบ 10 tests: session timeout/login, รหัสผ่านผิด/Logout, Admin เปิดครบ 19 views, Order taker เพิ่มลูกค้าและส่ง snapshot, Staff/Order taker ถูกจำกัดหน้าใน UI, ตัวกรองทุกวัน, ไม่มีฟังก์ชันวางแชท, บอร์ดข้อมูลหนาแน่น และเปลี่ยนรหัสผ่านจาก Settings โดยตรวจ API request และไม่เก็บรหัสผ่านใน localStorage
 - **E2E ใช้ mock `/api/auth/*` และ `/api/customer-state` ในหน่วยความจำ** ไม่ได้เขียนลง Render หรือ TiDB จริง; ยืนยัน flow บนหน้าเว็บและ request shape เท่านั้น ไม่ใช่หลักฐาน production persistence
 - การยืนยัน TiDB จริงต้องทำ manual smoke test ในหัวข้อ 4.1 แล้วตรวจ SQL ในหัวข้อ 6
 
@@ -143,7 +143,7 @@ npm --prefix backend test
 | ลูกหนี้และเจ้าหนี้ | Admin | เลื่อน/รับ AR, จ่าย AP, คืนเงินบิลยกเลิก |
 | วิเคราะห์ยอดขาย | Admin | เลือกเดือน ตรวจ Cash-Basis, ต้นทุน FIFO และกำไร |
 | ทะเบียนลูกค้า | Admin/Order taker | ค้นหา, ดู, เพิ่ม/แก้ลูกค้า; Admin ลบได้ตามข้อจำกัด |
-| ตั้งค่าระบบ | Admin | แก้ master data; ช่องบัญชี/รหัสผ่านใน UI ไม่ได้แก้ตาราง Login จริง |
+| ตั้งค่าระบบ | Admin | แก้ master data และเปลี่ยนรหัสผ่านบัญชี Role ผ่าน `/api/users`; เว้นช่องรหัสผ่านเพื่อไม่เปลี่ยน |
 
 ### ทดสอบการทำงานแยกตาม Role
 
@@ -153,7 +153,7 @@ npm --prefix backend test
 | Order taker | เพิ่ม/แก้ลูกค้าจาก POS, สร้าง/แก้บิลเงินสด-เครดิต-จอง, เปลี่ยนสถานะ, เปิดเคลม, ค้นทะเบียนลูกค้า | โยกส้ม, ยกเลิกบิล, รับ AR, แก้/คืน stock, หน้า Admin |
 | Staff | สร้าง/แก้บิล, เปลี่ยนสถานะบนจอ TV/ออเดอร์, จอง/จัดสรร, เปิดเคลม, โยกส้ม, ดู stock | ทะเบียนลูกค้า, รับส้ม/ส่งออก/Audit, ตั้งค่าสินค้า/ราคา, AP/AR, Settings |
 
-ผลทดสอบเมนูหน้าเว็บจริงเมื่อ 1 ธันวาคม 2026 ตรงตามการมองเห็นข้างต้นทั้ง 3 Role. การทดสอบ API รอบนั้นพบว่าทุก Role อ่าน snapshot และรายชื่อลูกค้าได้กว้างเกินไป; แก้ในโค้ดปัจจุบันโดยกรอง snapshot ตาม Role และจำกัด `GET /api/customers` ให้ Admin/Order taker แล้ว แต่ยังไม่ได้ deploy หรือทดสอบซ้ำกับ TiDB ที่โฮสต์ จึงต้องยืนยันหลัง deploy ก่อนถือว่าปิดประเด็นใน Production
+ผล E2E หน้าเว็บ HTML ล่าสุดผ่าน 10/10 tests; mock API สำหรับยืนยันการแก้รหัสผ่านจาก Settings และการออกจากระบบเมื่อเปลี่ยนรหัส Admin. การอ่าน snapshot ถูกกรองตาม Role และ `GET /api/customers` จำกัด Admin/Order taker; ทดสอบ API/TiDB บน staging แยกแล้ว แต่ E2E ใช้ mock จึงไม่ใช่หลักฐาน CRUD ผ่านหน้าเว็บกับ Production
 
 ### 4.1 Smoke test: เพิ่มลูกค้าและออกบิลเงินสด
 
@@ -234,7 +234,9 @@ npm --prefix backend test
 ### 4.8 บัญชีผู้ใช้และการตั้งค่าระบบ
 
 - ใช้ Admin API `/api/users` สร้างผู้ใช้ QA ใน staging แล้วทดสอบ Login ตาม Role; ขั้นต่ำ API คือ 6 ตัวอักษร (กำหนดรหัสผ่านที่ยาวและไม่ใช้ซ้ำ)
-- ช่องรหัสผ่าน/บัญชีในหน้า Settings เก็บใน snapshot UI รุ่นเก่า ไม่ได้สร้างหรือเปลี่ยนข้อมูล Login จริงในตาราง `users`; UI ยังไม่มีฟอร์มจัดการ lifecycle ผ่าน API
+- ช่องรหัสผ่านในหน้า Settings เปลี่ยนรหัสบัญชี Admin/Order taker/Staff ที่มีอยู่ผ่าน `PATCH /api/users/:id`; เว้นช่องไว้เพื่อไม่เปลี่ยน และรหัสใหม่ต้องยาวอย่างน้อย 6 ตัวอักษร
+- การเปลี่ยนรหัสบัญชี Admin ที่กำลังใช้งานจะยกเลิก session และพากลับหน้า Login; ทดสอบเข้าสู่ระบบใหม่ด้วยรหัสผ่านใหม่
+- UI ไม่มีฟอร์มสร้าง/ปิดใช้งานบัญชีทั่วไป; ใช้ Admin API สำหรับ lifecycle ดังกล่าว
 - API Admin มี `PATCH /api/users/:id` สำหรับแก้ display name/Role/password/active และ `DELETE /api/users/:id` เป็น **ปิดใช้งาน** (`active=0`) ไม่ได้ลบแถว; ใช้ทดสอบใน staging เท่านั้น
 - ทดสอบ duplicate username ต้องได้ HTTP 409; password ผิด/บัญชี inactive ต้อง Login ไม่ผ่าน
 - เพิ่มแล้วลบเบอร์ส้ม/รูปแบบกล่อง/ประเภทตะกร้า/สาขาทดสอบใน Settings เท่าที่ UI อนุญาต ตรวจ `system_settings` และ `farm_state`; กล่อง/เบอร์ที่ถูกผูกกับสินค้าหรือ stock ต้องถูกปฏิเสธการลบ
@@ -254,12 +256,12 @@ npm --prefix backend test
 | Settings | Admin เพิ่ม/แก้ช่องทาง QA ได้และนำค่าทดสอบออกภายหลัง; Staff เขียนไม่ได้ (403) |
 | Users | Admin สร้าง/แก้/ปิดใช้บัญชีได้; username ซ้ำตอบ 409, บัญชี inactive Login ไม่ผ่าน (401), Staff สร้างไม่ได้ (403); `DELETE` ปิดใช้ไม่ลบแถว |
 | AR | สร้างออเดอร์ QA ยอด 0 และเปลี่ยนวันครบกำหนดได้; ไม่ได้รับชำระ |
-| Role/API | ตรวจ access matrix 22 endpoints กับ Admin, Order taker และ Staff เมื่อ 1 ธันวาคม; โค้ดปัจจุบันเพิ่ม role-filter ของ snapshot และจำกัด API ลูกค้า โดยมี unit tests แต่ยังต้องยืนยัน status หลัง deploy |
+| Role/API | ตรวจ access matrix 22 endpoints กับ Admin, Order taker และ Staff บน staging; role-filter ของ snapshot และการจำกัด API ลูกค้ามี unit tests |
 | หน้าเว็บ/เมนู | Login แยก Browser context ทั้ง 3 Role แล้วตรวจเมนูที่แสดงและ Logout; ตรงกับตารางสิทธิ์หน้าเว็บ |
 
 ก่อน cleanup ค่า `farm_state.revision`/จำนวน Audit เพิ่มจาก 37/64 เป็น 54/81; หลัง cleanup เป็น 61/88 เนื่องจาก cleanup เองสร้าง revision และ Audit เพิ่ม รายการทดสอบทางธุรกิจที่ถอดออกได้ (claim, transfer, payable, refund, forecast, order และ channel) ไม่เหลือหลังตรวจ ส่วนบัญชี QA ถูกปิดใช้งานและคงแถวไว้ และ Audit trail คงอยู่โดยตั้งใจ
 
-Playwright E2E ล่าสุด ณ 3 ธันวาคมผ่านครบ 8/8 บน UI HTML ปัจจุบัน ไม่มี test ถูก skip; ครอบคลุม Role/navigation, Login/Logout, timeout, การเพิ่มลูกค้าพร้อมตรวจ snapshot request ที่ mock ไว้, ตัวกรองวันส่ง, การใช้ username ผู้สร้างบิลพร้อมแสดง `display_name`, การไม่มีฟังก์ชันวางแชท และการแสดงคิวหนาแน่นแบบเลื่อนโดยไม่ย่อการ์ด อย่างไรก็ตาม E2E ใช้ mock ไม่ได้เขียน TiDB และยังไม่ทดสอบ CRUD จริงครบทุกโมดูล; ผล API/TiDB ในตาราง 4.9 เป็นผลทดสอบในอดีตวันที่ 1 ธันวาคม ไม่ใช่การทดสอบซ้ำในการตรวจรอบล่าสุด
+Playwright E2E ล่าสุดผ่านครบ 10/10 บน UI HTML ปัจจุบัน ไม่มี test ถูก skip; ครอบคลุม Role/navigation, Login/Logout, timeout, การเพิ่มลูกค้าและ request snapshot แบบ mock, ตัวกรองวันส่ง, username ผู้สร้างบิลพร้อม `display_name`, ไม่มีฟังก์ชันวางแชท, คิวหนาแน่น และการเปลี่ยนรหัสผ่านจาก Settings รวมถึงการกลับหน้า Login เมื่อเปลี่ยนรหัส Admin ที่กำลังใช้. E2E ใช้ mock จึงไม่เขียน TiDB และไม่ใช่หลักฐาน CRUD ทุกโมดูลบน Production; การทดสอบ API/TiDB บน staging แยกบันทึกไว้ในหัวข้อ 4.9
 
 ## 5. CRUD ของข้อมูลทั้ง 27 ตาราง
 

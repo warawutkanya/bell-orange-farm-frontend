@@ -1688,7 +1688,7 @@
           <button type="button" onclick="fillRoleCredentials('admin')" class="text-left bg-slate-950/80 hover:bg-slate-800 p-2.5 rounded-xl border border-orange-500/45 transition-all">
             <div class="text-orange-400 font-bold font-sans text-xs">1. บัญชี Admin</div>
             <div class="text-[10px] text-slate-400 font-sans">หลังบ้านครบทุกฟังก์ชัน</div>
-            <div class="text-[10px] text-slate-400 mt-1">user: <span class="text-white">admin</span> / <span class="text-slate-300">admin1234</span></div>
+            <div class="text-[10px] text-slate-400 mt-1">กรอกชื่อผู้ใช้และรหัสผ่านที่ผู้ดูแลกำหนด</div>
           </button>
           <button type="button" onclick="fillRoleCredentials('order_taker')" class="text-left bg-emerald-950/35 hover:bg-emerald-950/60 p-2.5 rounded-xl border-2 border-emerald-500/60 transition-all shadow-sm">
             <div class="text-emerald-300 font-extrabold font-sans text-xs flex items-center justify-between">
@@ -1696,12 +1696,12 @@
               <span class="px-1.5 py-0.2 rounded bg-emerald-500 text-slate-950 text-[9px] font-black">POS ใหม่</span>
             </div>
             <div class="text-[10px] text-slate-300 font-sans">รับออเดอร์ • มือถือ/iPad/คอม</div>
-            <div class="text-[10px] text-slate-400 mt-1">user: <span class="text-white">order_taker</span> / <span class="text-slate-300">order1234</span></div>
+            <div class="text-[10px] text-slate-400 mt-1">กรอกชื่อผู้ใช้และรหัสผ่านที่ได้รับ</div>
           </button>
           <button type="button" onclick="fillRoleCredentials('staff')" class="text-left bg-slate-950/80 hover:bg-slate-800 p-2.5 rounded-xl border border-slate-800 hover:border-sky-500/50 transition-all">
             <div class="text-sky-400 font-bold font-sans text-xs">3. บัญชี Staff</div>
             <div class="text-[10px] text-slate-400 font-sans">โรงแพ็ค & ดูสต็อกคงเหลือ</div>
-            <div class="text-[10px] text-slate-400 mt-1">user: <span class="text-white">staff</span> / <span class="text-slate-300">staff1234</span></div>
+            <div class="text-[10px] text-slate-400 mt-1">กรอกชื่อผู้ใช้และรหัสผ่านที่ได้รับ</div>
           </button>
         </div>
         <div class="mt-3 pt-2.5 border-t border-slate-800 flex items-center justify-between gap-2 flex-wrap font-sans">
@@ -4505,15 +4505,15 @@
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
             <div>
               <label class="block text-[11px] text-amber-300 font-medium mb-1">รหัสผ่าน Admin (admin)</label>
-              <input type="password" id="setting-admin-pass" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white font-mono" value="admin1234">
+              <input type="password" id="setting-admin-pass" autocomplete="new-password" placeholder="เว้นว่างหากไม่เปลี่ยน" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white font-mono">
             </div>
             <div>
               <label class="block text-[11px] text-emerald-300 font-medium mb-1">รหัสผ่าน รับออเดอร์ (order)</label>
-              <input type="password" id="setting-order-pass" class="w-full bg-slate-950 border border-emerald-600/50 rounded-lg px-3 py-1.5 text-xs text-white font-mono" value="order1234">
+              <input type="password" id="setting-order-pass" autocomplete="new-password" placeholder="เว้นว่างหากไม่เปลี่ยน" class="w-full bg-slate-950 border border-emerald-600/50 rounded-lg px-3 py-1.5 text-xs text-white font-mono">
             </div>
             <div>
               <label class="block text-[11px] text-sky-300 font-medium mb-1">รหัสผ่าน Staff (staff)</label>
-              <input type="password" id="setting-staff-pass" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white font-mono" value="staff1234">
+              <input type="password" id="setting-staff-pass" autocomplete="new-password" placeholder="เว้นว่างหากไม่เปลี่ยน" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white font-mono">
             </div>
           </div>
           <div class="pt-1 flex justify-end">
@@ -8757,7 +8757,7 @@
     }
 
     async function saveCustomerAppStateToBackend() {
-      if (!customerApiLoaded || customerApiSaving) return;
+      if (!customerApiLoaded || customerApiSaving) return false;
       customerApiSaving = true;
       try {
         const response = await customerApiFetch('/api/customer-state', {
@@ -8775,15 +8775,30 @@
           const loadedFromBackend = await loadCustomerAppStateFromBackend(false);
           if (!loadedFromBackend) scheduleCustomerAppStateSave();
           showToast('ข้อมูลถูกแก้ไขจากเครื่องอื่น โหลดข้อมูลล่าสุดแล้ว กรุณาทำรายการอีกครั้ง', 'warn');
-          return;
+          return false;
         }
         if (!response.ok) throw new Error(payload?.error || 'บันทึก TiDB ไม่สำเร็จ');
         customerApiRevision = Number(payload.revision);
+        return true;
       } catch (error) {
         showToast(error instanceof Error ? error.message : 'บันทึก TiDB ไม่สำเร็จ', 'warn');
+        return false;
       } finally {
         customerApiSaving = false;
       }
+    }
+
+    async function flushCustomerAppStateSave() {
+      if (customerApiSaveTimer) {
+        clearTimeout(customerApiSaveTimer);
+        customerApiSaveTimer = null;
+      }
+      const deadline = Date.now() + 13000;
+      while (customerApiSaving && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      if (customerApiSaving) return false;
+      return await saveCustomerAppStateToBackend();
     }
 
     function scheduleCustomerAppStateSave() {
@@ -8848,9 +8863,9 @@
     ];
 
     let usersDatabase = [
-      { username: 'admin', password: 'admin1234', name: 'แบงค์ (เจ้าของ)', role: 'admin' },
-      { username: 'order_taker', password: 'order1234', name: 'แอดมินรับออเดอร์ (หน้าบ้าน)', role: 'order_taker' },
-      { username: 'staff', password: 'staff1234', name: 'พนักงานคัดส้ม (โรงแพ็ค)', role: 'staff' }
+      { username: 'admin', name: 'แบงค์ (เจ้าของ)', role: 'admin' },
+      { username: 'order_taker', name: 'แอดมินรับออเดอร์ (หน้าบ้าน)', role: 'order_taker' },
+      { username: 'staff', name: 'พนักงานคัดส้ม (โรงแพ็ค)', role: 'staff' }
     ];
 
     let systemSettings = {
@@ -30680,8 +30695,7 @@
       }
       try {
         try { localStorage.removeItem('PIYAPORN_CHANNEL_EXPENSES_V1'); } catch (e) {}
-        const savedUsers = localStorage.getItem(STORAGE_AUTH_DB);
-        if (savedUsers) usersDatabase = JSON.parse(savedUsers);
+        localStorage.removeItem(STORAGE_AUTH_DB);
 
         const savedOrders = localStorage.getItem(STORAGE_ORDERS);
         orders = savedOrders ? JSON.parse(savedOrders) : [...defaultOrders];
@@ -31012,8 +31026,6 @@
       const labelBrand = document.getElementById('label-brand-display');
       const loginBrand = document.getElementById('login-brand-display');
       const inputBrand = document.getElementById('setting-brand-name');
-      const adminPassIn = document.getElementById('setting-admin-pass');
-      const staffPassIn = document.getElementById('setting-staff-pass');
 
       if (topTitle) topTitle.textContent = `${systemSettings.brandName} • ระบบคิวแพ็ค & มอนิเตอร์โรงงาน`;
       if (labelBrand) labelBrand.textContent = `${systemSettings.brandName} • ส้มสดคัดเกรด`;
@@ -31024,13 +31036,6 @@
       const ordHdr = document.getElementById('modal-order-header-title');
       if (ordHdr && !editingOrderId) ordHdr.textContent = `รับออเดอร์ใหม่ ${systemSettings.brandName} (แยกตามช่องทางขาย)`;
 
-      const orderPassIn = document.getElementById('setting-order-pass');
-      const adminUser = usersDatabase.find(u => u.username === 'admin');
-      const orderUser = usersDatabase.find(u => u.username === 'order_taker');
-      const staffUser = usersDatabase.find(u => u.username === 'staff');
-      if (adminPassIn && adminUser) adminPassIn.value = adminUser.password;
-      if (orderPassIn && orderUser) orderPassIn.value = orderUser.password;
-      if (staffPassIn && staffUser) staffPassIn.value = staffUser.password;
     }
 
     function renderRadnaBranchRadios() {
@@ -31244,7 +31249,6 @@
         if (typeof pricingChannels !== 'undefined' && typeof STORAGE_KEY_CHANNEL_PRICING !== 'undefined') {
           localStorage.setItem(STORAGE_KEY_CHANNEL_PRICING, JSON.stringify(pricingChannels));
         }
-        localStorage.setItem(STORAGE_AUTH_DB, JSON.stringify(usersDatabase));
         if (typeof pricingChannels !== 'undefined' && typeof STORAGE_KEY_CHANNEL_PRICING !== 'undefined') {
           localStorage.setItem(STORAGE_KEY_CHANNEL_PRICING, JSON.stringify(pricingChannels));
         }
@@ -34019,7 +34023,7 @@
       renderAll();
     }
 
-    function saveSecuritySettings() {
+    async function saveSecuritySettings() {
       if (!currentUser || currentUser.role !== 'admin') {
         showToast('คุณไม่มีสิทธิ์แก้ไขการตั้งค่าระบบ', 'warn');
         return;
@@ -34028,15 +34032,20 @@
       const brand = document.getElementById('setting-brand-name').value.trim();
       const adminPass = document.getElementById('setting-admin-pass').value.trim();
       const orderPassEl = document.getElementById('setting-order-pass');
-      const orderPass = orderPassEl ? orderPassEl.value.trim() : 'order1234';
+      const orderPass = orderPassEl ? orderPassEl.value.trim() : '';
       const staffPass = document.getElementById('setting-staff-pass').value.trim();
+      const passwordChanges = [
+        { key: 'order_taker', password: orderPass, label: 'บัญชีรับออเดอร์' },
+        { key: 'staff', password: staffPass, label: 'บัญชี Staff' },
+        { key: 'admin', password: adminPass, label: 'บัญชี Admin' },
+      ].filter((entry) => entry.password);
 
       if (!brand) {
         showToast('กรุณาระบุชื่อสวนส้ม', 'warn');
         return;
       }
-      if (!adminPass || adminPass.length < 4 || !orderPass || orderPass.length < 4 || !staffPass || staffPass.length < 4) {
-        showToast('กรุณาระบุรหัสผ่านอย่างน้อย 4 ตัวอักษรครบทุกบัญชี', 'warn');
+      if (passwordChanges.some((entry) => entry.password.length < 6)) {
+        showToast('รหัสผ่านใหม่ต้องมีอย่างน้อย 6 ตัวอักษร', 'warn');
         return;
       }
 
@@ -34051,38 +34060,117 @@
           bodyHtml: `
             <div class="bg-slate-950 p-3.5 rounded-xl border border-orange-500/40 space-y-2 text-xs">
               <div class="flex justify-between items-center"><span class="text-slate-400">ชื่อร้าน / สวนส้ม:</span><strong class="text-white">${escapeReviewHtml(oldBrand)} ${oldBrand !== brand ? `<span class="text-amber-300">➔ ${escapeReviewHtml(brand)}</span>` : '(คงเดิม)'}</strong></div>
-              <div class="flex justify-between items-center pt-1.5 border-t border-slate-800"><span class="text-slate-400">รหัสผ่าน Admin:</span><strong class="font-mono text-amber-300">${'•'.repeat(Math.min(8, adminPass.length))} (${adminPass.length} ตัวอักษร)</strong></div>
-              <div class="flex justify-between items-center"><span class="text-slate-400">รหัสผ่าน รับออเดอร์ (order):</span><strong class="font-mono text-emerald-300">${'•'.repeat(Math.min(8, orderPass.length))} (${orderPass.length} ตัวอักษร)</strong></div>
-              <div class="flex justify-between items-center"><span class="text-slate-400">รหัสผ่าน Staff:</span><strong class="font-mono text-sky-300">${'•'.repeat(Math.min(8, staffPass.length))} (${staffPass.length} ตัวอักษร)</strong></div>
+              ${passwordChanges.length
+                ? passwordChanges.map((entry) => `<div class="flex justify-between items-center"><span class="text-slate-400">เปลี่ยนรหัสผ่าน ${entry.label}:</span><strong class="font-mono text-amber-300">${'•'.repeat(Math.min(8, entry.password.length))} (${entry.password.length} ตัวอักษร)</strong></div>`).join('')
+                : '<div class="text-slate-400">ไม่มีการเปลี่ยนรหัสผ่าน</div>'}
             </div>
           `,
           onConfirm: () => {
             window._confirmedSecurityBypass = true;
-            try { saveSecuritySettings(); } finally { window._confirmedSecurityBypass = false; }
+            try { void saveSecuritySettings(); } finally { window._confirmedSecurityBypass = false; }
           }
         });
         return;
       }
 
-      systemSettings.brandName = brand;
+      const accountUpdates = [];
+      if (passwordChanges.length) {
+        try {
+          const usersResponse = await customerApiFetch('/api/users', { cache: 'no-store' });
+          const usersPayload = usersResponse.headers.get('content-type')?.includes('application/json')
+            ? await usersResponse.json()
+            : null;
+          if (!usersResponse.ok || !Array.isArray(usersPayload)) {
+            throw new Error(usersPayload?.error || 'โหลดบัญชีผู้ใช้จาก Backend ไม่สำเร็จ');
+          }
 
-      const adminUser = usersDatabase.find(u => u.username === 'admin');
-      if (adminUser) adminUser.password = adminPass;
-
-      let orderUser = usersDatabase.find(u => u.username === 'order_taker');
-      if (!orderUser) {
-        orderUser = { username: 'order_taker', password: orderPass, name: 'แอดมินรับออเดอร์ (หน้าบ้าน)', role: 'order_taker' };
-        usersDatabase.push(orderUser);
-      } else {
-        orderUser.password = orderPass;
+          const accountCandidates = {
+            admin: [currentUser.username, 'admin'].filter(Boolean),
+            order_taker: ['order_taker', 'order'],
+            staff: ['staff'],
+          };
+          for (const change of passwordChanges) {
+            const preferred = usersPayload.filter((user) =>
+              accountCandidates[change.key].includes(user.username),
+            );
+            const roleMatches = usersPayload.filter((user) => user.role === change.key);
+            const matches = preferred.length ? preferred : roleMatches;
+            if (matches.length !== 1) {
+              throw new Error(`ไม่พบบัญชี ${change.label} ที่ระบุได้เพียงบัญชีเดียว`);
+            }
+            accountUpdates.push({ ...change, user: matches[0] });
+          }
+        } catch (error) {
+          showToast(error instanceof Error ? error.message : 'โหลดบัญชีผู้ใช้ไม่สำเร็จ', 'warn');
+          return;
+        }
       }
 
-      const staffUser = usersDatabase.find(u => u.username === 'staff');
-      if (staffUser) staffUser.password = staffPass;
-
+      const previousBrand = systemSettings.brandName;
+      systemSettings.brandName = brand;
       saveAll();
       applySettingsToUI();
-      showToast('บันทึกการตั้งค่าร้านและรหัสผ่านเรียบร้อยแล้ว');
+      const snapshotSaved = await flushCustomerAppStateSave();
+      if (!snapshotSaved) {
+        systemSettings.brandName = previousBrand;
+        applySettingsToUI();
+        showToast('บันทึกชื่อสวนไม่สำเร็จ จึงยังไม่ได้เปลี่ยนรหัสผ่าน', 'warn');
+        return;
+      }
+
+      const changedAccounts = [];
+      for (const update of accountUpdates) {
+        try {
+          const response = await customerApiFetch(`/api/users/${encodeURIComponent(update.user.id)}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ password: update.password }),
+          });
+          const payload = response.headers.get('content-type')?.includes('application/json')
+            ? await response.json()
+            : null;
+          if (!response.ok) {
+            throw new Error(payload?.error || `เปลี่ยนรหัสผ่าน ${update.label} ไม่สำเร็จ`);
+          }
+          changedAccounts.push(update.label);
+          const inputId = update.key === 'order_taker'
+            ? 'setting-order-pass'
+            : `setting-${update.key}-pass`;
+          const input = document.getElementById(inputId);
+          if (input) input.value = '';
+        } catch (error) {
+          const completed = changedAccounts.length
+            ? ` เปลี่ยนแล้ว: ${changedAccounts.join(', ')}.`
+            : '';
+          showToast(
+            `${error instanceof Error ? error.message : 'เปลี่ยนรหัสผ่านไม่สำเร็จ'}.${completed}`,
+            'warn',
+          );
+          return;
+        }
+      }
+
+      const adminPasswordChanged = accountUpdates.some(
+        (update) => update.key === 'admin' && update.user.username === currentUser.username,
+      );
+      if (adminPasswordChanged) {
+        currentUser = null;
+        customerApiLoaded = false;
+        try { localStorage.removeItem(STORAGE_AUTH_USER); } catch (error) {}
+        if (customerApiPollingTimer) clearInterval(customerApiPollingTimer);
+        checkAuthGate();
+        showToast(
+          `เปลี่ยนรหัสผ่าน ${changedAccounts.join(', ')} แล้ว กรุณาเข้าสู่ระบบใหม่ด้วยรหัสผ่าน Admin ใหม่`,
+          'success',
+        );
+        return;
+      }
+      showToast(
+        changedAccounts.length
+          ? `บันทึกชื่อสวนและเปลี่ยนรหัสผ่าน ${changedAccounts.join(', ')} เรียบร้อยแล้ว`
+          : 'บันทึกชื่อร้าน / สวนส้มเรียบร้อยแล้ว',
+        'success',
+      );
     }
 
     function resetAllOrderFormInputs() {
@@ -63026,11 +63114,9 @@
       if (!usersDatabase.some(u => u.role === 'order_taker' || u.username === 'order_taker')) {
         usersDatabase.splice(1, 0, {
           username: 'order_taker',
-          password: 'order1234',
           name: 'แอดมินรับออเดอร์ (หน้าบ้าน)',
           role: 'order_taker'
         });
-        try { localStorage.setItem(STORAGE_AUTH_DB, JSON.stringify(usersDatabase)); } catch (e) {}
       }
       if (Array.isArray(orderTakers) && !orderTakers.includes('แอดมินรับออเดอร์ (หน้าบ้าน)')) {
         orderTakers.push('แอดมินรับออเดอร์ (หน้าบ้าน)');
@@ -63041,12 +63127,12 @@
       ensureOrderTakerUserPresent();
       const matched = usersDatabase.find(u => u.role === roleOrUser || u.username === roleOrUser);
       const quickCredentials = {
-        admin: ['admin', 'admin1234'],
-        order_taker: ['order_taker', 'order1234'],
-        staff: ['staff', 'staff1234']
+        admin: ['admin', ''],
+        order_taker: ['order_taker', ''],
+        staff: ['staff', '']
       };
       const credentials = quickCredentials[roleOrUser]
-        || (matched ? [matched.username, matched.password] : null);
+        || (matched ? [matched.username, ''] : null);
       if (!credentials) return;
       fillQuickLogin(credentials[0], credentials[1]);
       const uIn = document.getElementById('login-username');
