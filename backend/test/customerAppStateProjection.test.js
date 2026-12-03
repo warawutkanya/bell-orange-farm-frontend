@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { reservationMatchesItems } from '../src/erpValidation.js'
-import { projectCustomerAppState } from '../src/services/customerAppStateProjection.js'
+import {
+  mergeCustomerAppStateProjection,
+  projectCustomerAppState,
+} from '../src/services/customerAppStateProjection.js'
 
 test('projects customer UI mock values into ERP customer, product, inventory, and order records', () => {
   const state = projectCustomerAppState({
@@ -237,4 +240,52 @@ test('allocates outbound without a lot reference in FIFO order', () => {
 
   assert.equal(state.stockLots[0].remainingKgByGrade['3'], 1)
   assert.equal(state.stockLots[1].remainingKgByGrade['3'], 3)
+})
+
+test('merges only changed projection records into the current ERP snapshot', () => {
+  const current = {
+    orders: [{ id: 'ORDER-1', status: 'shipped', serverNote: 'keep' }],
+    stockLots: [{ id: 'LOT-1', remainingKg: 8, serverNote: 'keep' }],
+    products: [{ id: 'PRODUCT-1', name: 'ERP product' }],
+    masterData: { privateSetting: 'keep' },
+  }
+  const previousProjection = {
+    orders: [{ id: 'ORDER-1', status: 'shipped' }],
+    stockLots: [{ id: 'LOT-1', remainingKg: 10 }],
+    products: [{ id: 'PRODUCT-1', name: 'ERP product' }],
+    masterData: { privateSetting: 'keep' },
+  }
+  const nextProjection = structuredClone(previousProjection)
+  nextProjection.orders.push({ id: 'ORDER-2', status: 'preorder' })
+
+  const merged = mergeCustomerAppStateProjection(current, previousProjection, nextProjection)
+
+  assert.deepEqual(merged.orders, [
+    { id: 'ORDER-1', status: 'shipped', serverNote: 'keep' },
+    { id: 'ORDER-2', status: 'preorder' },
+  ])
+  assert.deepEqual(merged.stockLots, current.stockLots)
+  assert.deepEqual(merged.products, current.products)
+  assert.deepEqual(merged.masterData, current.masterData)
+})
+
+test('applies changed projection fields without dropping server-only record fields', () => {
+  const current = {
+    orders: [{ id: 'ORDER-1', status: 'packing', totalAmount: 100, serverNote: 'keep' }],
+  }
+  const previousProjection = {
+    orders: [{ id: 'ORDER-1', status: 'packing', totalAmount: 100 }],
+  }
+  const nextProjection = {
+    orders: [{ id: 'ORDER-1', status: 'shipped', totalAmount: 100 }],
+  }
+
+  const merged = mergeCustomerAppStateProjection(current, previousProjection, nextProjection)
+
+  assert.deepEqual(merged.orders, [{
+    id: 'ORDER-1',
+    status: 'shipped',
+    totalAmount: 100,
+    serverNote: 'keep',
+  }])
 })

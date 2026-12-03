@@ -405,6 +405,7 @@ export function projectCustomerAppState(data, users = []) {
           number(remaining[allocation.grade]) - number(allocation.quantityKg)
       }
     }
+
     lot.remainingKgByGrade = Object.fromEntries(
       Object.entries(remaining).map(([grade, quantity]) => [grade, Math.max(0, quantity)]),
     )
@@ -584,4 +585,89 @@ export function projectCustomerAppState(data, users = []) {
     users,
     customers,
   }
+}
+
+function projectionEntryId(entry) {
+  return entry && typeof entry === 'object' && !Array.isArray(entry) && entry.id != null
+    ? String(entry.id)
+    : null
+}
+
+function mergeProjectionValue(current, previous, next) {
+  if (JSON.stringify(previous) === JSON.stringify(next)) {
+    return structuredClone(current)
+  }
+
+  if (Array.isArray(previous) && Array.isArray(next)) {
+    const previousIds = previous.map(projectionEntryId)
+    const nextIds = next.map(projectionEntryId)
+    if (previousIds.every(Boolean) && nextIds.every(Boolean)) {
+      const previousById = new Map(previous.map((entry) => [projectionEntryId(entry), entry]))
+      const nextById = new Map(next.map((entry) => [projectionEntryId(entry), entry]))
+      const result = Array.isArray(current) ? structuredClone(current) : []
+      const currentIds = new Set(result.map(projectionEntryId))
+      const previousIdSet = new Set(previousIds)
+      const nextIdSet = new Set(nextIds)
+      const retained = result.filter((entry) =>
+        !previousIdSet.has(projectionEntryId(entry)) ||
+        nextIdSet.has(projectionEntryId(entry)),
+      )
+
+      for (const [id, nextEntry] of nextById) {
+        const previousEntry = previousById.get(id)
+        if (!previousEntry) {
+          if (!currentIds.has(id)) retained.push(structuredClone(nextEntry))
+          continue
+        }
+        if (JSON.stringify(previousEntry) === JSON.stringify(nextEntry)) continue
+        const index = retained.findIndex((entry) => projectionEntryId(entry) === id)
+        if (index < 0) {
+          retained.push(structuredClone(nextEntry))
+        } else {
+          retained[index] = mergeProjectionValue(retained[index], previousEntry, nextEntry)
+        }
+      }
+
+      return retained
+    }
+
+    return structuredClone(next)
+  }
+
+  if (
+    previous &&
+    next &&
+    typeof previous === 'object' &&
+    typeof next === 'object' &&
+    !Array.isArray(previous) &&
+    !Array.isArray(next)
+  ) {
+    const result = current && typeof current === 'object' && !Array.isArray(current)
+      ? structuredClone(current)
+      : {}
+    const keys = new Set([...Object.keys(previous), ...Object.keys(next)])
+    for (const key of keys) {
+      if (JSON.stringify(previous[key]) === JSON.stringify(next[key])) continue
+      if (!Object.hasOwn(next, key)) {
+        delete result[key]
+      } else {
+        result[key] = mergeProjectionValue(result[key], previous[key], next[key])
+      }
+    }
+    return result
+  }
+
+  return structuredClone(next)
+}
+
+export function mergeCustomerAppStateProjection(currentState, previousProjection, nextProjection) {
+  const merged = structuredClone(currentState)
+  for (const [collection, nextValue] of Object.entries(nextProjection)) {
+    merged[collection] = mergeProjectionValue(
+      currentState[collection],
+      previousProjection[collection],
+      nextValue,
+    )
+  }
+  return merged
 }

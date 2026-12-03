@@ -11,7 +11,10 @@ import {
   createCustomerAppStateView,
   prepareCustomerAppStateWrite,
 } from '../services/customerAppStateAccess.js'
-import { projectCustomerAppState } from '../services/customerAppStateProjection.js'
+import {
+  mergeCustomerAppStateProjection,
+  projectCustomerAppState,
+} from '../services/customerAppStateProjection.js'
 
 const router = Router()
 
@@ -158,6 +161,7 @@ router.put('/', async (request, response, next) => {
     const previousForAuthorization = rows.length ? prepared.previous : previousData
     authorizeChanges(request.user.role, previousForAuthorization, prepared.next)
     if (rows.length === 0) {
+      const previousState = await buildFarmState(connection, prepared.previous)
       const state = await buildFarmState(connection, prepared.next)
       await connection.execute(
         `INSERT INTO customer_app_state
@@ -165,7 +169,7 @@ router.put('/', async (request, response, next) => {
          VALUES ('main', 1, ?, ?)`,
         [JSON.stringify(prepared.next), request.user.id],
       )
-      await writeFarmState(connection, state, request.user)
+      await writeFarmState(connection, state, previousState, request.user)
       await connection.execute(
         `INSERT INTO audit_logs
          (audit_id, actor_user_id, action, entity_type, entity_id, details)
@@ -192,7 +196,16 @@ router.put('/', async (request, response, next) => {
       })
     }
 
+    if (changedFields(prepared.previous, prepared.next).length === 0) {
+      await connection.rollback()
+      return response.status(200).json({
+        revision: currentRevision,
+        data: createCustomerAppStateView(prepared.next, request.user.role, users),
+      })
+    }
+
     const nextRevision = currentRevision + 1
+    const previousState = await buildFarmState(connection, prepared.previous)
     const state = await buildFarmState(connection, prepared.next)
     await connection.execute(
       `UPDATE customer_app_state
@@ -200,7 +213,7 @@ router.put('/', async (request, response, next) => {
        WHERE state_id = 'main'`,
       [nextRevision, JSON.stringify(prepared.next), request.user.id],
     )
-    await writeFarmState(connection, state, request.user)
+    await writeFarmState(connection, state, previousState, request.user)
     await connection.execute(
       `INSERT INTO audit_logs
        (audit_id, actor_user_id, action, entity_type, entity_id, details)
@@ -248,19 +261,13 @@ async function buildFarmState(connection, data) {
   return projectCustomerAppState(data, users)
 }
 
-async function writeFarmState(connection, state, user) {
+async function writeFarmState(connection, state, previousState, user) {
   const [rows] = await connection.execute(
     `SELECT revision, state_json FROM farm_state WHERE state_id = 'main' FOR UPDATE`,
   )
   if (rows.length === 0) {
     const error = new Error('ฐานข้อมูลยังไม่มีข้อมูล ERP เริ่มต้น')
     error.status = 503
-    throw error
-  }
-  const validationError = validateFarmState(state)
-  if (validationError) {
-    const error = new Error(validationError)
-    error.status = 400
     throw error
   }
   const currentState = typeof rows[0].state_json === 'string'
@@ -277,12 +284,19 @@ async function writeFarmState(connection, state, user) {
     role: entry.role,
     active: Boolean(entry.active),
   }))
+  const mergedState = mergeCustomerAppStateProjection(currentState, previousState, state)
   const currentAuditIds = new Set(currentState.auditLogs.map((entry) => entry.id))
-  state.auditLogs = [
+  mergedState.auditLogs = [
     ...currentState.auditLogs,
-    ...state.auditLogs.filter((entry) => !currentAuditIds.has(entry.id)),
+    ...mergedState.auditLogs.filter((entry) => !currentAuditIds.has(entry.id)),
   ]
-  const authorizationError = validateStateMutation(user.role, currentState, state)
+  const validationError = validateFarmState(mergedState)
+  if (validationError) {
+    const error = new Error(validationError)
+    error.status = 400
+    throw error
+  }
+  const authorizationError = validateStateMutation(user.role, currentState, mergedState)
   if (authorizationError) {
     const error = new Error(authorizationError)
     error.status = 403
@@ -293,9 +307,9 @@ async function writeFarmState(connection, state, user) {
     `UPDATE farm_state
      SET revision = ?, state_json = ?, updated_by = ?
      WHERE state_id = 'main'`,
-    [revision, JSON.stringify(state), user.id],
+    [revision, JSON.stringify(mergedState), user.id],
   )
-  await syncFarmStateTables(connection, state)
+  await syncFarmStateTables(connection, mergedState)
 }
 
 export default router

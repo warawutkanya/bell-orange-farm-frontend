@@ -289,6 +289,76 @@ export function createFarmStateView(data, role) {
   return view
 }
 
+export function prepareFarmStateMutation(role, currentState, submittedState) {
+  if (role === 'admin') {
+    return structuredClone(submittedState)
+  }
+
+  const allowed = editableCollections[role]
+  if (!allowed) {
+    throw httpError(403, 'ไม่พบสิทธิ์ของ role นี้')
+  }
+
+  const next = structuredClone(submittedState)
+  const visibleState = createFarmStateView(currentState, role)
+  for (const collection of stateCollections) {
+    if (collection === 'auditLogs') continue
+
+    if (!allowed.has(collection)) {
+      if (
+        Object.hasOwn(submittedState, collection) &&
+        safeJson(submittedState[collection]) !== safeJson(visibleState[collection]) &&
+        safeJson(submittedState[collection]) !== safeJson(currentState[collection])
+      ) {
+        throw httpError(403, 'role นี้ไม่มีสิทธิ์แก้ไขข้อมูลที่ส่งมา')
+      }
+      next[collection] = structuredClone(currentState[collection])
+      continue
+    }
+
+    if (
+      safeJson(visibleState[collection]) !== safeJson(currentState[collection]) &&
+      Array.isArray(currentState[collection]) &&
+      Array.isArray(submittedState[collection])
+    ) {
+      const currentIds = new Set(currentState[collection].map((entry) => entry.id))
+      const additions = submittedState[collection].filter((entry) => !currentIds.has(entry.id))
+      if (
+        safeJson(submittedState[collection]) !== safeJson(currentState[collection]) &&
+        additions.length !== submittedState[collection].length
+      ) {
+        throw httpError(403, 'role นี้ไม่มีสิทธิ์แก้ไขข้อมูลที่ส่งมา')
+      }
+      next[collection] = safeJson(submittedState[collection]) === safeJson(currentState[collection])
+        ? structuredClone(currentState[collection])
+        : [...structuredClone(currentState[collection]), ...structuredClone(additions)]
+    }
+  }
+
+  if (!allowed.has('auditLogs')) {
+    next.auditLogs = structuredClone(currentState.auditLogs)
+  } else {
+    const currentLogs = Array.isArray(currentState.auditLogs) ? currentState.auditLogs : []
+    const submittedLogs = Array.isArray(submittedState.auditLogs) ? submittedState.auditLogs : []
+    const currentIds = new Set(currentLogs.map((entry) => entry.id))
+    const visibleIds = new Set(visibleState.auditLogs.map((entry) => entry.id))
+    const submittedExisting = submittedLogs.filter((entry) => currentIds.has(entry.id))
+    const isUnchangedFullSnapshot = safeJson(submittedExisting) === safeJson(currentLogs)
+    if (!isUnchangedFullSnapshot && (
+        submittedExisting.some((entry) => !visibleIds.has(entry.id)) ||
+        safeJson(submittedExisting) !== safeJson(visibleState.auditLogs)
+    )) {
+      throw httpError(403, 'แก้ไขหรือลบประวัติ Audit ได้เฉพาะผู้ดูแลระบบ')
+    }
+    next.auditLogs = [
+      ...structuredClone(currentLogs),
+      ...structuredClone(submittedLogs.filter((entry) => !currentIds.has(entry.id))),
+    ]
+  }
+
+  return next
+}
+
 export function validateStateMutation(role, oldState, newState) {
   if (safeJson(oldState.users) !== safeJson(newState.users)) {
     return 'จัดการบัญชีผู้ใช้ได้ผ่าน API ผู้ใช้เท่านั้น'
@@ -501,19 +571,24 @@ export function createFarmStateController(pool, events) {
         if (request.body.revision !== currentRevision) {
           throw httpError(409, 'ข้อมูลถูกแก้ไขจากเครื่องอื่นแล้ว กรุณาโหลดข้อมูลล่าสุดก่อนบันทึก')
         }
-        const authorizationError = validateStateMutation(
+        const updatedStateCandidate = prepareFarmStateMutation(
           request.user.role,
           currentState,
           request.body.data,
+        )
+        const authorizationError = validateStateMutation(
+          request.user.role,
+          currentState,
+          updatedStateCandidate,
         )
         if (authorizationError) {
           throw httpError(403, authorizationError)
         }
 
-        changedCollections = stateCollections.filter(
-          (collection) => safeJson(currentState[collection]) !== safeJson(request.body.data[collection]),
+        changedCollections = stateCollections.filter((collection) =>
+          safeJson(currentState[collection]) !== safeJson(updatedStateCandidate[collection]),
         )
-        updatedState = request.body.data
+        updatedState = updatedStateCandidate
         updatedRevision = currentRevision + 1
         await connection.execute(
           `UPDATE farm_state

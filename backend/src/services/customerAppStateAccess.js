@@ -1,4 +1,15 @@
-const adminOnlyCollections = ['outboundLogs', 'apManualRecords', 'expectedHarvestBatches']
+const adminOnlyCollections = [
+  'outboundLogs',
+  'apManualRecords',
+  'expectedHarvestBatches',
+  'receivingSources',
+]
+const operationalSettings = [
+  'brandName',
+  'autoAllocatePreOrders',
+  'lastOrderSeqNo',
+  'seedArchiveCleared',
+]
 
 function clone(value) {
   return structuredClone(value)
@@ -30,6 +41,12 @@ export function createCustomerAppStateView(data, role, users) {
     for (const collection of adminOnlyCollections) {
       view[collection] = []
     }
+    view.realtimeConfig = {}
+    view.systemSettings = Object.fromEntries(
+      operationalSettings
+        .filter((setting) => Object.hasOwn(view.systemSettings || {}, setting))
+        .map((setting) => [setting, view.systemSettings[setting]]),
+    )
     view.auditLogs = (Array.isArray(view.auditLogs) ? view.auditLogs : [])
       .filter((entry) => canReadAuditLog(role, entry))
   }
@@ -48,6 +65,13 @@ export function prepareCustomerAppStateWrite(previousData, nextData, role, users
   if (role !== 'admin') {
     for (const collection of adminOnlyCollections) {
       next[collection] = clone(previous[collection] ?? [])
+    }
+    for (const field of ['realtimeConfig', 'systemSettings']) {
+      if (field in previous) {
+        next[field] = clone(previous[field])
+      } else {
+        delete next[field]
+      }
     }
 
     const previousLogs = Array.isArray(previous.auditLogs) ? previous.auditLogs : []

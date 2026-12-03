@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   createFarmStateView,
+  prepareFarmStateMutation,
   validateFarmState,
   validateStateMutation,
 } from '../src/controllers/farmStateController.js'
@@ -65,6 +66,58 @@ test('filters ERP snapshot reads by role while retaining staff transfer history'
     { id: 'AUD-1', type: 'audit' },
     { id: 'AUD-2', type: 'transfer' },
   ])
+})
+
+test('preserves filtered collections when non-admin roles submit state updates', () => {
+  const currentState = createState()
+  currentState.products = [{ id: 'PRODUCT-1' }]
+  currentState.payables = [{ id: 'AP-1' }]
+  currentState.transfers = [{ id: 'TR-1' }]
+  currentState.auditLogs = [
+    { id: 'AUD-1', type: 'audit' },
+    { id: 'AUD-2', type: 'transfer' },
+  ]
+
+  const staffSubmission = createFarmStateView(currentState, 'staff')
+  staffSubmission.orders.push({
+    id: 'ORD-1',
+    customerId: 'CUS-1',
+    status: 'packing',
+    paymentMethod: 'cash',
+    paymentStatus: 'paid',
+    stockReservation: { lotAllocations: [], boxAllocations: [] },
+  })
+  staffSubmission.auditLogs.push({ id: 'AUD-3', type: 'transfer' })
+
+  const mergedStaffState = prepareFarmStateMutation('staff', currentState, staffSubmission)
+  assert.deepEqual(mergedStaffState.products, currentState.products)
+  assert.deepEqual(mergedStaffState.payables, currentState.payables)
+  assert.deepEqual(mergedStaffState.auditLogs, [
+    ...currentState.auditLogs,
+    { id: 'AUD-3', type: 'transfer' },
+  ])
+  assert.equal(validateStateMutation('staff', currentState, mergedStaffState), null)
+
+  const orderTakerSubmission = createFarmStateView(currentState, 'order_taker')
+  const mergedOrderTakerState = prepareFarmStateMutation(
+    'order_taker',
+    currentState,
+    orderTakerSubmission,
+  )
+  assert.deepEqual(mergedOrderTakerState.transfers, currentState.transfers)
+  assert.deepEqual(mergedOrderTakerState.auditLogs, currentState.auditLogs)
+  assert.deepEqual(mergedOrderTakerState.products, currentState.products)
+})
+
+test('rejects attempts to modify collections hidden from non-admin roles', () => {
+  const currentState = createState()
+  const submission = createFarmStateView(currentState, 'order_taker')
+  submission.products = [{ id: 'INJECTED-PRODUCT' }]
+
+  assert.throws(
+    () => prepareFarmStateMutation('order_taker', currentState, submission),
+    (error) => error.status === 403,
+  )
 })
 
 test('requires a complete frontend state and rejects password material', () => {

@@ -15,6 +15,20 @@ function createState() {
     outboundLogs: [{ id: 'OUT-1', amount: 1200 }],
     apManualRecords: [{ id: 'AP-1', amount: 800 }],
     expectedHarvestBatches: [{ id: 'FORECAST-1' }],
+    receivingSources: [{ id: 'SOURCE-1', name: 'admin-only source' }],
+    realtimeConfig: {
+      firebaseUrl: 'https://private-staging.example.invalid',
+      roomId: 'private-room',
+      autoChime: true,
+    },
+    systemSettings: {
+      brandName: 'Orange Farm',
+      autoAllocatePreOrders: true,
+      lastOrderSeqNo: 25,
+      seedArchiveCleared: true,
+      apArAlertDays: 12,
+      privateSetting: 'sensitive-value',
+    },
     auditLogs: [
       { id: 'AUD-1', type: 'audit', details: 'admin-only' },
       { id: 'AUD-2', type: 'transfer', details: 'staff transfer history' },
@@ -43,8 +57,18 @@ test('redacts legacy credentials and admin-only collections for non-admin reader
     assert.deepEqual(view.outboundLogs, [])
     assert.deepEqual(view.apManualRecords, [])
     assert.deepEqual(view.expectedHarvestBatches, [])
+    assert.deepEqual(view.receivingSources, [])
+    assert.deepEqual(view.realtimeConfig, {})
+    assert.deepEqual(view.systemSettings, {
+      brandName: 'Orange Farm',
+      autoAllocatePreOrders: true,
+      lastOrderSeqNo: 25,
+      seedArchiveCleared: true,
+    })
     assert.deepEqual(view.orders, state.orders)
   }
+  assert.ok(!JSON.stringify(orderTakerView).includes('private-staging.example.invalid'))
+  assert.ok(!JSON.stringify(orderTakerView).includes('sensitive-value'))
   assert.equal(state.usersDatabase[0].password, 'legacy-secret')
 })
 
@@ -54,6 +78,9 @@ test('keeps admin data on write while accepting staff transfer history additions
   staffView.outboundLogs = [{ id: 'INJECTED-OUTBOUND' }]
   staffView.apManualRecords = [{ id: 'INJECTED-AP' }]
   staffView.expectedHarvestBatches = [{ id: 'INJECTED-FORECAST' }]
+  staffView.receivingSources = [{ id: 'INJECTED-SOURCE' }]
+  staffView.realtimeConfig = { firebaseUrl: 'https://attacker.example.invalid' }
+  staffView.systemSettings = { brandName: 'Attacker farm', apArAlertDays: 999 }
   staffView.usersDatabase = [{ username: 'attacker', password: 'fake-secret', role: 'admin' }]
   staffView.auditLogs.unshift({ id: 'AUD-3', type: 'transfer', details: 'new transfer' })
 
@@ -61,6 +88,9 @@ test('keeps admin data on write while accepting staff transfer history additions
   assert.deepEqual(prepared.next.outboundLogs, previous.outboundLogs)
   assert.deepEqual(prepared.next.apManualRecords, previous.apManualRecords)
   assert.deepEqual(prepared.next.expectedHarvestBatches, previous.expectedHarvestBatches)
+  assert.deepEqual(prepared.next.receivingSources, previous.receivingSources)
+  assert.deepEqual(prepared.next.realtimeConfig, previous.realtimeConfig)
+  assert.deepEqual(prepared.next.systemSettings, previous.systemSettings)
   assert.deepEqual(prepared.next.auditLogs, [
     ...previous.auditLogs,
     { id: 'AUD-3', type: 'transfer', details: 'new transfer' },

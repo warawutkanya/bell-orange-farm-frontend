@@ -112,3 +112,12 @@ See [DATABASE_FLOWCHART.md](./DATABASE_FLOWCHART.md) for the relational model,
 state synchronization boundary, and order-to-finance flow. Configure TiDB
 credentials only in `backend/.env` or the backend deployment environment; never
 put database secrets in Vite variables or commit them to Git.
+
+For the Thai role-by-role user guide, screen workflows, TiDB table glossary,
+flowcharts, and read-only SQL checks, see [USER_GUIDE_TH.md](./USER_GUIDE_TH.md)
+and the printable [PDF user guide](./docs/orange-farm-user-guide-th.pdf).
+
+For the full system test plan, role-based UI CRUD checks, safe staging-only SQL
+example, and read-only verification queries for all 25 TiDB tables, see
+[USER_TEST_GUIDE_TH.md](./USER_TEST_GUIDE_TH.md) and the printable
+[system test PDF](./docs/orange-farm-system-test-guide-th.pdf).
