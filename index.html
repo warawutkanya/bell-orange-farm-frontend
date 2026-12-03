@@ -31465,7 +31465,9 @@
       const dayAfterStr = getFutureDate(2);
       const d = o.deliveryDate || todayStr;
 
-      if (currentOrderScreenDateMode === 'today') {
+      if (currentOrderScreenDateMode === 'all') {
+        return true;
+      } else if (currentOrderScreenDateMode === 'today') {
         return d === todayStr;
       } else if (currentOrderScreenDateMode === 'tomorrow') {
         return d === tomorrowStr;
@@ -31483,6 +31485,7 @@
       const todayStr = getFutureDate(0);
       const tomorrowStr = getFutureDate(1);
       const dayAfterStr = getFutureDate(2);
+      if (currentOrderScreenDateMode === 'all') return 'ทุกวัน (รวมย้อนหลังและล่วงหน้า)';
       if (currentOrderScreenDateMode === 'today') return `วันนี้ (${formatThaiDate(todayStr)})`;
       if (currentOrderScreenDateMode === 'tomorrow') return `พรุ่งนี้ (${formatThaiDate(tomorrowStr)})`;
       if (currentOrderScreenDateMode === 'day_after') return `มะรืน (${formatThaiDate(dayAfterStr)})`;
@@ -60400,6 +60403,7 @@
       const todayStr = getFutureDate(0);
       const tomorrowStr = getFutureDate(1);
       const dayAfterStr = getFutureDate(2);
+      if (currentOrderScreenDateMode === 'all') return 'ทุกวัน (รวมย้อนหลังและล่วงหน้า)';
       if (currentOrderScreenDateMode === 'today') return `วันนี้ (${formatThaiDate(todayStr)})`;
       if (currentOrderScreenDateMode === 'tomorrow') return `พรุ่งนี้ (${formatThaiDate(tomorrowStr)})`;
       if (currentOrderScreenDateMode === 'day_after') return `มะรืน (${formatThaiDate(dayAfterStr)})`;
@@ -60417,7 +60421,10 @@
     setOrderScreenDateMode = function(mode, customDateStr = '', allowAnyDate = true) {
       const todayStr = getFutureDate(0);
       const tomorrowStr = getFutureDate(1);
-      if (mode === 'today') {
+      if (mode === 'all') {
+        currentOrderScreenDateMode = 'all';
+        customSelectedFutureDate = '';
+      } else if (mode === 'today') {
         currentOrderScreenDateMode = 'today';
         customSelectedFutureDate = '';
       } else if (mode === 'tomorrow') {
@@ -60481,6 +60488,7 @@
       const cntToday = (orders || []).filter(o => (o.deliveryDate || todayStr) === todayStr).length;
       const cntTomorrow = (orders || []).filter(o => o.deliveryDate === tomorrowStr).length;
       const cntUpcomingAll = (orders || []).filter(o => (o.deliveryDate || '') > todayStr).length;
+      const cntAll = (orders || []).length;
 
       const activeTabCls = 'bg-amber-500 text-slate-950 border border-amber-200 font-black shadow-md ring-2 ring-amber-300/60';
       const inactiveTodayCls = 'bg-slate-900 hover:bg-amber-500/20 text-slate-200 border border-slate-700 font-semibold';
@@ -60490,10 +60498,15 @@
       const todayBtnCls = currentOrderScreenDateMode === 'today' ? activeTabCls : inactiveTodayCls;
       const tomorrowBtnCls = currentOrderScreenDateMode === 'tomorrow' ? activeTabCls : inactiveTomorrowCls;
       const upcomingAllBtnCls = currentOrderScreenDateMode === 'upcoming_all' ? activeTabCls : inactiveUpcomingCls;
+      const allBtnCls = currentOrderScreenDateMode === 'all' ? activeTabCls : inactiveUpcomingCls;
 
       const showUpcomingAllBtn = cntUpcomingAll > 0 || currentOrderScreenDateMode === 'upcoming_all';
 
       const html = `
+        <button type="button" data-order-date-tab="all" onclick="setOrderScreenDateMode('all')" class="px-2.5 py-0.5 rounded-lg text-[10px] flex items-center gap-1 transition-all ${allBtnCls}">
+          <span>📋 ทุกวัน</span>
+          <span class="px-1 rounded text-[9px] font-mono bg-slate-950 text-white">${cntAll}</span>
+        </button>
         <button type="button" data-order-date-tab="today" onclick="setOrderScreenDateMode('today')" class="px-2.5 py-0.5 rounded-lg text-[10px] flex items-center gap-1 transition-all ${todayBtnCls}">
           <span>📍 วันนี้</span>
           <span class="px-1 rounded text-[9px] font-mono bg-slate-950 text-white">${cntToday}</span>

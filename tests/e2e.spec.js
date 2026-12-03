@@ -21,7 +21,7 @@ const displayNames = {
   staff: 'Staff Display',
 }
 
-async function mockBackend(page, { delaySession = false } = {}) {
+async function mockBackend(page, { delaySession = false, customerState = {} } = {}) {
   const savedSnapshots = []
   let revision = 1
 
@@ -103,7 +103,7 @@ async function mockBackend(page, { delaySession = false } = {}) {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ revision, data: {} }),
+        body: JSON.stringify({ revision, data: customerState }),
       })
       return
     }
@@ -139,6 +139,47 @@ async function logout(page) {
 }
 
 test.describe('Orange Farm active HTML app E2E', () => {
+  test('shows past and future orders when the all-dates filter is selected', async ({ page }) => {
+    const dateAtOffset = (offset) => {
+      const date = new Date()
+      date.setDate(date.getDate() + offset)
+      return [
+        date.getFullYear(),
+        String(date.getMonth() + 1).padStart(2, '0'),
+        String(date.getDate()).padStart(2, '0'),
+      ].join('-')
+    }
+
+    await mockBackend(page, {
+      customerState: {
+        orders: [-3, 0, 1].map((offset, index) => ({
+          id: `E2E-DATE-${offset}`,
+          orderNo: `ORD-E2E-${offset}`,
+          queueNo: index + 1,
+          channel: 'general',
+          orderTaker: 'admin',
+          customerName: `Date Filter Order ${offset}`,
+          phone: '-',
+          deliveryDate: dateAtOffset(offset),
+          items: [],
+          status: 'packing',
+        })),
+      },
+    })
+    await page.goto('/')
+    await login(page, 'admin')
+    await page.evaluate(() => window.switchView('admin'))
+
+    const rows = page.locator('#admin-orders-table-body tr')
+    await expect(rows).toHaveCount(1)
+    await expect(rows.first()).toContainText('Date Filter Order 0')
+
+    await page.locator('#admin-upcoming-date-tabs [data-order-date-tab="all"]').click()
+    await expect(rows).toHaveCount(3)
+    await expect(rows.nth(0)).toContainText('ORD-E2E--3')
+    await expect(rows.nth(2)).toContainText('ORD-E2E-1')
+  })
+
   test('removes chat auto-fill and attributes orders to the logged-in username', async ({ page }) => {
     await mockBackend(page)
     await page.goto('/')

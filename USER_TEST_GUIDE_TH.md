@@ -111,7 +111,7 @@ npm --prefix backend test
 
 - `lint` ตรวจรูปแบบและกฎโค้ด; `build` ตรวจ production bundle
 - Frontend unit tests และ Backend tests ใช้ Node test runner
-- Playwright E2E ปรับให้ทดสอบหน้าเว็บ HTML จริงที่ `index.html`; ผลล่าสุดผ่านครบ 6 tests: session timeout/login, รหัสผ่านผิด/Logout, Admin เปิดครบ 19 views, Order taker เพิ่มลูกค้าและส่ง snapshot, Staff/Order taker ถูกจำกัดหน้าใน UI, และยืนยันว่าไม่มีฟังก์ชันวางแชท โดยเก็บ username ผู้สร้างแต่แสดง `display_name` ในช่องผู้รับบิล
+- Playwright E2E ปรับให้ทดสอบหน้าเว็บ HTML จริงที่ `index.html`; ผลล่าสุดผ่านครบ 7 tests: session timeout/login, รหัสผ่านผิด/Logout, Admin เปิดครบ 19 views, Order taker เพิ่มลูกค้าและส่ง snapshot, Staff/Order taker ถูกจำกัดหน้าใน UI, ตัวกรองทุกวันแสดงบิลย้อนหลัง/วันนี้/ล่วงหน้า, และยืนยันว่าไม่มีฟังก์ชันวางแชท โดยเก็บ username ผู้สร้างแต่แสดง `display_name` ในช่องผู้รับบิล
 - **E2E ใช้ mock `/api/auth/*` และ `/api/customer-state` ในหน่วยความจำ** ไม่ได้เขียนลง Render หรือ TiDB จริง; ยืนยัน flow บนหน้าเว็บและ request shape เท่านั้น ไม่ใช่หลักฐาน production persistence
 - การยืนยัน TiDB จริงต้องทำ manual smoke test ในหัวข้อ 4.1 แล้วตรวจ SQL ในหัวข้อ 6
 
@@ -259,7 +259,7 @@ npm --prefix backend test
 
 ก่อน cleanup ค่า `farm_state.revision`/จำนวน Audit เพิ่มจาก 37/64 เป็น 54/81; หลัง cleanup เป็น 61/88 เนื่องจาก cleanup เองสร้าง revision และ Audit เพิ่ม รายการทดสอบทางธุรกิจที่ถอดออกได้ (claim, transfer, payable, refund, forecast, order และ channel) ไม่เหลือหลังตรวจ ส่วนบัญชี QA ถูกปิดใช้งานและคงแถวไว้ และ Audit trail คงอยู่โดยตั้งใจ
 
-Playwright E2E ล่าสุดผ่านครบ 6/6 บน UI HTML ปัจจุบัน ไม่มี test ถูก skip; ครอบคลุม Role/navigation, Login/Logout, timeout, การเพิ่มลูกค้าพร้อมตรวจ snapshot request ที่ mock ไว้ และการใช้ username ผู้สร้างบิลพร้อมแสดง `display_name` รวมถึงไม่มีฟังก์ชันวางแชท อย่างไรก็ตาม E2E นี้ยังไม่คลิกทดสอบ CRUD จริงครบทุกโมดูล และไม่เชื่อม TiDB; ให้ใช้ผล API/TiDB ในตาราง 4.9 แยกจากผล Browser E2E
+Playwright E2E ล่าสุดผ่านครบ 7/7 บน UI HTML ปัจจุบัน ไม่มี test ถูก skip; ครอบคลุม Role/navigation, Login/Logout, timeout, การเพิ่มลูกค้าพร้อมตรวจ snapshot request ที่ mock ไว้, ตัวกรองวันส่งที่แสดงบิลย้อนหลัง/วันนี้/ล่วงหน้าเมื่อเลือก “ทุกวัน”, และการใช้ username ผู้สร้างบิลพร้อมแสดง `display_name` รวมถึงไม่มีฟังก์ชันวางแชท อย่างไรก็ตาม E2E นี้ยังไม่คลิกทดสอบ CRUD จริงครบทุกโมดูล และไม่เชื่อม TiDB; ให้ใช้ผล API/TiDB ในตาราง 4.9 แยกจากผล Browser E2E
 
 ## 5. CRUD ของข้อมูลทั้ง 27 ตาราง
 
