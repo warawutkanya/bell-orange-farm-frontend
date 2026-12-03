@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
+  createFarmStateView,
   validateFarmState,
   validateStateMutation,
 } from '../src/controllers/farmStateController.js'
@@ -36,6 +37,35 @@ function createState() {
     customers: [],
   }
 }
+
+test('filters ERP snapshot reads by role while retaining staff transfer history', () => {
+  const state = createState()
+  state.payables = [{ id: 'AP-1' }]
+  state.refundHistory = [{ id: 'REF-1' }]
+  state.transfers = [{ id: 'TR-1' }]
+  state.auditLogs = [
+    { id: 'AUD-1', type: 'audit' },
+    { id: 'AUD-2', type: 'transfer' },
+  ]
+
+  const orderTakerView = createFarmStateView(state, 'order_taker')
+  const staffView = createFarmStateView(state, 'staff')
+  const adminView = createFarmStateView(state, 'admin')
+
+  assert.deepEqual(orderTakerView.payables, [])
+  assert.deepEqual(orderTakerView.refundHistory, [])
+  assert.deepEqual(orderTakerView.transfers, [])
+  assert.deepEqual(orderTakerView.auditLogs, [])
+  assert.deepEqual(staffView.payables, [])
+  assert.deepEqual(staffView.transfers, state.transfers)
+  assert.deepEqual(staffView.auditLogs, [{ id: 'AUD-2', type: 'transfer' }])
+  assert.deepEqual(adminView.payables, state.payables)
+  assert.deepEqual(adminView.auditLogs, state.auditLogs)
+  assert.deepEqual(state.auditLogs, [
+    { id: 'AUD-1', type: 'audit' },
+    { id: 'AUD-2', type: 'transfer' },
+  ])
+})
 
 test('requires a complete frontend state and rejects password material', () => {
   const state = createState()

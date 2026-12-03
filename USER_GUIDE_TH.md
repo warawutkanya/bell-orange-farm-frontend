@@ -23,8 +23,8 @@
 
 | การตรวจ | ผล | ขอบเขตที่ยืนยัน |
 |---|---|---|
-| Node unit tests (`node --test`) | ผ่าน 53/53 | รวม unit tests ฝั่ง frontend และ backend |
-| Backend tests (`npm --prefix backend test`) | ผ่าน 27/27 (เป็นส่วนหนึ่งของ 53 ข้อด้านบน) | Auth, validation, projection, stock ledger, cash-basis และสิทธิ์ โดยใช้ test doubles |
+| Node unit tests (`node --test`) | ผ่าน 59/59 | รวม unit tests ฝั่ง frontend และ backend |
+| Backend tests (`npm --prefix backend test`) | ผ่าน 33/33 (เป็นส่วนหนึ่งของ 59 ข้อด้านบน) | Auth, validation, projection, stock ledger, cash-basis และสิทธิ์ โดยใช้ test doubles |
 | Playwright E2E | ผ่าน 8/8, ไม่มี skip | Login/Logout/timeout, Role/navigation, ลูกค้ากับ mock API, filter วัน, attribution ผู้สร้าง และบอร์ดข้อมูลหนาแน่น |
 | Lint / production build | ผ่าน | ESLint และ Vite build ในเครื่อง |
 | Production health | Vercel และ Render ตอบ HTTP 200 | Backend รายงาน `status: ok`; Health ตรวจ `SELECT 1` กับฐานข้อมูลเท่านั้น |
@@ -84,7 +84,7 @@
 
 ผลตรวจหน้าเว็บจริงด้วยบัญชีทั้ง 3 Role เมื่อ 1 ธันวาคม 2026: Admin เห็นหมวดสินค้า/การเงิน/ระบบและฟังก์ชันคลัง, Order taker เห็นทะเบียนลูกค้าแต่ไม่เห็นสินค้า/การเงิน/ตั้งค่า/โยก, Staff เห็นโยกแต่ไม่เห็นทะเบียนลูกค้า/สินค้า/การเงิน/ตั้งค่า และไม่มีปุ่มรับล็อต/ส่งออก/Audit
 
-**ข้อจำกัดสิทธิ์ข้อมูล API:** ทุก Role ที่ Login ได้เรียก `GET /api/customer-state` และ `GET /api/state` ได้ โดย API ส่ง snapshot ข้อมูลระบบทั้งชุดให้หน้าเว็บ รวมถึง `GET /api/customers` ที่ไม่ได้จำกัดตามหน้าเมนู ผลนี้ยืนยันว่าเมนูถูกซ่อนจริง แต่ Backend ยังไม่ได้แยกข้อมูลที่อ่านได้ตาม Role ห้ามใช้การซ่อนเมนูเป็นมาตรการปกปิดข้อมูล
+**ขอบเขตการอ่านข้อมูล API:** Backend กรองข้อมูล Admin-only ใน `GET /api/customer-state` และ `GET /api/state`; Staff เห็นประวัติการโยกที่จำเป็นต่อการทำงาน แต่ไม่เห็นข้อมูลการเงิน/ตั้งค่าระบบ และ `GET /api/customers` จำกัดไว้ที่ Admin กับ Order taker. Snapshot หลักยังมีข้อมูลลูกค้าสำหรับสร้างออเดอร์ให้ทุก Role จึงไม่ควรถือว่าข้อมูลติดต่อลูกค้าถูกปกปิดจาก Staff
 
 | การกระทำ | สิทธิ์ |
 |---|---|
@@ -195,7 +195,7 @@
 - API ผู้ใช้ Admin-only: `GET/POST /api/users`, `PATCH/DELETE /api/users/:id`; `DELETE` ปิดบัญชี (`active=0`) ไม่ได้ลบแถว
 - Real-time: WebSocket `/api/events` ต้องมี session ที่ใช้ได้; Health: `GET /api/health` ตรวจการเชื่อมต่อ DB ด้วย `SELECT 1`
 
-การอ่าน snapshot ปัจจุบันเปิดให้ทุก Role ที่ Login ได้ จึงอาจเห็นข้อมูลเกินหน้าที่ผ่าน API แม้เมนู UI จะซ่อนอยู่; ส่วนการเขียนผ่าน API โมดูลยังตรวจสิทธิ์ตาม Role ผู้ใช้งานไม่ควรยิง API หรือเขียน SQL เพื่อแก้ข้อมูลโดยตรง
+API สำหรับอ่าน snapshot และสมุดลูกค้ากรองตาม Role ตามขอบเขตข้างต้น; การเขียนผ่าน API โมดูลยังตรวจสิทธิ์ตาม Role. การตั้งค่าบัญชีผู้ใช้ต้องทำผ่าน API ผู้ใช้ซึ่ง Admin-only และ snapshot จะไม่ส่งหรือเก็บรหัสผ่านใน `usersDatabase`
 
 ## 6. พจนานุกรมตาราง TiDB
 

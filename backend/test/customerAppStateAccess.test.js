@@ -1,0 +1,118 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {
+  createCustomerAppStateView,
+  prepareCustomerAppStateWrite,
+} from '../src/services/customerAppStateAccess.js'
+
+function createState() {
+  return {
+    usersDatabase: [
+      { username: 'admin', password: 'legacy-secret', name: 'Owner', role: 'admin' },
+      { username: 'staff', password: 'legacy-secret', name: 'Staff', role: 'staff' },
+    ],
+    orders: [{ id: 'ORD-1' }],
+    outboundLogs: [{ id: 'OUT-1', amount: 1200 }],
+    apManualRecords: [{ id: 'AP-1', amount: 800 }],
+    expectedHarvestBatches: [{ id: 'FORECAST-1' }],
+    auditLogs: [
+      { id: 'AUD-1', type: 'audit', details: 'admin-only' },
+      { id: 'AUD-2', type: 'transfer', details: 'staff transfer history' },
+    ],
+  }
+}
+
+const dbUsers = [
+  { username: 'admin', display_name: 'Owner', role: 'admin' },
+  { username: 'staff', display_name: 'Staff', role: 'staff' },
+]
+
+test('redacts legacy credentials and admin-only collections for non-admin readers', () => {
+  const state = createState()
+  const orderTakerView = createCustomerAppStateView(state, 'order_taker', dbUsers)
+  const staffView = createCustomerAppStateView(state, 'staff', dbUsers)
+
+  assert.deepEqual(orderTakerView.usersDatabase, [
+    { username: 'admin', name: 'Owner', role: 'admin' },
+    { username: 'staff', name: 'Staff', role: 'staff' },
+  ])
+  assert.ok(!JSON.stringify(orderTakerView).includes('legacy-secret'))
+  assert.deepEqual(orderTakerView.auditLogs, [])
+  assert.deepEqual(staffView.auditLogs, [{ id: 'AUD-2', type: 'transfer', details: 'staff transfer history' }])
+  for (const view of [orderTakerView, staffView]) {
+    assert.deepEqual(view.outboundLogs, [])
+    assert.deepEqual(view.apManualRecords, [])
+    assert.deepEqual(view.expectedHarvestBatches, [])
+    assert.deepEqual(view.orders, state.orders)
+  }
+  assert.equal(state.usersDatabase[0].password, 'legacy-secret')
+})
+
+test('keeps admin data on write while accepting staff transfer history additions', () => {
+  const previous = createState()
+  const staffView = createCustomerAppStateView(previous, 'staff', dbUsers)
+  staffView.outboundLogs = [{ id: 'INJECTED-OUTBOUND' }]
+  staffView.apManualRecords = [{ id: 'INJECTED-AP' }]
+  staffView.expectedHarvestBatches = [{ id: 'INJECTED-FORECAST' }]
+  staffView.usersDatabase = [{ username: 'attacker', password: 'fake-secret', role: 'admin' }]
+  staffView.auditLogs.unshift({ id: 'AUD-3', type: 'transfer', details: 'new transfer' })
+
+  const prepared = prepareCustomerAppStateWrite(previous, staffView, 'staff', dbUsers)
+  assert.deepEqual(prepared.next.outboundLogs, previous.outboundLogs)
+  assert.deepEqual(prepared.next.apManualRecords, previous.apManualRecords)
+  assert.deepEqual(prepared.next.expectedHarvestBatches, previous.expectedHarvestBatches)
+  assert.deepEqual(prepared.next.auditLogs, [
+    ...previous.auditLogs,
+    { id: 'AUD-3', type: 'transfer', details: 'new transfer' },
+  ])
+  assert.deepEqual(prepared.next.usersDatabase, [
+    { username: 'admin', name: 'Owner', role: 'admin' },
+    { username: 'staff', name: 'Staff', role: 'staff' },
+  ])
+  assert.ok(!JSON.stringify(prepared.next).includes('fake-secret'))
+})
+
+test('rejects edits to existing visible transfer logs and attempts to append hidden audit records', () => {
+  const previous = createState()
+  const staffView = createCustomerAppStateView(previous, 'staff', dbUsers)
+  staffView.auditLogs[0].details = 'tampered'
+  assert.throws(
+    () => prepareCustomerAppStateWrite(previous, staffView, 'staff', dbUsers),
+    (error) => error.status === 403,
+  )
+
+  const orderTakerView = createCustomerAppStateView(previous, 'order_taker', dbUsers)
+  orderTakerView.auditLogs.push(previous.auditLogs[0])
+  assert.throws(
+    () => prepareCustomerAppStateWrite(previous, orderTakerView, 'order_taker', dbUsers),
+    (error) => error.status === 403,
+  )
+
+  orderTakerView.auditLogs = [{ id: 'TRF-FORGED', type: 'transfer' }]
+  assert.throws(
+    () => prepareCustomerAppStateWrite(previous, orderTakerView, 'order_taker', dbUsers),
+    (error) => error.status === 403,
+  )
+})
+
+test('does not expose credential fields even to admins', () => {
+  const view = createCustomerAppStateView(createState(), 'admin', dbUsers)
+  assert.deepEqual(view.usersDatabase, [
+    { username: 'admin', name: 'Owner', role: 'admin' },
+    { username: 'staff', name: 'Staff', role: 'staff' },
+  ])
+  assert.ok(!JSON.stringify(view).includes('legacy-secret'))
+  assert.equal(view.apManualRecords[0].amount, 800)
+})
+
+test('prepares an initial snapshot without trusting submitted account records', () => {
+  const initial = createState()
+  const prepared = prepareCustomerAppStateWrite(null, initial, 'admin', dbUsers)
+
+  assert.deepEqual(prepared.next.usersDatabase, [
+    { username: 'admin', name: 'Owner', role: 'admin' },
+    { username: 'staff', name: 'Staff', role: 'staff' },
+  ])
+  assert.deepEqual(prepared.next.orders, initial.orders)
+  assert.deepEqual(prepared.previous.usersDatabase, prepared.next.usersDatabase)
+})

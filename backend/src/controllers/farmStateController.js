@@ -48,6 +48,19 @@ const editableCollections = {
     'customers',
   ]),
 }
+const adminOnlyCollections = [
+  'receivingRecords',
+  'outboundRecords',
+  'basketMovements',
+  'refundHistory',
+  'payables',
+  'salesChannels',
+  'products',
+  'masterData',
+  'stockThresholds',
+  'harvestForecasts',
+  'users',
+]
 
 function httpError(status, message) {
   const error = new Error(message)
@@ -258,6 +271,24 @@ export function validateFarmState(data) {
   return null
 }
 
+export function createFarmStateView(data, role) {
+  const view = structuredClone(data)
+  if (role === 'admin') {
+    return view
+  }
+
+  for (const collection of adminOnlyCollections) {
+    view[collection] = Array.isArray(view[collection]) ? [] : {}
+  }
+  if (role !== 'staff') {
+    view.transfers = []
+  }
+  view.auditLogs = role === 'staff'
+    ? view.auditLogs.filter((entry) => entry.type === 'transfer')
+    : []
+  return view
+}
+
 export function validateStateMutation(role, oldState, newState) {
   if (safeJson(oldState.users) !== safeJson(newState.users)) {
     return 'จัดการบัญชีผู้ใช้ได้ผ่าน API ผู้ใช้เท่านั้น'
@@ -420,9 +451,13 @@ export async function getFarmStateSnapshot(pool) {
 
 export function createFarmStateController(pool, events) {
   return {
-    getState: async (_request, response, next) => {
+    getState: async (request, response, next) => {
       try {
-        return response.status(200).json(await getFarmStateSnapshot(pool))
+        const snapshot = await getFarmStateSnapshot(pool)
+        return response.status(200).json({
+          ...snapshot,
+          data: createFarmStateView(snapshot.data, request.user.role),
+        })
       } catch (error) {
         return next(error)
       }
@@ -512,7 +547,10 @@ export function createFarmStateController(pool, events) {
       }
 
       events.emit('state-updated', { type: 'STATE_UPDATED', revision: updatedRevision })
-      return response.status(200).json({ revision: updatedRevision, data: updatedState })
+      return response.status(200).json({
+        revision: updatedRevision,
+        data: createFarmStateView(updatedState, request.user.role),
+      })
     },
   }
 }

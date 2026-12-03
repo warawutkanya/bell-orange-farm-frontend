@@ -105,13 +105,13 @@ SELECT box_type, quantity FROM box_stock ORDER BY box_type;
 npm run lint
 npm run build
 npm run test:e2e
-node --test (Get-ChildItem .\src -Recurse -Filter *.test.js | ForEach-Object FullName)
+node --test
 npm --prefix backend test
 ```
 
 - `lint` ตรวจรูปแบบและกฎโค้ด; `build` ตรวจ production bundle
 - Frontend unit tests และ Backend tests ใช้ Node test runner
-- Playwright E2E ปรับให้ทดสอบหน้าเว็บ HTML จริงที่ `index.html`; ผลล่าสุดผ่านครบ 7 tests: session timeout/login, รหัสผ่านผิด/Logout, Admin เปิดครบ 19 views, Order taker เพิ่มลูกค้าและส่ง snapshot, Staff/Order taker ถูกจำกัดหน้าใน UI, ตัวกรองทุกวันแสดงบิลย้อนหลัง/วันนี้/ล่วงหน้า, และยืนยันว่าไม่มีฟังก์ชันวางแชท โดยเก็บ username ผู้สร้างแต่แสดง `display_name` ในช่องผู้รับบิล
+- Playwright E2E ปรับให้ทดสอบหน้าเว็บ HTML จริงที่ `index.html`; ผลล่าสุดผ่านครบ 8 tests: session timeout/login, รหัสผ่านผิด/Logout, Admin เปิดครบ 19 views, Order taker เพิ่มลูกค้าและส่ง snapshot, Staff/Order taker ถูกจำกัดหน้าใน UI, ตัวกรองทุกวันแสดงบิลย้อนหลัง/วันนี้/ล่วงหน้า, ไม่มีฟังก์ชันวางแชท และบอร์ดข้อมูลหนาแน่นแบบเลื่อนได้ โดยเก็บ username ผู้สร้างแต่แสดง `display_name` ในช่องผู้รับบิล
 - **E2E ใช้ mock `/api/auth/*` และ `/api/customer-state` ในหน่วยความจำ** ไม่ได้เขียนลง Render หรือ TiDB จริง; ยืนยัน flow บนหน้าเว็บและ request shape เท่านั้น ไม่ใช่หลักฐาน production persistence
 - การยืนยัน TiDB จริงต้องทำ manual smoke test ในหัวข้อ 4.1 แล้วตรวจ SQL ในหัวข้อ 6
 
@@ -153,7 +153,7 @@ npm --prefix backend test
 | Order taker | เพิ่ม/แก้ลูกค้าจาก POS, สร้าง/แก้บิลเงินสด-เครดิต-จอง, เปลี่ยนสถานะ, เปิดเคลม, ค้นทะเบียนลูกค้า | โยกส้ม, ยกเลิกบิล, รับ AR, แก้/คืน stock, หน้า Admin |
 | Staff | สร้าง/แก้บิล, เปลี่ยนสถานะบนจอ TV/ออเดอร์, จอง/จัดสรร, เปิดเคลม, โยกส้ม, ดู stock | ทะเบียนลูกค้า, รับส้ม/ส่งออก/Audit, ตั้งค่าสินค้า/ราคา, AP/AR, Settings |
 
-ผลทดสอบเมนูหน้าเว็บจริงเมื่อ 1 ธันวาคม 2026 ตรงตามการมองเห็นข้างต้นทั้ง 3 Role อย่างไรก็ตาม การทดสอบ API พบว่าทุก Role ที่ Login ได้ยังอ่าน snapshot เต็มผ่าน `GET /api/customer-state` และ `GET /api/state` รวมทั้งอ่าน `GET /api/customers` ได้ การซ่อนเมนูจึงไม่ใช่ data access control; อย่าอ้างว่าการอ่านข้อมูลถูกปฏิเสธตาม Role
+ผลทดสอบเมนูหน้าเว็บจริงเมื่อ 1 ธันวาคม 2026 ตรงตามการมองเห็นข้างต้นทั้ง 3 Role. การทดสอบ API รอบนั้นพบว่าทุก Role อ่าน snapshot และรายชื่อลูกค้าได้กว้างเกินไป; แก้ในโค้ดปัจจุบันโดยกรอง snapshot ตาม Role และจำกัด `GET /api/customers` ให้ Admin/Order taker แล้ว แต่ยังไม่ได้ deploy หรือทดสอบซ้ำกับ TiDB ที่โฮสต์ จึงต้องยืนยันหลัง deploy ก่อนถือว่าปิดประเด็นใน Production
 
 ### 4.1 Smoke test: เพิ่มลูกค้าและออกบิลเงินสด
 
@@ -227,7 +227,7 @@ npm --prefix backend test
 - ทดสอบสรุปแพ็คและประวัติบิลด้วยข้อมูลชุดเดียวกัน และค้นหาบิลตามวันที่
 - Login `order_taker`: หน้า POS/ออเดอร์/ลูกค้าแสดงได้; เมนู Finance/คลังรับเข้า/ตั้งค่าถูกซ่อน
 - Login `staff`: จอ TV/ออเดอร์/โยก/สต็อกแสดงได้; เมนู Customer registry/Settings/Admin inventory ถูกซ่อน
-- อย่าคาดหวังว่า API อ่านข้อมูลจะปฏิเสธตามเมนู: snapshot และรายการลูกค้าอ่านได้ทุก Role ตามข้อจำกัดที่ยืนยันในหัวข้อ 4.9
+- โค้ดปัจจุบันกรอง `GET /api/customer-state` และ `GET /api/state` ตาม Role; `GET /api/customers` จำกัด Admin/Order taker. ต้องทดสอบซ้ำบน Backend ที่ Deploy ก่อนรับรองผล Production
 - Login Admin: เข้าหน้าจัดการทั้ง 19 หน้าได้
 - Logout แล้วตรวจ cookie session ใช้ซ้ำไม่ได้; password hash/token ห้ามแสดงในผล SQL/log ที่แชร์
 
@@ -254,7 +254,7 @@ npm --prefix backend test
 | Settings | Admin เพิ่ม/แก้ช่องทาง QA ได้และนำค่าทดสอบออกภายหลัง; Staff เขียนไม่ได้ (403) |
 | Users | Admin สร้าง/แก้/ปิดใช้บัญชีได้; username ซ้ำตอบ 409, บัญชี inactive Login ไม่ผ่าน (401), Staff สร้างไม่ได้ (403); `DELETE` ปิดใช้ไม่ลบแถว |
 | AR | สร้างออเดอร์ QA ยอด 0 และเปลี่ยนวันครบกำหนดได้; ไม่ได้รับชำระ |
-| Role/API | ตรวจ access matrix 22 endpoints กับ Admin, Order taker และ Staff; status ตรงตามที่คาด ยกเว้นการอ่าน snapshot/ลูกค้าที่เปิดให้ทุก Role ตามข้อจำกัดในหัวข้อ 4.7 |
+| Role/API | ตรวจ access matrix 22 endpoints กับ Admin, Order taker และ Staff เมื่อ 1 ธันวาคม; โค้ดปัจจุบันเพิ่ม role-filter ของ snapshot และจำกัด API ลูกค้า โดยมี unit tests แต่ยังต้องยืนยัน status หลัง deploy |
 | หน้าเว็บ/เมนู | Login แยก Browser context ทั้ง 3 Role แล้วตรวจเมนูที่แสดงและ Logout; ตรงกับตารางสิทธิ์หน้าเว็บ |
 
 ก่อน cleanup ค่า `farm_state.revision`/จำนวน Audit เพิ่มจาก 37/64 เป็น 54/81; หลัง cleanup เป็น 61/88 เนื่องจาก cleanup เองสร้าง revision และ Audit เพิ่ม รายการทดสอบทางธุรกิจที่ถอดออกได้ (claim, transfer, payable, refund, forecast, order และ channel) ไม่เหลือหลังตรวจ ส่วนบัญชี QA ถูกปิดใช้งานและคงแถวไว้ และ Audit trail คงอยู่โดยตั้งใจ

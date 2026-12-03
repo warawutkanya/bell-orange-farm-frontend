@@ -1,13 +1,15 @@
 # พจนานุกรมฐานข้อมูล TiDB — Orange Farm
 
 เอกสารประกอบ [คู่มือใช้งานระบบ](../USER_GUIDE_TH.md)
-อ้างอิง `backend/sql/schema.sql` และ migrations `001`–`005`; ตรวจทานเมื่อ 3 ธันวาคม 2026
+อ้างอิง `backend/sql/schema.sql` และ migrations `001`–`006`; ตรวจทานเมื่อ 3 ธันวาคม 2026
 
 ## ขอบเขตและวิธีอ่าน
 
 ฐานข้อมูลมี 27 ตาราง ได้แก่ตารางที่ประกาศใน schema/migrations 26 ตาราง และ `schema_migrations` ที่ migration runner สร้างขึ้น ตาราง `customers` ยังได้รับ `claim_credit_balance` จาก migration runner หากเป็นฐานเดิมที่ยังไม่มีคอลัมน์นี้
 
 หน้าเว็บที่ Deploy ใช้ `index.html` และอ่าน/บันทึกข้อมูลธุรกิจหลักผ่าน `GET/PUT /api/customer-state`. เมื่อบันทึก Backend จะตรวจ session, role และ revision; จากนั้นภายใน transaction จะบันทึก snapshot, ปรับ `farm_state`, สร้าง projection ในตาราง ERP และเขียน audit ตาม flow ที่เกี่ยวข้อง
+
+ข้อมูลที่ API ส่งกลับถูกกรองตาม Role; `usersDatabase` ใช้รายชื่อจากตาราง `users` โดยไม่ส่งรหัสผ่าน และ migration `006` ล้างค่ารหัสผ่านเก่าที่เคยอยู่ใน snapshot. ข้อมูลลูกค้ายังอยู่ใน snapshot ร่วมเพื่อรองรับการเปิดออเดอร์ทุก Role
 
 - `customer_app_state.state_json` คือ snapshot ต้นทางของหน้าเว็บ HTML
 - `farm_state.state_json` คือ ERP snapshot ที่ Backend สร้าง/อัปเดตควบคู่กับการ sync

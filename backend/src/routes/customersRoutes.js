@@ -7,7 +7,7 @@ import { createErpController } from '../controllers/erpController.js'
 const controller = createErpController(pool, orangeEvents)
 const router = Router()
 
-router.get('/', controller.getCustomers)
+router.get('/', requireRole('admin', 'order_taker'), controller.getCustomers)
 router.post('/', requireRole('admin', 'order_taker'), controller.createCustomer)
 
 export default router

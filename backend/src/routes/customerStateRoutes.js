@@ -7,6 +7,10 @@ import {
   validateStateMutation,
 } from '../controllers/farmStateController.js'
 import { syncFarmStateTables } from '../db/farmStateRepository.js'
+import {
+  createCustomerAppStateView,
+  prepareCustomerAppStateWrite,
+} from '../services/customerAppStateAccess.js'
 import { projectCustomerAppState } from '../services/customerAppStateProjection.js'
 
 const router = Router()
@@ -115,9 +119,10 @@ router.get('/', async (request, response, next) => {
     } else {
       data = row.state_json
     }
+    const users = await readActiveUsers(pool)
     return response.status(200).json({
       revision: Number(row.revision),
-      data,
+      data: createCustomerAppStateView(data, request.user.role, users),
       updatedBy: row.updated_by,
       updatedAt: row.updated_at,
     })
@@ -148,14 +153,17 @@ router.put('/', async (request, response, next) => {
         ? JSON.parse(rows[0].state_json)
         : rows[0].state_json
       : null
-    authorizeChanges(request.user.role, previousData, data)
+    const users = await readActiveUsers(connection)
+    const prepared = prepareCustomerAppStateWrite(previousData, data, request.user.role, users)
+    const previousForAuthorization = rows.length ? prepared.previous : previousData
+    authorizeChanges(request.user.role, previousForAuthorization, prepared.next)
     if (rows.length === 0) {
-      const state = await buildFarmState(connection, data)
+      const state = await buildFarmState(connection, prepared.next)
       await connection.execute(
         `INSERT INTO customer_app_state
          (state_id, revision, state_json, updated_by)
          VALUES ('main', 1, ?, ?)`,
-        [JSON.stringify(data), request.user.id],
+        [JSON.stringify(prepared.next), request.user.id],
       )
       await writeFarmState(connection, state, request.user)
       await connection.execute(
@@ -170,7 +178,10 @@ router.put('/', async (request, response, next) => {
       )
       await connection.commit()
       orangeEvents.emit('state-updated', { type: 'STATE_UPDATED', revision: 1 })
-      return response.status(200).json({ revision: 1, data })
+      return response.status(200).json({
+        revision: 1,
+        data: createCustomerAppStateView(prepared.next, request.user.role, users),
+      })
     }
 
     const currentRevision = Number(rows[0].revision)
@@ -182,12 +193,12 @@ router.put('/', async (request, response, next) => {
     }
 
     const nextRevision = currentRevision + 1
-    const state = await buildFarmState(connection, data)
+    const state = await buildFarmState(connection, prepared.next)
     await connection.execute(
       `UPDATE customer_app_state
        SET revision = ?, state_json = ?, updated_by = ?
        WHERE state_id = 'main'`,
-      [nextRevision, JSON.stringify(data), request.user.id],
+      [nextRevision, JSON.stringify(prepared.next), request.user.id],
     )
     await writeFarmState(connection, state, request.user)
     await connection.execute(
@@ -202,7 +213,10 @@ router.put('/', async (request, response, next) => {
     )
     await connection.commit()
     orangeEvents.emit('state-updated', { type: 'STATE_UPDATED', revision: nextRevision })
-    return response.status(200).json({ revision: nextRevision, data })
+    return response.status(200).json({
+      revision: nextRevision,
+      data: createCustomerAppStateView(prepared.next, request.user.role, users),
+    })
   } catch (error) {
     await connection.rollback()
     return next(error)
@@ -210,6 +224,14 @@ router.put('/', async (request, response, next) => {
     connection.release()
   }
 })
+
+async function readActiveUsers(executor) {
+  const [rows] = await executor.execute(
+    `SELECT username, display_name, role
+     FROM users WHERE active = 1 ORDER BY username`,
+  )
+  return rows
+}
 
 async function buildFarmState(connection, data) {
   const [userRows] = await connection.execute(
