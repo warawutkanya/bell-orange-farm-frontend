@@ -180,6 +180,50 @@ test.describe('Orange Farm active HTML app E2E', () => {
     await expect(rows.nth(2)).toContainText('ORD-E2E-1')
   })
 
+  test('keeps dense monitor queues readable and scrollable without auto-zoom', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    const today = new Date()
+    const deliveryDate = [
+      today.getFullYear(),
+      String(today.getMonth() + 1).padStart(2, '0'),
+      String(today.getDate()).padStart(2, '0'),
+    ].join('-')
+
+    await mockBackend(page, {
+      customerState: {
+        orders: Array.from({ length: 120 }, (_, index) => ({
+          id: `E2E-DENSE-${index}`,
+          orderNo: `ORD-DENSE-${index}`,
+          queueNo: index + 1,
+          channel: 'general',
+          orderTaker: 'admin',
+          customerName: `Dense queue ${index}`,
+          deliveryDate,
+          items: [{ label: `Orange item ${index}`, qty: 1, unit: 'กล่อง' }],
+          status: 'packing',
+        })),
+      },
+    })
+    await page.goto('/')
+    await login(page, 'admin')
+
+    const packingQueue = page.locator('#tv-queue-packing')
+    await expect(packingQueue.locator('.channel-cards-holder > div')).toHaveCount(120)
+    await expect.poll(() => packingQueue.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
+    await expect.poll(() => packingQueue.evaluate((el) => getComputedStyle(el).overflowY)).toBe('auto')
+    await expect.poll(() => packingQueue.locator('.tv-zoom-stage').evaluate((el) => el.style.zoom)).toBe('')
+
+    await page.evaluate(() => window.renderTVMonitor())
+    await expect(packingQueue.locator('.channel-cards-holder > div')).toHaveCount(120)
+    await expect.poll(() => packingQueue.locator('.tv-zoom-stage').evaluate((el) => el.style.zoom)).toBe('')
+
+    await page.evaluate(() => window.switchView('packing'))
+    const packingItems = page.locator('.packing-channel-inner-fit')
+    await expect(packingItems).toHaveCount(1)
+    await expect.poll(() => packingItems.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
+    await expect.poll(() => packingItems.locator('.packing-channel-zoom-target').evaluate((el) => el.style.zoom)).toBe('')
+  })
+
   test('removes chat auto-fill and attributes orders to the logged-in username', async ({ page }) => {
     await mockBackend(page)
     await page.goto('/')

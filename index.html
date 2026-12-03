@@ -981,6 +981,17 @@
     }
 
 
+    /* Keep dense monitor queues readable; scroll within each status column instead of shrinking every card. */
+    @media (min-width: 1280px) {
+      #tv-queue-packing,
+      #tv-queue-ready,
+      #tv-queue-shipped {
+        overflow-x: hidden !important;
+        overflow-y: auto !important;
+        overscroll-behavior: contain;
+      }
+    }
+
     /* === STEP 30: Collapsible 3rd Column ('3. จัดส่งแล้ว') on Q-Pack Monitor (#view-tv) === */
     #tv-three-status-grid.tv-shipped-hidden #tv-col-shipped-box {
       display: none !important;
@@ -31919,7 +31930,6 @@
 
     function buildTvChannelGroupedIntoContainer(containerEl, orderList, isPackingColumn) {
       containerEl.innerHTML = '';
-      containerEl.style.zoom = '1';
       if (!orderList || orderList.length === 0) {
         containerEl.innerHTML = `<div class="text-center py-10 text-slate-500 text-xs">${isPackingColumn ? 'ไม่มีคิวที่กำลังจัด' : 'ไม่มีคิวที่จัดเสร็จแล้ว'}</div>`;
         return;
@@ -32176,7 +32186,6 @@
       }
 
       qReady.innerHTML = '';
-      qReady.style.zoom = '1';
       qReady.className = 'flex-1 min-h-0 overflow-hidden p-1.5';
       if (pagedReadyOrders.length === 0) {
         qReady.innerHTML = '<div class="text-center py-8 text-slate-500 text-xs">ไม่มีคิวที่จัดเสร็จรอส่ง</div>';
@@ -32220,7 +32229,6 @@
         }
 
         qShipped.innerHTML = '';
-        qShipped.style.zoom = '1';
         qShipped.className = 'flex-1 min-h-0 overflow-hidden p-1.5';
         if (pagedShippedOrders.length === 0) {
           qShipped.innerHTML = '<div class="text-center py-8 text-slate-500 text-xs">ยังไม่มีบิลที่กดจัดส่งแล้วในวันนี้</div>';
@@ -32235,9 +32243,6 @@
         }
       }
 
-      if (typeof applyAutoFitNoScrollScreens === 'function') {
-        setTimeout(applyAutoFitNoScrollScreens, 10);
-      }
     }
 
     function createTVCard(order, isDenseMode) {
@@ -49213,49 +49218,10 @@
           </div>
         `;
       }).join('');
-      setTimeout(() => { if (typeof applyAutoFitNoScrollScreens === 'function') applyAutoFitNoScrollScreens(); }, 20);
-    }
-
-    function autoFitNoScrollElement(el, reservedBottomPx = 14) {
-      if (!el) return;
-      const zoomTarget = el.querySelector('.packing-channel-zoom-target') || el.querySelector('.tv-zoom-stage') || el;
-      zoomTarget.style.zoom = '1';
-      // บนมือถือและ iPad (< 1280px) ให้แสดงการ์ดขนาดจริง 100% อ่านชัด กดง่าย และเลื่อนนิ้วดูได้อย่างลื่นไหล (คงระบบย่อ Auto-Fit เฉพาะจอคอม/TV >= 1280px)
-      if (typeof window !== 'undefined' && window.innerWidth < 1280) {
-        return;
-      }
-
-      const elRect = el.getBoundingClientRect();
-      if (elRect.height <= 40) return;
-
-      // คำนวณความสูงจริงที่มีให้แสดงผล (เทียบทั้งกรอบ Container และความสูงหน้าจอจริง เพื่อไม่ให้ล้นจอเด็ดขาด)
-      const viewportAvailH = Math.max(80, window.innerHeight - elRect.top - reservedBottomPx);
-      const containerAvailH = Math.max(80, elRect.height - 6);
-      const availH = Math.min(containerAvailH, viewportAvailH);
-
-      const naturalH = Math.max(zoomTarget.scrollHeight || 0, zoomTarget.getBoundingClientRect().height || 0);
-      if (naturalH > availH + 2) {
-        let ratio = Math.max(0.34, Math.min(0.98, (availH / naturalH) * 0.97));
-        zoomTarget.style.zoom = ratio.toFixed(3);
-
-        // Pass 2: ตรวจวัดความสูงจริงหลัง Zoom ด้วย getBoundingClientRect() แล้วปรับละเอียดอีกรอบหากยังเกินแม้แต่นิดเดียว
-        const afterRectH = zoomTarget.getBoundingClientRect().height;
-        if (afterRectH > availH) {
-          ratio = Math.max(0.30, ratio * ((availH - 4) / afterRectH));
-          zoomTarget.style.zoom = ratio.toFixed(3);
-        }
-      }
     }
 
     function applyAutoFitNoScrollScreens() {
-      requestAnimationFrame(() => {
-        autoFitNoScrollElement(document.getElementById('tv-queue-packing'), 14);
-        autoFitNoScrollElement(document.getElementById('tv-queue-ready'), 14);
-        if (!tvShippedColHidden) autoFitNoScrollElement(document.getElementById('tv-queue-shipped'), 14);
-        document.querySelectorAll('.packing-channel-inner-fit').forEach(el => {
-          autoFitNoScrollElement(el, 48);
-        });
-      });
+      if (typeof scheduleOrderIntakeAutoFit === 'function') scheduleOrderIntakeAutoFit();
     }
     window.addEventListener('resize', applyAutoFitNoScrollScreens);
 
