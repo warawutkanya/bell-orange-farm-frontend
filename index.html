@@ -37928,9 +37928,9 @@
                     <div class="flex items-center gap-1 ml-auto">
                       ${quickChipsMixed}
                       <div class="inline-flex items-center bg-slate-900 border border-amber-500/70 rounded-lg overflow-hidden">
-                        <button type="button" onclick="stepOrderPosQty('addon-qty-${cfg.key}-${p.id}', -1, ${isKgUnit})" class="px-2 py-1 text-amber-300 hover:bg-amber-500 hover:text-slate-950 font-black text-xs transition-colors">−</button>
-                        <input type="number" id="addon-qty-${cfg.key}-${p.id}" data-addon-box-id="${p.id}" data-role="qty" value="${qtyVal}" min="0" step="${stepVal}" oninput="if(typeof updateOrderModalLiveSummary==='function') updateOrderModalLiveSummary()" class="w-14 text-center bg-transparent py-1 text-xs text-amber-300 font-bold font-mono focus:outline-none">
-                        <button type="button" onclick="stepOrderPosQty('addon-qty-${cfg.key}-${p.id}', 1, ${isKgUnit})" class="px-2 py-1 text-amber-300 hover:bg-amber-500 hover:text-slate-950 font-black text-xs transition-colors">+</button>
+                        <button type="button" aria-label="ลดจำนวน ${fullSafeName}" onclick="stepOrderPosQty('addon-qty-${cfg.key}-${p.id}', -1, ${isKgUnit})" class="px-2 py-1 text-amber-300 hover:bg-amber-500 hover:text-slate-950 font-black text-xs transition-colors">−</button>
+                        <input type="number" id="addon-qty-${cfg.key}-${p.id}" data-addon-box-id="${p.id}" data-role="qty" aria-label="จำนวน ${fullSafeName} (${unitLbl})" value="${qtyVal}" min="0" step="${stepVal}" oninput="if(typeof updateOrderModalLiveSummary==='function') updateOrderModalLiveSummary()" class="w-14 text-center bg-transparent py-1 text-xs text-amber-300 font-bold font-mono focus:outline-none">
+                        <button type="button" aria-label="เพิ่มจำนวน ${fullSafeName}" onclick="stepOrderPosQty('addon-qty-${cfg.key}-${p.id}', 1, ${isKgUnit})" class="px-2 py-1 text-amber-300 hover:bg-amber-500 hover:text-slate-950 font-black text-xs transition-colors">+</button>
                       </div>
                       <span class="text-[10px] text-slate-300">${unitLbl}</span>
                     </div>
@@ -37972,9 +37972,9 @@
                     <div class="flex items-center gap-1 ml-auto">
                       ${quickChipsStd}
                       <div class="inline-flex items-center bg-slate-900 border ${cfg.inputBorder} rounded-lg overflow-hidden">
-                        <button type="button" onclick="stepOrderPosQty('addon-qty-${cfg.key}-${p.id}', -1, ${isKgUnit})" class="px-2 py-1 text-cyan-300 hover:bg-cyan-600 hover:text-white font-black text-xs transition-colors">−</button>
-                        <input type="number" id="addon-qty-${cfg.key}-${p.id}" data-addon-box-id="${p.id}" data-role="qty" value="${qtyVal}" min="0" step="${stepVal}" oninput="if(typeof updateOrderModalLiveSummary==='function') updateOrderModalLiveSummary()" class="w-14 text-center bg-transparent py-1 text-xs font-bold font-mono focus:outline-none">
-                        <button type="button" onclick="stepOrderPosQty('addon-qty-${cfg.key}-${p.id}', 1, ${isKgUnit})" class="px-2 py-1 text-cyan-300 hover:bg-cyan-600 hover:text-white font-black text-xs transition-colors">+</button>
+                        <button type="button" aria-label="ลดจำนวน ${fullSafeName}" onclick="stepOrderPosQty('addon-qty-${cfg.key}-${p.id}', -1, ${isKgUnit})" class="px-2 py-1 text-cyan-300 hover:bg-cyan-600 hover:text-white font-black text-xs transition-colors">−</button>
+                        <input type="number" id="addon-qty-${cfg.key}-${p.id}" data-addon-box-id="${p.id}" data-role="qty" aria-label="จำนวน ${fullSafeName} (${unitLbl})" value="${qtyVal}" min="0" step="${stepVal}" oninput="if(typeof updateOrderModalLiveSummary==='function') updateOrderModalLiveSummary()" class="w-14 text-center bg-transparent py-1 text-xs font-bold font-mono focus:outline-none">
+                        <button type="button" aria-label="เพิ่มจำนวน ${fullSafeName}" onclick="stepOrderPosQty('addon-qty-${cfg.key}-${p.id}', 1, ${isKgUnit})" class="px-2 py-1 text-cyan-300 hover:bg-cyan-600 hover:text-white font-black text-xs transition-colors">+</button>
                       </div>
                       <span class="text-[10px] text-slate-300">${unitLbl}</span>
                     </div>
@@ -38005,9 +38005,9 @@
                 <div class="flex items-center gap-1 ml-auto">
                   ${quickChipsStd}
                   <div class="inline-flex items-center bg-slate-900 border ${cfg.inputBorder} rounded-lg overflow-hidden">
-                    <button type="button" onclick="stepOrderPosQty('addon-qty-${cfg.key}-${p.id}', -1, ${isKgUnit})" class="px-2 py-1 text-orange-300 hover:bg-orange-600 hover:text-white font-black text-xs transition-colors">−</button>
-                    <input type="number" id="addon-qty-${cfg.key}-${p.id}" data-addon-box-id="${p.id}" data-role="qty" value="${qtyVal}" min="0" step="${stepVal}" oninput="if(typeof updateOrderModalLiveSummary==='function') updateOrderModalLiveSummary()" class="w-14 text-center bg-transparent py-1 text-xs font-bold font-mono focus:outline-none">
-                    <button type="button" onclick="stepOrderPosQty('addon-qty-${cfg.key}-${p.id}', 1, ${isKgUnit})" class="px-2 py-1 text-orange-300 hover:bg-orange-600 hover:text-white font-black text-xs transition-colors">+</button>
+                    <button type="button" aria-label="ลดจำนวน ${fullSafeName}" onclick="stepOrderPosQty('addon-qty-${cfg.key}-${p.id}', -1, ${isKgUnit})" class="px-2 py-1 text-orange-300 hover:bg-orange-600 hover:text-white font-black text-xs transition-colors">−</button>
+                    <input type="number" id="addon-qty-${cfg.key}-${p.id}" data-addon-box-id="${p.id}" data-role="qty" aria-label="จำนวน ${fullSafeName} (${unitLbl})" value="${qtyVal}" min="0" step="${stepVal}" oninput="if(typeof updateOrderModalLiveSummary==='function') updateOrderModalLiveSummary()" class="w-14 text-center bg-transparent py-1 text-xs font-bold font-mono focus:outline-none">
+                    <button type="button" aria-label="เพิ่มจำนวน ${fullSafeName}" onclick="stepOrderPosQty('addon-qty-${cfg.key}-${p.id}', 1, ${isKgUnit})" class="px-2 py-1 text-orange-300 hover:bg-orange-600 hover:text-white font-black text-xs transition-colors">+</button>
                   </div>
                   <span class="text-[10px] text-slate-300">${unitLbl}</span>
                 </div>

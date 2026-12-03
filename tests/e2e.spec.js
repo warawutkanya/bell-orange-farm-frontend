@@ -264,6 +264,59 @@ test.describe('Orange Farm active HTML app E2E', () => {
     await expect(page.evaluate(() => window.getOrderCreatorDisplayName())).resolves.toBe('วราวุธ เจ้าของ')
   })
 
+  test('labels order quantity controls and adjusts quantities without saving', async ({ page }) => {
+    const { savedSnapshots } = await mockBackend(page)
+    await page.goto('/')
+    await login(page, 'admin')
+    await page.locator('#btn-header-add-normal-order').click()
+
+    const orderModal = page.locator('#modal-add-order')
+    const quantity = orderModal.locator('#gen-addon-boxes-grid input[data-role="qty"]').first()
+    await expect(quantity).toBeVisible()
+    await expect(quantity).toHaveAttribute('aria-label', /^จำนวน .+ \(กล่อง\)$/)
+    await expect(quantity).toHaveValue('0')
+
+    const productCard = quantity.locator('xpath=ancestor::div[@data-pos-card="1"]')
+    await productCard.getByRole('button', { name: /^เพิ่มจำนวน / }).click()
+    await expect(quantity).toHaveValue('1')
+    await productCard.getByRole('button', { name: /^ลดจำนวน / }).click()
+    await expect(quantity).toHaveValue('0')
+    await expect(page.locator('#order-modal-live-summary')).toContainText('ยังไม่ได้ระบุจำนวนสินค้า')
+    expect(savedSnapshots).toHaveLength(0)
+  })
+
+  test('saves a normal order with the exact selected quantity to the mocked API', async ({ page }) => {
+    const { savedSnapshots } = await mockBackend(page)
+    await page.goto('/')
+    await login(page, 'admin')
+    await page.locator('#btn-header-add-normal-order').click()
+
+    const orderModal = page.locator('#modal-add-order')
+    await orderModal.locator('#gen-customer-name').fill('E2E QA Order')
+    await orderModal.locator('#gen-addr-detail').fill('QA E2E - DO NOT SHIP')
+    const quantity = orderModal.locator('#gen-addon-boxes-grid input[data-role="qty"]').first()
+    await quantity.fill('1')
+    await expect(quantity).toHaveValue('1')
+
+    await orderModal.locator('#btn-submit-order-modal').click()
+    const reviewModal = page.locator('#modal-universal-summary-review')
+    await expect(reviewModal).toBeVisible()
+    await expect(reviewModal).toContainText('E2E QA Order')
+    await reviewModal.locator('#btn-summary-review-confirm').click()
+
+    await expect.poll(
+      () => savedSnapshots.some((snapshot) =>
+        snapshot.orders?.some((order) => order.customerName === 'E2E QA Order')),
+      { timeout: 5_000 },
+    ).toBe(true)
+    const savedOrder = savedSnapshots
+      .flatMap((snapshot) => snapshot.orders || [])
+      .find((order) => order.customerName === 'E2E QA Order')
+    expect(savedOrder.items).toHaveLength(1)
+    expect(savedOrder.items[0].qty).toBe(1)
+    expect(savedOrder.status).toBe('pending')
+  })
+
   test('saves account password changes through the backend without local password storage', async ({ page }) => {
     const { savedSnapshots, updatedUsers } = await mockBackend(page)
     await page.goto('/')
