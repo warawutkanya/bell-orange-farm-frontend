@@ -21,7 +21,7 @@ const displayNames = {
   staff: 'Staff Display',
 }
 
-async function mockBackend(page, { delaySession = false, customerState = {} } = {}) {
+async function mockBackend(page, { delaySession = false, customerState = {}, userDisplayNames = displayNames } = {}) {
   const savedSnapshots = []
   const updatedUsers = []
   const users = [
@@ -65,7 +65,7 @@ async function mockBackend(page, { delaySession = false, customerState = {} } = 
       body: JSON.stringify({
         role,
         username: session[2],
-        displayName: displayNames[session[2]] || session[2],
+        displayName: userDisplayNames[session[2]] || session[2],
       }),
     })
   })
@@ -91,7 +91,7 @@ async function mockBackend(page, { delaySession = false, customerState = {} } = 
       body: JSON.stringify({
         role,
         username: credentials.username,
-        displayName: displayNames[credentials.username],
+        displayName: userDisplayNames[credentials.username],
       }),
     })
   })
@@ -173,7 +173,44 @@ test.describe('Orange Farm active HTML app E2E', () => {
     await expect(page.locator('#current-user-name')).toHaveText('Admin Display')
     await expect(page.locator('#current-taker-badge')).toHaveText('Admin Display')
     await expect(page.locator('#order-creator-username')).toHaveText('Admin Display')
-    await expect(page.locator('#audit-operator-input')).toHaveValue('Admin Display')
+    await expect(page.locator('#current-user-role')).toContainText('role: admin')
+
+    const responsibilityFields = [
+      '#page-transfer-by',
+      '#modal-transfer-by',
+      '#lot-receive-by',
+      '#outbound-by-input',
+      '#audit-operator-input',
+      '#restock-operator-input',
+      '#edit-lot-by',
+    ]
+    for (const selector of responsibilityFields) {
+      await expect(page.locator(selector)).toHaveValue('Admin Display')
+      await expect(page.locator(selector)).toHaveAttribute('readonly', '')
+    }
+
+    await expect(page.locator('[data-authenticated-role]')).toHaveCount(responsibilityFields.length)
+    await expect(page.locator('[data-authenticated-role]').first()).toHaveText('role: admin')
+    await expect(page.locator('[data-scale-btn]')).toHaveCount(0)
+    await expect(page.getByText('เพิ่มรายชื่อ', { exact: false })).toHaveCount(0)
+    await expect(page.locator('#btn-header-add-normal-order')).toBeVisible()
+    await expect(page.locator('#btn-header-add-credit-order')).toHaveCount(0)
+    await expect(page.locator('#btn-header-add-preorder')).toHaveCount(0)
+
+    await logout(page)
+    await expect(page.locator('#current-user-name')).toHaveText('-')
+    await expect(page.locator('#audit-operator-input')).toHaveValue('')
+    await expect(page.locator('[data-authenticated-role]').first()).toHaveText('role: -')
+  })
+
+  test('falls back to the authenticated username when no display name is configured', async ({ page }) => {
+    await mockBackend(page, { userDisplayNames: { ...displayNames, admin: '' } })
+    await page.goto('/')
+    await login(page, 'admin')
+
+    await expect(page.locator('#current-user-name')).toHaveText('admin')
+    await expect(page.locator('#current-user-role')).toContainText('role: admin')
+    await expect(page.locator('#audit-operator-input')).toHaveValue('admin')
   })
 
   test('receives basket stock without basket cost or a payable option', async ({ page }) => {
@@ -185,7 +222,7 @@ test.describe('Orange Farm active HTML app E2E', () => {
     await page.locator('#lot-receive-cat').selectOption('basket')
     await expect(page.locator('#lot-ap-credit-section')).toBeHidden()
     await expect(page.locator('#lot-multi-items-container input[id^="lot-cost-"]')).toHaveCount(0)
-    await expect(page.locator('#btn-basket-source-buy')).toContainText('รับเข้าตะกร้า')
+    await expect(page.locator('#btn-basket-source-buy')).toContainText('รับจากสวน')
 
     await page.locator('#btn-basket-source-buy').click()
     await expect(page.locator('#lot-basket-supplier-name')).toHaveValue('รับตะกร้ามาพร้อมส้มจากสวน')

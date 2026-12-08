@@ -1701,12 +1701,6 @@
           <button type="button" onclick="toggleAppTheme()" class="px-2.5 py-1 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-[11px] font-bold text-amber-300 flex items-center gap-1.5">
             <i class="fas fa-circle-half-stroke"></i> <span data-theme-label>โหมดสว่าง / มืด</span>
           </button>
-          <div class="flex items-center gap-1 bg-slate-950 p-0.5 rounded-lg border border-slate-700 text-[10px]">
-            <span class="px-1.5 text-slate-400">ขนาดตัวอักษร:</span>
-            <button type="button" onclick="setAppUiScale('sm')" data-scale-btn="sm" class="px-2 py-0.5 rounded font-bold">ก ปกติ</button>
-            <button type="button" onclick="setAppUiScale('md')" data-scale-btn="md" class="px-2 py-0.5 rounded font-bold">ก+ ใหญ่</button>
-            <button type="button" onclick="setAppUiScale('lg')" data-scale-btn="lg" class="px-2 py-0.5 rounded font-bold">ก++ ใหญ่มาก</button>
-          </div>
         </div>
       </div>
     </div>
@@ -1774,13 +1768,6 @@
         <button type="button" id="btn-header-add-normal-order" onclick="openAddOrderModal('general')" title="เปิดหน้าต่างรับออเดอร์แบบป๊อปอัปด่วน" class="px-2.5 py-1.5 rounded-lg text-xs font-extrabold text-white bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 shadow flex items-center gap-1 whitespace-nowrap">
           <i class="fas fa-plus"></i> รับออเดอร์
         </button>
-        <button type="button" id="btn-header-add-credit-order" onclick="openCreditOrderIntakeModal('general')" title="รับออเดอร์ลูกหนี้ (ขายเชื่อ AR — ตัดสต็อกเข้าคิวแพ็คทันที พักยอดรอรับเงิน)" class="px-2.5 py-1.5 rounded-lg text-xs font-extrabold text-amber-200 hover:text-slate-950 bg-amber-500/20 hover:bg-amber-400 border border-amber-400/50 flex items-center gap-1 transition-all whitespace-nowrap">
-          <i class="fas fa-file-invoice-dollar text-[10px] text-amber-300"></i>
-          <span><span class="hidden sm:inline">รับออเดอร์</span>ลูกหนี้</span>
-        </button>
-        <button type="button" id="btn-header-add-preorder" onclick="openPreOrderIntakeModal('general')" title="เปิดบิลจองส้มล่วงหน้า (พรีออเดอร์)" class="px-2.5 py-1.5 rounded-lg text-xs font-bold text-violet-200 hover:text-white bg-violet-600/25 hover:bg-violet-600/45 border border-violet-500/40 flex items-center gap-1 transition-colors whitespace-nowrap">
-          <i class="fas fa-calendar-plus text-[10px]"></i> จอง
-        </button>
       </div>
 
       <!-- Live System Date & Clock -->
@@ -1796,13 +1783,6 @@
         </div>
       </div>
 
-      <!-- 3-Level UI / Font Size Switcher (ก ปกติ | ก+ ใหญ่ | ก++ ใหญ่มาก) -->
-      <div class="flex items-center bg-slate-950 p-0.5 rounded-xl border border-slate-700 text-[11px]" title="ปรับขนาดตัวหนังสือและปุ่มกด 3 ระดับ (สำหรับคนมองไม่ค่อยเห็น)">
-        <button type="button" id="btn-ui-scale-sm" onclick="setAppUiScale('sm')" data-scale-btn="sm" class="px-1.5 py-1 rounded-lg font-bold transition-all" title="ขนาดปกติ (ระดับ 1)">ก</button>
-        <button type="button" id="btn-ui-scale-md" onclick="setAppUiScale('md')" data-scale-btn="md" class="px-1.5 py-1 rounded-lg font-bold transition-all" title="ขนาดใหญ่ (ระดับ 2)">ก+</button>
-        <button type="button" id="btn-ui-scale-lg" onclick="setAppUiScale('lg')" data-scale-btn="lg" class="px-1.5 py-1 rounded-lg font-extrabold transition-all" title="ขนาดใหญ่มากพิเศษ (ระดับ 3)">ก++</button>
-      </div>
-
       <!-- Light / Dark Theme Toggle -->
       <button type="button" id="btn-header-theme-toggle" onclick="toggleAppTheme()" title="สลับโหมดมืด / โหมดสว่าง" class="px-2 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 text-xs font-bold flex items-center gap-1 transition-all shrink-0">
         <i id="icon-header-theme" class="fas fa-sun text-[11px]"></i>
@@ -1815,8 +1795,8 @@
 
       <div class="flex items-center gap-1.5 pl-1.5 border-l border-slate-800">
         <div class="hidden md:flex flex-col text-right">
-          <span id="current-user-name" class="text-[11px] font-bold text-amber-400 leading-tight">Admin</span>
-          <span id="current-user-role" class="text-[9px] text-slate-400 leading-tight">ผู้ดูแลระบบ</span>
+          <span id="current-user-name" class="text-[11px] font-bold text-amber-400 leading-tight">-</span>
+          <span id="current-user-role" class="text-[9px] text-slate-400 leading-tight">role: -</span>
         </div>
         <button onclick="promptLogoutModal()" title="ออกจากระบบเพื่อเข้าสู่ระบบด้วยบัญชีอื่น" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-rose-950/50 hover:bg-rose-900/70 text-rose-300 border border-rose-500/40 transition-all flex items-center gap-1 whitespace-nowrap">
           <i class="fas fa-right-from-bracket"></i><span class="hidden sm:inline">ออกจากระบบ</span>
@@ -2585,16 +2565,13 @@
             </div>
 
             <div class="bg-slate-900/90 p-2.5 rounded-xl border border-amber-500/40 space-y-1.5">
-              <div class="flex items-center justify-between gap-2">
-                <label class="text-[11px] font-bold text-amber-300 flex items-center gap-1">
-                  <i class="fas fa-user-check text-amber-400"></i> ผู้รับผิดชอบโยกส้ม: <span class="text-rose-400">*</span>
-                </label>
-                <button type="button" onclick="promptAddOrderTakerModal('page-transfer-by')" class="px-2 py-0.5 rounded bg-amber-600/20 hover:bg-amber-600/40 text-amber-300 border border-amber-500/40 text-[10px] font-bold">
-                  + เพิ่มรายชื่อ
-                </button>
+              <label class="text-[11px] font-bold text-amber-300 flex items-center gap-1">
+                <i class="fas fa-user-check text-amber-400"></i> ผู้รับผิดชอบโยกส้ม (จากบัญชีที่เข้าสู่ระบบ)
+              </label>
+              <div class="flex items-center gap-2">
+                <input type="text" id="page-transfer-by" readonly aria-readonly="true" class="w-full bg-slate-950 border border-amber-500/50 rounded-lg px-2.5 py-1 text-white font-bold text-xs cursor-not-allowed">
+                <span data-authenticated-role class="shrink-0 rounded bg-slate-800 px-2 py-1 text-[10px] text-amber-300">role: -</span>
               </div>
-              <div id="page-transfer-by-chips" class="flex items-center gap-1.5 flex-wrap"></div>
-              <input type="text" id="page-transfer-by" value="แบงค์ (เจ้าของ)" oninput="renderAllResponsiblePersonChips()" placeholder="เลือกหรือระบุชื่อผู้รับผิดชอบ..." class="w-full bg-slate-950 border border-amber-500/50 rounded-lg px-2.5 py-1 text-white font-bold text-xs">
             </div>
           </div>
 
@@ -3094,12 +3071,11 @@
                     </select>
                   </div>
                   <div>
-                    <div class="flex items-center justify-between mb-1">
-                      <label class="block text-amber-300 font-bold">ผู้รับเข้าสต็อก / ผู้รับผิดชอบ: <span class="text-rose-400">*</span></label>
-                      <button type="button" onclick="promptAddOrderTakerModal('lot-receive-by')" class="px-2 py-0.5 rounded bg-amber-600/20 hover:bg-amber-600/40 text-amber-300 border border-amber-500/40 text-[10px] font-bold">+ เพิ่มรายชื่อ</button>
+                    <label class="block text-amber-300 font-bold mb-1">ผู้รับเข้าสต็อก / ผู้รับผิดชอบ (จากบัญชีที่เข้าสู่ระบบ):</label>
+                    <div class="flex items-center gap-2">
+                      <input type="text" id="lot-receive-by" readonly aria-readonly="true" class="w-full bg-slate-950 border border-amber-500/60 rounded-lg px-2.5 py-1.5 text-white font-bold cursor-not-allowed">
+                      <span data-authenticated-role class="shrink-0 rounded bg-slate-900 px-2 py-1.5 text-[10px] text-amber-300">role: -</span>
                     </div>
-                    <div id="lot-receive-by-chips" class="flex items-center gap-1 flex-wrap mb-1.5"></div>
-                    <input type="text" id="lot-receive-by" value="แบงค์ (เจ้าของ)" oninput="renderAllResponsiblePersonChips()" placeholder="เลือกหรือระบุชื่อคนรับเข้า..." class="w-full bg-slate-950 border border-amber-500/60 rounded-lg px-2.5 py-1.5 text-white font-bold">
                   </div>
                 </div>
 
@@ -3237,8 +3213,8 @@
                     <button type="button" id="btn-basket-source-buy" onclick="setBasketReceiveSourceMode('receive_orchard')" class="p-2.5 rounded-xl border border-slate-700 bg-slate-900/70 hover:border-purple-500/50 text-left transition-all flex items-start gap-2.5">
                       <span class="text-xl mt-0.5">🛒</span>
                       <div>
-                        <div class="font-bold text-white text-xs">2. รับเข้าตะกร้า</div>
-                        <div class="text-[10px] text-purple-300">รับเข้าสต็อกโดยไม่บันทึกต้นทุนหรือเจ้าหนี้</div>
+                        <div class="font-bold text-white text-xs">2. รับจากสวน</div>
+                        <div class="text-[10px] text-purple-300">รับตะกร้าที่มาพร้อมส้มจากสวนเข้าคลัง</div>
                       </div>
                     </button>
                   </div>
@@ -3756,12 +3732,11 @@
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div>
-                <div class="flex items-center justify-between mb-1">
-                  <label class="block text-amber-300 font-bold">ผู้บันทึกส่งออก/ส่งคืน (ผู้รับผิดชอบ):</label>
-                  <button type="button" onclick="promptAddOrderTakerModal('outbound-by-input')" class="px-2 py-0.5 rounded bg-amber-600/20 hover:bg-amber-600/40 text-amber-300 border border-amber-500/40 text-[10px] font-bold">+ เพิ่มรายชื่อ</button>
+                <label class="block text-amber-300 font-bold mb-1">ผู้บันทึกส่งออก/ส่งคืน (จากบัญชีที่เข้าสู่ระบบ):</label>
+                <div class="flex items-center gap-2">
+                  <input type="text" id="outbound-by-input" readonly aria-readonly="true" class="w-full bg-slate-950 border border-amber-500/60 rounded-lg px-2.5 py-1.5 text-white font-bold cursor-not-allowed">
+                  <span data-authenticated-role class="shrink-0 rounded bg-slate-900 px-2 py-1.5 text-[10px] text-amber-300">role: -</span>
                 </div>
-                <div id="outbound-by-chips" class="flex items-center gap-1 flex-wrap mb-1.5"></div>
-                <input type="text" id="outbound-by-input" value="แบงค์ (เจ้าของ)" oninput="renderAllResponsiblePersonChips()" class="w-full bg-slate-950 border border-amber-500/60 rounded-lg px-2.5 py-1.5 text-white font-bold">
               </div>
               <div>
                 <label class="block text-slate-300 font-semibold mb-1">ส่งคืนที่ไหน / ฝากรถคันไหน:</label>
@@ -4428,7 +4403,7 @@
         <span class="text-[11px] font-bold text-slate-400 px-2 flex items-center gap-1"><i class="fas fa-filter text-amber-400"></i> หมวดตั้งค่า:</span>
         <button type="button" id="btn-settings-cat-all" onclick="filterSettingsSection('all')" class="px-3 py-1.5 rounded-lg font-bold bg-amber-500 text-slate-950 shadow">ทั้งหมด</button>
         <button type="button" id="btn-settings-cat-account" onclick="filterSettingsSection('account')" class="px-3 py-1.5 rounded-lg font-semibold bg-slate-950 text-slate-300 hover:text-white border border-slate-800">🔐 ระบบซิงค์ & รหัสผ่าน</button>
-        <button type="button" id="btn-settings-cat-people" onclick="filterSettingsSection('people')" class="px-3 py-1.5 rounded-lg font-semibold bg-slate-950 text-slate-300 hover:text-white border border-slate-800">🏪 สาขาราดหน้า & ผู้รับผิดชอบ</button>
+        <button type="button" id="btn-settings-cat-people" onclick="filterSettingsSection('people')" class="px-3 py-1.5 rounded-lg font-semibold bg-slate-950 text-slate-300 hover:text-white border border-slate-800">🏪 สาขาราดหน้า</button>
         <button type="button" id="btn-settings-cat-master" onclick="filterSettingsSection('master')" class="px-3 py-1.5 rounded-lg font-semibold bg-slate-950 text-slate-300 hover:text-white border border-slate-800">📦 กล่อง • เบอร์ส้ม • ตะกร้า • ซัพพลายเออร์</button>
       </div>
 
@@ -4527,20 +4502,6 @@
           </div>
           <p class="text-[11px] text-slate-400">รายชื่อสาขาสำหรับรับออเดอร์และระบบโยกย้ายส้มเหลือ:</p>
           <div id="settings-branches-list" class="flex flex-wrap gap-2"></div>
-        </div>
-
-        <!-- จัดการรายชื่อผู้รับผิดชอบ / ผู้รับออเดอร์ / ผู้รับเข้า / ผู้ตรวจนับ (Shared Responsible Persons Add-on) -->
-        <div data-settings-sec="people" class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
-          <div class="flex items-center justify-between border-b border-slate-800 pb-2">
-            <h3 class="font-bold text-xs sm:text-sm text-amber-400 flex items-center gap-2">
-              <i class="fas fa-user-check"></i> รายชื่อผู้รับผิดชอบ / ผู้รับออเดอร์ / ผู้รับเข้า / ผู้ตรวจนับ
-            </h3>
-            <button onclick="promptAddOrderTakerModal()" class="text-[10px] px-2 py-0.5 bg-amber-600 hover:bg-amber-500 text-white rounded font-bold">
-              + เพิ่มผู้รับผิดชอบ
-            </button>
-          </div>
-          <p class="text-[11px] text-slate-400">ใช้ร่วมกันทุกหน้าที่มีผู้รับผิดชอบ: หน้าคีย์ออเดอร์, หน้ารับเข้าล็อต, หน้าปรับยอดสต็อก (ผู้ตรวจนับ), และหน้าโยกส้ม:</p>
-          <div id="settings-ordertakers-list" class="flex flex-wrap gap-2"></div>
         </div>
 
         <!-- การ์ดใหม่: จัดการหมวดหมู่ของกล่อง & บรรจุภัณฑ์ (Packaging Categories Add-on) -->
@@ -7259,16 +7220,13 @@
         </div>
 
         <div class="bg-slate-950 p-2.5 rounded-xl border border-amber-500/40 space-y-1.5">
-          <div class="flex items-center justify-between gap-2">
-            <label class="text-[11px] font-bold text-amber-300 flex items-center gap-1">
-              <i class="fas fa-user-check text-amber-400"></i> ผู้รับผิดชอบโยกส้ม: <span class="text-rose-400">*</span>
-            </label>
-            <button type="button" onclick="promptAddOrderTakerModal('modal-transfer-by')" class="px-2 py-0.5 rounded bg-amber-600/20 hover:bg-amber-600/40 text-amber-300 border border-amber-500/40 text-[10px] font-bold">
-              + เพิ่มรายชื่อ
-            </button>
+          <label class="text-[11px] font-bold text-amber-300 flex items-center gap-1">
+            <i class="fas fa-user-check text-amber-400"></i> ผู้รับผิดชอบโยกส้ม (จากบัญชีที่เข้าสู่ระบบ)
+          </label>
+          <div class="flex items-center gap-2">
+            <input type="text" id="modal-transfer-by" readonly aria-readonly="true" class="w-full bg-slate-900 border border-amber-500/50 rounded-lg px-2.5 py-1 text-white font-bold text-xs cursor-not-allowed">
+            <span data-authenticated-role class="shrink-0 rounded bg-slate-800 px-2 py-1 text-[10px] text-amber-300">role: -</span>
           </div>
-          <div id="modal-transfer-by-chips" class="flex items-center gap-1.5 flex-wrap"></div>
-          <input type="text" id="modal-transfer-by" value="แบงค์ (เจ้าของ)" oninput="renderAllResponsiblePersonChips()" placeholder="เลือกหรือระบุชื่อผู้รับผิดชอบ..." class="w-full bg-slate-900 border border-amber-500/50 rounded-lg px-2.5 py-1 text-white font-bold text-xs">
         </div>
       </div>
 
@@ -7914,19 +7872,14 @@
       <div class="bg-slate-950 p-3 rounded-xl border border-amber-500/50 space-y-2 text-xs">
         <div class="flex items-center justify-between flex-wrap gap-2">
           <label class="font-bold text-amber-300 flex items-center gap-1.5">
-            <i class="fas fa-user-check text-amber-400"></i> 4. ผู้ทำการตรวจนับ / ผู้รับผิดชอบปรับยอด (Auditor): <span class="text-rose-400">*</span>
+            <i class="fas fa-user-check text-amber-400"></i> 4. ผู้ตรวจนับ / ผู้ปรับยอด (จากบัญชีที่เข้าสู่ระบบ)
           </label>
-          <div class="flex items-center gap-2">
-            <button type="button" onclick="promptAddOrderTakerModal('audit-operator-input')" class="px-2 py-0.5 rounded-lg bg-amber-600/20 hover:bg-amber-600/40 text-amber-300 border border-amber-500/40 text-[10px] font-bold flex items-center gap-1">
-              <i class="fas fa-plus"></i> เพิ่มรายชื่อผู้ตรวจนับ
-            </button>
-            <span class="text-[10px] text-emerald-400 flex items-center gap-1"><i class="fas fa-cloud-arrow-up"></i> ซิงค์ Sheets</span>
-          </div>
+          <span class="text-[10px] text-emerald-400 flex items-center gap-1"><i class="fas fa-cloud-arrow-up"></i> ซิงค์ Sheets</span>
         </div>
-        <div id="audit-operator-chips" class="flex items-center gap-1.5 flex-wrap"></div>
         <div class="flex items-center gap-2">
-          <input type="text" id="audit-operator-input" value="แบงค์ (เจ้าของ)" oninput="renderAllResponsiblePersonChips()" placeholder="เลือกจากปุ่มด้านบน หรือพิมพ์ชื่อผู้ตรวจนับ..." class="w-full bg-slate-900 border border-amber-500/60 rounded-lg px-3 py-1.5 text-white font-bold text-xs focus:outline-none focus:border-amber-400">
-          <strong id="audit-operator-name" class="hidden">แบงค์ (เจ้าของ)</strong>
+          <input type="text" id="audit-operator-input" readonly aria-readonly="true" class="w-full bg-slate-900 border border-amber-500/60 rounded-lg px-3 py-1.5 text-white font-bold text-xs cursor-not-allowed">
+          <span data-authenticated-role class="shrink-0 rounded bg-slate-800 px-2 py-1.5 text-[10px] text-amber-300">role: -</span>
+          <strong id="audit-operator-name" class="hidden"></strong>
         </div>
       </div>
 
@@ -8010,12 +7963,11 @@
         </div>
 
         <div class="bg-slate-950 p-2.5 rounded-xl border border-amber-500/40 space-y-1.5">
-          <div class="flex items-center justify-between gap-2">
-            <label class="block text-amber-300 font-bold text-[11px]">ผู้รับเข้าสต็อก / ผู้รับผิดชอบ: <span class="text-rose-400">*</span></label>
-            <button type="button" onclick="promptAddOrderTakerModal('restock-operator-input')" class="px-2 py-0.5 rounded bg-amber-600/20 hover:bg-amber-600/40 text-amber-300 border border-amber-500/40 text-[10px] font-bold">+ เพิ่มรายชื่อ</button>
+          <label class="block text-amber-300 font-bold text-[11px] mb-1">ผู้รับเข้าสต็อก (จากบัญชีที่เข้าสู่ระบบ):</label>
+          <div class="flex items-center gap-2">
+            <input type="text" id="restock-operator-input" readonly aria-readonly="true" class="w-full bg-slate-900 border border-amber-500/50 rounded-lg px-2.5 py-1 text-white font-bold text-xs cursor-not-allowed">
+            <span data-authenticated-role class="shrink-0 rounded bg-slate-800 px-2 py-1 text-[10px] text-amber-300">role: -</span>
           </div>
-          <div id="restock-operator-chips" class="flex items-center gap-1 flex-wrap"></div>
-          <input type="text" id="restock-operator-input" value="แบงค์ (เจ้าของ)" oninput="renderAllResponsiblePersonChips()" class="w-full bg-slate-900 border border-amber-500/50 rounded-lg px-2.5 py-1 text-white font-bold text-xs">
         </div>
       </div>
 
@@ -8220,12 +8172,11 @@
             <input type="number" id="edit-lot-shelflife" min="0" max="365" class="w-full bg-slate-950 border border-amber-500 rounded-lg px-2.5 py-1.5 text-amber-300 font-mono font-bold text-center">
           </div>
           <div>
-            <div class="flex items-center justify-between mb-1">
-              <label class="block text-amber-300 font-bold">ชื่อผู้รับเข้า / ผู้แก้ไขล็อต:</label>
-              <button type="button" onclick="promptAddOrderTakerModal('edit-lot-by')" class="px-2 py-0.5 rounded bg-amber-600/20 hover:bg-amber-600/40 text-amber-300 border border-amber-500/40 text-[10px] font-bold">+ เพิ่มรายชื่อ</button>
+            <label class="block text-amber-300 font-bold mb-1">ผู้แก้ไขล็อต (จากบัญชีที่เข้าสู่ระบบ):</label>
+            <div class="flex items-center gap-2">
+              <input type="text" id="edit-lot-by" readonly aria-readonly="true" class="w-full bg-slate-950 border border-amber-500/60 rounded-lg px-2.5 py-1.5 text-white font-bold cursor-not-allowed">
+              <span data-authenticated-role class="shrink-0 rounded bg-slate-900 px-2 py-1.5 text-[10px] text-amber-300">role: -</span>
             </div>
-            <div id="edit-lot-by-chips" class="flex items-center gap-1 flex-wrap mb-1.5"></div>
-            <input type="text" id="edit-lot-by" oninput="renderAllResponsiblePersonChips()" class="w-full bg-slate-950 border border-amber-500/60 rounded-lg px-2.5 py-1.5 text-white font-bold">
           </div>
         </div>
 
@@ -8633,7 +8584,6 @@
     const STORAGE_CUSTOMERS = 'PIYAPORN_CUSTOMERS_V18_RECV';
     const STORAGE_SETTINGS = 'PIYAPORN_SETTINGS_V18_RECV';
     const STORAGE_BRANCHES = 'PIYAPORN_BRANCHES_V18_RECV';
-    const STORAGE_TAKERS = 'PIYAPORN_ORDER_TAKERS_V18_RECV';
     const STORAGE_BOX_CATEGORIES = 'PIYAPORN_BOX_CATEGORIES_V18_RECV';
 
     let currentUser = null;
@@ -8642,7 +8592,6 @@
     let currentTvDateFilter = 'all';
     let activeInvoiceOrder = null;
     let editingOrderId = null;
-    let selectedOrderTaker = '';
     let stockLots = [];
     let outboundLogs = [];
     let basketMovements = [];
@@ -8664,7 +8613,7 @@
 
     function getAuthenticatedActorName() {
       if (!currentUser) return '';
-      return String(currentUser.displayName || currentUser.name || currentUser.username || '').trim();
+      return String(currentUser.displayName || currentUser.username || '').trim();
     }
 
     function getAuthenticatedActorUsername() {
@@ -8672,34 +8621,15 @@
       return String(currentUser.username || '').trim();
     }
 
+    function getAuthenticatedActorRole() {
+      return String(currentUser?.role || '').trim();
+    }
+
     function syncAuthenticatedAttribution() {
       const actorName = getAuthenticatedActorName();
       if (!actorName) return;
 
-      if (!Array.isArray(orderTakers)) orderTakers = [];
-      if (!orderTakers.includes(actorName)) orderTakers.push(actorName);
-      selectedOrderTaker = actorName;
-
-      const responsibleFields = [
-        'page-transfer-by',
-        'lot-receive-by',
-        'outbound-by-input',
-        'modal-transfer-by',
-        'audit-operator-input',
-        'audit-operator-name',
-        'restock-operator-input',
-      ];
-      responsibleFields.forEach((fieldId) => {
-        const field = document.getElementById(fieldId);
-        if (!field) return;
-        if (field.tagName === 'INPUT') {
-          const value = field.value.trim();
-          if (!value || value === 'แบงค์ (เจ้าของ)') field.value = actorName;
-        } else {
-          const value = field.textContent.trim();
-          if (!value || value === 'แบงค์ (เจ้าของ)') field.textContent = actorName;
-        }
-      });
+      renderAllResponsiblePersonChips();
     }
 
     function recordBasketMovement({
@@ -8879,8 +8809,8 @@
       const snapshot = {};
       const values = {
         orders, orangeKgStock, boxStock, basketStock, customers, auditLogs,
-        stockLots, outboundLogs, basketMovements, usersDatabase, systemSettings, radnaBranches,
-        orderTakers, realtimeConfig, claimsRegistry, apManualRecords,
+        stockLots, outboundLogs, basketMovements, systemSettings, radnaBranches,
+        realtimeConfig, claimsRegistry, apManualRecords,
         expectedHarvestBatches, boxCategories, productCatalog,
         pricingChannels, receivingSources
       };
@@ -8904,16 +8834,8 @@
         if (Array.isArray(data.outboundLogs)) outboundLogs = data.outboundLogs;
         if (Array.isArray(data.basketMovements)) basketMovements = data.basketMovements;
         if (Array.isArray(data.radnaBranches)) radnaBranches = data.radnaBranches;
-        if (Array.isArray(data.orderTakers)) orderTakers = data.orderTakers;
         if (data.systemSettings && typeof data.systemSettings === 'object') {
           systemSettings = Object.assign(systemSettings, data.systemSettings);
-        }
-        if (Array.isArray(data.usersDatabase)) {
-          usersDatabase = data.usersDatabase.map((user) => ({
-            username: user.username,
-            name: user.name || user.displayName,
-            role: user.role
-          }));
         }
         if (typeof boxCategories !== 'undefined' && Array.isArray(data.boxCategories)) boxCategories = data.boxCategories;
         if (typeof productCatalog !== 'undefined' && Array.isArray(data.productCatalog)) productCatalog = data.productCatalog;
@@ -9055,18 +8977,11 @@
       }
     ];
 
-    let usersDatabase = [
-      { username: 'admin', name: 'แบงค์ (เจ้าของ)', role: 'admin' },
-      { username: 'order_taker', name: 'แอดมินรับออเดอร์ (หน้าบ้าน)', role: 'order_taker' },
-      { username: 'staff', name: 'พนักงานคัดส้ม (โรงแพ็ค)', role: 'staff' }
-    ];
-
     let systemSettings = {
       brandName: 'ไร่ส้มปิยพร'
     };
 
     let radnaBranches = ['กิ่งแก้ว', 'ลาดกระบัง', 'บางพลี', 'บางปลา', 'แพรกษา'];
-    let orderTakers = ['แบงค์ (เจ้าของ)'];
 
     const provincesList = [
       'กรุงเทพมหานคร', 'กระบี่', 'กาญจนบุรี', 'กาฬสินธุ์', 'กำแพงเพชร', 'ขอนแก่น', 'จันทบุรี', 'ฉะเชิงเทรา', 'ชลบุรี', 'ชัยนาท',
@@ -30873,16 +30788,11 @@
           currentUser = {
             username: session.username || role,
             displayName: session.displayName || '',
-            name: session.displayName || (role === 'admin'
-              ? 'แบงค์ (เจ้าของ)'
-              : role === 'staff'
-                ? 'พนักงานคัดส้ม (โรงแพ็ค)'
-                : 'แอดมินรับออเดอร์ (หน้าบ้าน)'),
+            name: session.displayName || session.username || role,
             role
           };
         } else {
           currentUser = null;
-          selectedOrderTaker = '';
         }
       } catch (error) {
         currentUser = null;
@@ -30929,8 +30839,6 @@
         const savedBranches = localStorage.getItem(STORAGE_BRANCHES);
         if (savedBranches) radnaBranches = JSON.parse(savedBranches);
 
-        const savedTakers = localStorage.getItem(STORAGE_TAKERS);
-        if (savedTakers) orderTakers = JSON.parse(savedTakers);
         if (typeof STORAGE_BOX_CATEGORIES !== 'undefined') {
           const savedCats = localStorage.getItem(STORAGE_BOX_CATEGORIES);
           if (savedCats) {
@@ -30939,7 +30847,6 @@
           }
           if (typeof ensureDefaultBoxCategoriesPresent === 'function') ensureDefaultBoxCategoriesPresent();
         }
-        if (orderTakers.length > 0) selectedOrderTaker = orderTakers[0];
 
         const savedBoxCats = localStorage.getItem(STORAGE_BOX_CATEGORIES);
         if (savedBoxCats) {
@@ -31055,20 +30962,25 @@
       if (!currentUser) {
         if (loginOverlay) loginOverlay.classList.remove('hidden');
         document.body.classList.remove('role-staff-mode');
+        if (currentUserNameEl) currentUserNameEl.textContent = '-';
+        if (currentUserRoleEl) currentUserRoleEl.textContent = 'role: -';
+        renderAllResponsiblePersonChips();
+        if (typeof renderOrderTakerChips === 'function') renderOrderTakerChips();
       } else {
         syncAuthenticatedAttribution();
         const isAdmin = currentUser.role === 'admin';
         if (loginOverlay) loginOverlay.classList.add('hidden');
         document.body.classList.toggle('role-staff-mode', !isAdmin);
 
-        if (currentUserNameEl) currentUserNameEl.textContent = currentUser.name || currentUser.username;
+        if (currentUserNameEl) currentUserNameEl.textContent = getAuthenticatedActorName();
         if (currentUserRoleEl) {
-          currentUserRoleEl.textContent =
+          const roleName =
             isAdmin
               ? 'ผู้ดูแลระบบ (Admin)'
               : currentUser.role === 'order_taker'
                 ? 'คนรับออเดอร์ (POS)'
                 : 'พนักงานหน้าบ้าน (Staff)';
+          currentUserRoleEl.textContent = `${roleName} • role: ${currentUser.role}`;
           currentUserRoleEl.className =
             isAdmin
               ? 'text-[9px] text-amber-400 font-bold leading-tight'
@@ -31138,11 +31050,7 @@
         currentUser = {
           username: payload.username || apiUsername,
           displayName: payload.displayName || '',
-          name: payload.displayName || (role === 'admin'
-            ? 'แบงค์ (เจ้าของ)'
-            : role === 'staff'
-              ? 'พนักงานคัดส้ม (โรงแพ็ค)'
-              : 'แอดมินรับออเดอร์ (หน้าบ้าน)'),
+          name: payload.displayName || payload.username || apiUsername,
           role
         };
         try { localStorage.setItem(STORAGE_AUTH_USER, JSON.stringify(currentUser)); } catch(e) {}
@@ -31250,62 +31158,32 @@
       });
     }
 
-    const RESPONSIBLE_PERSON_FIELD_PAIRS = [
-      { inputId: 'lot-receive-by', chipsId: 'lot-receive-by-chips' },
-      { inputId: 'outbound-by-input', chipsId: 'outbound-by-chips' },
-      { inputId: 'edit-lot-by', chipsId: 'edit-lot-by-chips' },
-      { inputId: 'audit-operator-input', chipsId: 'audit-operator-chips' },
-      { inputId: 'restock-operator-input', chipsId: 'restock-operator-chips' },
-      { inputId: 'page-transfer-by', chipsId: 'page-transfer-by-chips' },
-      { inputId: 'modal-transfer-by', chipsId: 'modal-transfer-by-chips' }
-    ];
-
-    function selectResponsiblePersonForInput(inputId, name) {
-      const inp = document.getElementById(inputId);
-      if (inp) {
-        inp.value = name;
-      }
-      if (inputId === 'audit-operator-input') {
-        const opName = document.getElementById('audit-operator-name');
-        if (opName) opName.textContent = name;
-      }
-      selectedOrderTaker = name;
-      renderOrderTakerChips();
-    }
-
     function renderAllResponsiblePersonChips() {
-      if (!Array.isArray(orderTakers) || orderTakers.length === 0) {
-        orderTakers = ['แบงค์ (เจ้าของ)'];
-      }
-      const defaultName = selectedOrderTaker || orderTakers[0] || 'แบงค์ (เจ้าของ)';
-
-      RESPONSIBLE_PERSON_FIELD_PAIRS.forEach(pair => {
-        const inp = document.getElementById(pair.inputId);
-        const box = document.getElementById(pair.chipsId);
-        if (inp && !inp.value.trim()) {
-          inp.value = defaultName;
+      const actorName = getAuthenticatedActorName();
+      const actorRole = getAuthenticatedActorRole();
+      const fieldIds = [
+        'page-transfer-by',
+        'modal-transfer-by',
+        'lot-receive-by',
+        'outbound-by-input',
+        'audit-operator-input',
+        'restock-operator-input',
+        'edit-lot-by',
+      ];
+      fieldIds.forEach((fieldId) => {
+        const field = document.getElementById(fieldId);
+        if (field) {
+          field.value = actorName;
+          field.readOnly = true;
         }
-        if (!box) return;
-        const currentVal = inp ? inp.value.trim() : defaultName;
-        box.innerHTML = '';
-
-        orderTakers.forEach(name => {
-          const isAct = currentVal === name;
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.onclick = () => selectResponsiblePersonForInput(pair.inputId, name);
-          btn.className = isAct
-            ? 'px-2 py-0.5 rounded-lg bg-amber-500 text-slate-950 font-bold text-[11px] shadow flex items-center gap-1 transition-all'
-            : 'px-2 py-0.5 rounded-lg bg-slate-900 text-slate-300 border border-slate-700 hover:border-amber-500/50 text-[11px] transition-all flex items-center gap-1';
-          btn.innerHTML = `<i class="fas ${isAct ? 'fa-check-circle' : 'fa-user text-[9px] text-slate-500'}"></i> <span>${name}</span>`;
-          box.appendChild(btn);
-        });
       });
-
+      document.querySelectorAll('[data-authenticated-role]').forEach((roleLabel) => {
+        roleLabel.textContent = actorRole ? `role: ${actorRole}` : 'role: -';
+      });
       const opInput = document.getElementById('audit-operator-input');
       const opName = document.getElementById('audit-operator-name');
       if (opInput && opName) {
-        opName.textContent = opInput.value.trim() || defaultName;
+        opName.textContent = actorName;
       }
     }
 
@@ -31326,81 +31204,11 @@
       const container = document.getElementById('order-taker-chips-container');
       const badge = document.getElementById('current-taker-badge');
       const creatorUsername = document.getElementById('order-creator-username');
-      if (!selectedOrderTaker && orderTakers.length > 0) {
-        selectedOrderTaker = orderTakers[0];
-      }
+      if (container) container.textContent = getAuthenticatedActorName();
 
-      if (container) {
-        container.innerHTML = '';
-        orderTakers.forEach(name => {
-          const isActive = selectedOrderTaker === name;
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.onclick = () => selectOrderTaker(name);
-          btn.className = isActive
-            ? 'px-2.5 py-1 rounded-lg bg-amber-500 text-slate-950 font-bold text-xs shadow flex items-center gap-1 transition-all'
-            : 'px-2.5 py-1 rounded-lg bg-slate-950 text-slate-300 border border-slate-700 hover:border-amber-500/50 text-xs transition-all flex items-center gap-1';
-          btn.innerHTML = `<i class="fas ${isActive ? 'fa-check-circle' : 'fa-circle text-[8px] text-slate-600'}"></i> <span>${name}</span>`;
-          container.appendChild(btn);
-        });
-      }
-
-      if (badge) badge.textContent = getOrderCreatorDisplayName();
+      if (badge) badge.textContent = getAuthenticatedActorName();
       if (creatorUsername) creatorUsername.textContent = getOrderCreatorDisplayName();
       renderAllResponsiblePersonChips();
-    }
-
-    function selectOrderTaker(name) {
-      selectedOrderTaker = name;
-      renderOrderTakerChips();
-    }
-
-    function promptAddOrderTakerModal(targetInputId = '') {
-      openCustomInputModal('เพิ่มรายชื่อผู้รับผิดชอบใหม่', 'ระบุชื่อผู้รับออเดอร์ / ผู้รับเข้า / ผู้ตรวจนับ (ใช้ร่วมกันได้ทุกหน้า):', 'เช่น แบงค์ (เจ้าของ) / แอดมินบีม / เฮียตี๋', '', (name) => {
-        if (!name) return;
-        if (!orderTakers.includes(name)) {
-          orderTakers.push(name);
-          selectedOrderTaker = name;
-          if (targetInputId) {
-            const targetIn = document.getElementById(targetInputId);
-            if (targetIn) targetIn.value = name;
-          }
-          saveAll();
-          renderOrderTakerChips();
-          renderSettingsAddonView();
-      if (typeof renderProductBuilderPage === 'function') renderProductBuilderPage();
-          showToast(`เพิ่มรายชื่อผู้รับผิดชอบ "${name}" เรียบร้อยแล้ว (ใช้งานได้ทุกหน้า)`);
-        } else {
-          selectedOrderTaker = name;
-          if (targetInputId) {
-            const targetIn = document.getElementById(targetInputId);
-            if (targetIn) targetIn.value = name;
-          }
-          renderOrderTakerChips();
-          showToast('มีรายชื่อนี้อยู่แล้ว เลือกใช้งานทันที', 'info');
-        }
-      });
-    }
-
-    function removeOrderTaker(index) {
-      if (!currentUser || currentUser.role !== 'admin') {
-        showToast('เฉพาะ Admin เท่านั้นที่ลบรายชื่อได้', 'warn');
-        return;
-      }
-      if (orderTakers.length <= 1) {
-        showToast('ต้องมีรายชื่อผู้รับออเดอร์อย่างน้อย 1 คน', 'warn');
-        return;
-      }
-      openConfirmModal('ยืนยันลบผู้รับออเดอร์', `คุณต้องการลบชื่อ "${orderTakers[index]}" ใช่หรือไม่?`, true, () => {
-        const removed = orderTakers.splice(index, 1);
-        if (selectedOrderTaker === removed[0]) {
-          selectedOrderTaker = orderTakers[0] || '';
-        }
-        saveAll();
-        renderOrderTakerChips();
-        renderSettingsAddonView();
-        showToast(`ลบรายชื่อ "${removed[0]}" เรียบร้อย`);
-      });
     }
 
     function renderBasketTypeSelects() {
@@ -31439,7 +31247,6 @@
         localStorage.setItem(STORAGE_OUTBOUND_LOGS, JSON.stringify(outboundLogs));
         localStorage.setItem(STORAGE_SETTINGS, JSON.stringify(systemSettings));
         localStorage.setItem(STORAGE_BRANCHES, JSON.stringify(radnaBranches));
-        localStorage.setItem(STORAGE_TAKERS, JSON.stringify(orderTakers));
         if (typeof boxCategories !== 'undefined') {
           localStorage.setItem(STORAGE_BOX_CATEGORIES, JSON.stringify(boxCategories));
         }
@@ -32079,7 +31886,7 @@
               diffValueBaht: 0,
               reason: `อัปเดตสถานะจาก "จัดเสร็จแล้ว" ➔ "จัดส่งแล้ว" พร้อมกัน ${matching.length} คิว`,
               notes: `ปลดล็อกระบบรับคืนตะกร้า / โยกส้มเหลือ / แจ้งเคลมหลังการขายอัตโนมัติ`,
-              auditorName: (currentUser && currentUser.name) ? currentUser.name : 'แบงค์ (เจ้าของ)',
+              auditorName: getAuthenticatedActorName() || 'unknown',
               syncedToSheets: true,
               syncedAt: shipTime
             });
@@ -33239,7 +33046,7 @@
               diffValueBaht: Math.round(diffKg * (it.costPrice || 35)),
               reason: 'แก้ไขยอดคงเหลือโดยตรงในหน้าสต็อก',
               notes: `ปรับยอดจาก ${prevKg} เป็น ${nextVal} กก.`,
-              auditorName: (currentUser && (currentUser.displayName || currentUser.name)) || 'แบงค์ (เจ้าของ)',
+              auditorName: getAuthenticatedActorName() || 'unknown',
               syncedToSheets: true,
               syncedAt: tStr
             });
@@ -33290,7 +33097,7 @@
               diffValueBaht: Math.round(diffCnt * (b.costPrice || 20)),
               reason: 'แก้ไขยอดคงเหลือโดยตรงในหน้าสต็อก',
               notes: `ปรับยอดจาก ${prevCnt} เป็น ${nextVal} ใบ`,
-              auditorName: (currentUser && (currentUser.displayName || currentUser.name)) || 'แบงค์ (เจ้าของ)',
+              auditorName: getAuthenticatedActorName() || 'unknown',
               syncedToSheets: true,
               syncedAt: tStr
             });
@@ -33341,7 +33148,7 @@
               diffValueBaht: Math.round(diffCnt * 80),
               reason: 'แก้ไขยอดคงเหลือโดยตรงในหน้าสต็อก',
               notes: `ปรับยอดจาก ${prevCnt} เป็น ${nextVal} ใบ`,
-              auditorName: (currentUser && (currentUser.displayName || currentUser.name)) || 'แบงค์ (เจ้าของ)',
+              auditorName: getAuthenticatedActorName() || 'unknown',
               syncedToSheets: true,
               syncedAt: tStr
             });
@@ -33852,21 +33659,6 @@
             <button type="button" onclick="removeBranch(${index})" title="ลบสาขา" class="text-rose-400 hover:text-rose-300 text-[10px] p-0.5"><i class="fas fa-times"></i></button>
           `;
           branchContainer.appendChild(chip);
-        });
-      }
-
-      const takersContainer = document.getElementById('settings-ordertakers-list');
-      if (takersContainer) {
-        takersContainer.innerHTML = '';
-        orderTakers.forEach((tName, index) => {
-          const chip = document.createElement('div');
-          chip.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-950 border border-amber-500/40 text-amber-300 text-xs';
-          chip.innerHTML = `
-            <span><i class="fas fa-user-check mr-1 text-[10px]"></i>${tName}</span>
-            <button type="button" onclick="promptEditOrderTakerModal(${index})" title="แก้ไขชื่อผู้รับผิดชอบ" class="text-sky-300 hover:text-white text-[10px] ml-1 p-0.5"><i class="fas fa-pen"></i></button>
-            <button type="button" onclick="removeOrderTaker(${index})" title="ลบรายชื่อ" class="text-rose-400 hover:text-rose-300 text-[10px] p-0.5"><i class="fas fa-times"></i></button>
-          `;
-          takersContainer.appendChild(chip);
         });
       }
 
@@ -35487,7 +35279,7 @@
           diffValueBaht: finNew.netRevenue,
           reason: `${newOrder.isPreOrder ? '[พรีออเดอร์] ' : ''}เปิดบิลคิว #${newOrder.queueNo} (#${newOrder.id}) • กำหนดส่ง ${formatThaiDate(newOrder.deliveryDate)}${isNewWaitingPreOrder ? ' • พักรอตัดสต็อกเมื่อส้มเข้าคลัง' : ''}${newOrder.basketCount > 0 ? ` • ตะกร้า ${newOrder.basketCount} ใบ` : ''}`,
           notes: newOrder.notes || `ยอดขายสุทธิ ฿${finNew.netRevenue.toLocaleString()}`,
-          auditorName: newOrder.orderTaker || 'แบงค์ (เจ้าของ)',
+          auditorName: getAuthenticatedActorName() || 'unknown',
           syncedToSheets: true,
           syncedAt: tStr
         });
@@ -35989,7 +35781,7 @@
       }
 
       if (!window._confirmedModalTransferBypass) {
-        const opBy = (document.getElementById('modal-transfer-by')?.value || '').trim() || 'แบงค์ (เจ้าของ)';
+        const opBy = getAuthenticatedActorName();
         openTransferSummaryReview({
           sourceOrder,
           destLabel: previewDestLabel,
@@ -36006,7 +35798,7 @@
         return;
       }
 
-      const operatorName = (document.getElementById('modal-transfer-by')?.value || '').trim() || selectedOrderTaker || 'แบงค์ (เจ้าของ)';
+      const operatorName = getAuthenticatedActorName();
       const result = executeUnifiedOrangeAndBasketTransfer({
         sourceOrder,
         targetType,
@@ -36295,7 +36087,7 @@
           diffValueBaht: -fin.netRevenue,
           reason: `ลบบิลคิว #${targetOrder.queueNo} (#${targetOrder.id}) • ${syncActionSummary}`,
           notes: `หักออกจากยอดขาย -฿${fin.netRevenue.toLocaleString()}${unreturnedBaskets > 0 ? ` • ดึงตะกร้ากลับคลัง +${unreturnedBaskets} ใบ` : ''}`,
-          auditorName: (currentUser && currentUser.name) ? currentUser.name : 'แบงค์ (เจ้าของ)',
+          auditorName: getAuthenticatedActorName() || 'unknown',
           syncedToSheets: true,
           syncedAt: tStr
         });
@@ -39887,7 +39679,7 @@
         return;
       }
 
-      const defaultAuditor = selectedOrderTaker || (orderTakers && orderTakers[0]) || 'แบงค์ (เจ้าของ)';
+      const defaultAuditor = getAuthenticatedActorName();
       const opInput = document.getElementById('audit-operator-input');
       if (opInput && !opInput.value.trim()) opInput.value = defaultAuditor;
       const opName = document.getElementById('audit-operator-name');
@@ -40173,7 +39965,7 @@
           diffValueBaht: Math.round(diff * costPrice),
           reason: reason,
           notes: `ปรับยอดจริงจาก ${systemQty} เป็น ${actualQty} ${unit}`,
-          auditorName: (document.getElementById('audit-operator-input')?.value || '').trim() || selectedOrderTaker || 'แบงค์ (เจ้าของ)',
+          auditorName: getAuthenticatedActorName(),
           syncedToSheets: true,
           syncedAt: timeStr
         };
@@ -40207,7 +39999,7 @@
         }
       };
 
-      const auditorPreview = (document.getElementById('audit-operator-input')?.value || '').trim() || selectedOrderTaker || 'แบงค์ (เจ้าของ)';
+      const auditorPreview = getAuthenticatedActorName();
       const diffValBahtPreview = Math.round(diff * costPrice);
       openSummaryReviewModal({
         icon: '⚖️',
@@ -40366,7 +40158,7 @@
         diffValueBaht: Math.round(qty * costPrice),
         reason: source,
         notes: `รับเข้าคลังเพิ่ม +${qty} ${unit}`,
-        auditorName: (document.getElementById('restock-operator-input')?.value || '').trim() || selectedOrderTaker || 'แบงค์ (เจ้าของ)',
+        auditorName: getAuthenticatedActorName(),
         syncedToSheets: true,
         syncedAt: timeStr
       };
@@ -41063,7 +40855,7 @@
         senderId: localClientId,
         actionType: actionType,
         updatedAt: Date.now(),
-        updatedBy: currentUser ? (currentUser.name || currentUser.username) : 'System',
+        updatedBy: getAuthenticatedActorUsername() || 'System',
         orders: orders,
         orangeKgStock: orangeKgStock,
         boxStock: boxStock,
@@ -41072,7 +40864,6 @@
         auditLogs: auditLogs,
         systemSettings: systemSettings,
         radnaBranches: radnaBranches,
-        orderTakers: orderTakers,
         stockLots: typeof stockLots !== 'undefined' ? stockLots : [],
         outboundLogs: typeof outboundLogs !== 'undefined' ? outboundLogs : [],
         pricingChannels: typeof pricingChannels !== 'undefined' ? pricingChannels : undefined,
@@ -41122,7 +40913,6 @@
         if (Array.isArray(incomingData.auditLogs)) auditLogs = incomingData.auditLogs;
         if (incomingData.systemSettings) systemSettings = Object.assign(systemSettings, incomingData.systemSettings);
         if (Array.isArray(incomingData.radnaBranches)) radnaBranches = incomingData.radnaBranches;
-        if (Array.isArray(incomingData.orderTakers)) orderTakers = incomingData.orderTakers;
         if (Array.isArray(incomingData.stockLots)) stockLots = incomingData.stockLots;
         if (Array.isArray(incomingData.outboundLogs)) outboundLogs = incomingData.outboundLogs;
         if (typeof pricingChannels !== 'undefined' && Array.isArray(incomingData.pricingChannels)) pricingChannels = incomingData.pricingChannels;
@@ -41190,8 +40980,6 @@
         const savedBranches = localStorage.getItem(STORAGE_BRANCHES);
         if (savedBranches) radnaBranches = JSON.parse(savedBranches);
 
-        const savedTakers = localStorage.getItem(STORAGE_TAKERS);
-        if (savedTakers) orderTakers = JSON.parse(savedTakers);
 
         if (typeof STORAGE_KEY_CHANNEL_PRICING !== 'undefined') {
           const savedPricing = localStorage.getItem(STORAGE_KEY_CHANNEL_PRICING);
@@ -41937,9 +41725,7 @@
       if (codeIn && !codeIn.value) {
         generateNewLotCode();
       }
-      if (byIn && !byIn.value) {
-        byIn.value = 'แบงค์ (เจ้าของ)';
-      }
+      if (byIn) byIn.value = getAuthenticatedActorName();
 
       const basketSel = document.getElementById('lot-receive-basket-id');
       if (basketSel) {
@@ -42252,7 +42038,7 @@
       const receivedDate = document.getElementById('lot-receive-date')?.value || getFutureDate(0);
       const cat = document.getElementById('lot-receive-cat')?.value || 'kg';
       const shelfLifeDays = parseInt(document.getElementById('lot-receive-shelflife')?.value, 10) || 0;
-      const receiverName = (document.getElementById('lot-receive-by')?.value || '').trim() || 'แบงค์ (เจ้าของ)';
+      const receiverName = getAuthenticatedActorName();
       const notes = (document.getElementById('lot-receive-notes')?.value || '').trim();
 
       let sourceList = cat === 'kg' ? orangeKgStock : (cat === 'box' ? boxStock : basketStock);
@@ -43553,7 +43339,7 @@
       const lotId = document.getElementById('outbound-lot-ref')?.value || '';
       const itemId = document.getElementById('outbound-item-select')?.value || '';
       const qty = parseFloat(document.getElementById('outbound-qty-input')?.value) || 0;
-      const operatorName = (document.getElementById('outbound-by-input')?.value || '').trim() || 'แบงค์ (เจ้าของ)';
+      const operatorName = getAuthenticatedActorName();
       const destination = (document.getElementById('outbound-dest-input')?.value || '').trim() || (cat === 'basket' ? 'ส่งคืนตะกร้าสวน' : 'ส่งออกนอกคลัง');
 
       if (qty <= 0) {
@@ -43891,7 +43677,7 @@
       document.getElementById('edit-lot-code').value = lot.lotNo || '';
       document.getElementById('edit-lot-date').value = lot.receivedDate || getFutureDate(0);
       document.getElementById('edit-lot-shelflife').value = lot.shelfLifeDays !== undefined ? lot.shelfLifeDays : 7;
-      document.getElementById('edit-lot-by').value = lot.receiverName || 'แบงค์ (เจ้าของ)';
+      document.getElementById('edit-lot-by').value = getAuthenticatedActorName();
       document.getElementById('edit-lot-notes').value = lot.notes || '';
       document.getElementById('edit-lot-reason').value = '✏️ แก้ไขข้อมูลล็อตการรับเข้า';
 
@@ -43972,7 +43758,6 @@
 
       const oldLotNo = lot.lotNo;
       const oldShelf = Number(lot.shelfLifeDays) || 0;
-      const oldReceiver = lot.receiverName || 'แบงค์ (เจ้าของ)';
       const oldBasketQty = Number(lot.basketQty) || 0;
       const oldBasketId = lot.basketId || (basketStock[0] ? basketStock[0].id : '');
 
@@ -43986,7 +43771,7 @@
       const newLotNo = (document.getElementById('edit-lot-code').value || '').trim() || oldLotNo;
       const newDate = document.getElementById('edit-lot-date').value || lot.receivedDate;
       const newShelf = parseInt(document.getElementById('edit-lot-shelflife').value, 10) || 0;
-      const newReceiver = (document.getElementById('edit-lot-by').value || '').trim() || 'แบงค์ (เจ้าของ)';
+      const newReceiver = getAuthenticatedActorName();
       const newNotes = (document.getElementById('edit-lot-notes').value || '').trim();
       const editReason = (document.getElementById('edit-lot-reason').value || '').trim() || '✏️ แก้ไขข้อมูลล็อตการรับเข้า';
       const newBasketId = document.getElementById('edit-lot-basket-id')?.value || oldBasketId;
@@ -44259,7 +44044,6 @@
         const metaChanges = [];
         if (oldLotNo !== newLotNo) metaChanges.push(`รหัสล็อต ${oldLotNo} ➔ ${newLotNo}`);
         if (oldShelf !== newShelf) metaChanges.push(`อายุเก็บ ${oldShelf} ➔ ${newShelf} วัน`);
-        if (oldReceiver !== newReceiver) metaChanges.push(`ผู้รับเข้า ${oldReceiver} ➔ ${newReceiver}`);
         if (metaChanges.length === 0) metaChanges.push('อัปเดตข้อมูลหมายเหตุล็อต');
 
         auditLogs.unshift({
@@ -44320,7 +44104,6 @@
       lot.basketQty = newBasketQty;
       lot.shelfLifeDays = newShelf;
       lot.expiryDate = calculateExpiryDateStr(newDate, newShelf);
-      lot.receiverName = newReceiver;
       lot.notes = newNotes;
 
       lastGoogleSheetsSyncTime = timeStr;
@@ -44427,8 +44210,8 @@
           diffStatus: 'ยกเลิกล็อต',
           diffValueBaht: 0,
           reason: `ลบข้อมูลล็อต ${target.lotNo} ที่ยังไม่ได้ใช้งานและหักคืนสต็อกคลัง`,
-          notes: `ผู้ทำรายการ: ${currentUser?.name || 'Admin'}`,
-          auditorName: currentUser?.name || 'Admin',
+          notes: `ผู้ทำรายการ: ${getAuthenticatedActorName() || 'unknown'}`,
+          auditorName: getAuthenticatedActorName() || 'unknown',
           syncedToSheets: true,
           syncedAt: timeStr
         });
@@ -45886,7 +45669,7 @@
           const cObj = customers.find(c => c.id === cid);
           previewPageDest = cObj ? cObj.name : 'ลูกค้าทั่วไป (ส่งต่อส้มเหลือ)';
         }
-        const opBy = (document.getElementById('page-transfer-by')?.value || '').trim() || 'แบงค์ (เจ้าของ)';
+        const opBy = getAuthenticatedActorName();
         openTransferSummaryReview({
           sourceOrder,
           destLabel: previewPageDest,
@@ -45903,7 +45686,7 @@
         return;
       }
 
-      const operatorName = (document.getElementById('page-transfer-by')?.value || '').trim() || selectedOrderTaker || 'แบงค์ (เจ้าของ)';
+      const operatorName = getAuthenticatedActorName();
       const result = executeUnifiedOrangeAndBasketTransfer({
         sourceOrder,
         targetType,
@@ -47015,7 +46798,7 @@
           const todayIso = getFutureDate(0);
           const timeStr = now.toTimeString().slice(0, 5);
           const dateStr = formatThaiDate(todayIso);
-          const actor = (currentUser && currentUser.name) ? currentUser.name : 'แบงค์ (เจ้าของ)';
+          const actor = getAuthenticatedActorName() || 'unknown';
 
           if (closeIt) {
             const adjustments = [];
@@ -48239,7 +48022,7 @@
           diffValueBaht: 0,
           reason: `เปิดช่องทางขายใหม่ "${name}" • ซิงค์สินค้า ${(newCh.items || []).length} รายการ${defaultIsCredit ? ` • เครดิตเริ่มต้น ${defaultCreditDays} วัน` : ''}`,
           notes: 'ซิงค์หน้ารับออเดอร์ พรีออเดอร์ เจ้าหนี้/ลูกหนี้ จอจัด และยอดขายแล้ว',
-          auditorName: (currentUser && currentUser.name) ? currentUser.name : 'แบงค์ (เจ้าของ)',
+          auditorName: getAuthenticatedActorName() || 'unknown',
           syncedToSheets: true,
           syncedAt: tStrCh
         });
@@ -50023,7 +49806,7 @@
       const timeStr = now.toTimeString().slice(0, 5);
       const dateTimeStr = formatThaiDate(getFutureDate(0)) + ' ' + timeStr;
       const retId = 'RET-' + Math.floor(10000 + Math.random() * 90000);
-      const actorName = (currentUser && (currentUser.displayName || currentUser.name)) ? (currentUser.displayName || currentUser.name) : 'แบงค์ (เจ้าของ)';
+      const actorName = getAuthenticatedActorName() || 'unknown';
 
       if (Array.isArray(outboundLogs)) {
         outboundLogs.unshift({
@@ -50097,7 +49880,7 @@
       const timeStr = now.toTimeString().slice(0, 5);
       const dateTimeStr = formatThaiDate(getFutureDate(0)) + ' ' + timeStr;
       const outLotId = 'OUT-LOT-' + Math.floor(10000 + Math.random() * 90000);
-      const actorName = (currentUser && (currentUser.displayName || currentUser.name)) ? (currentUser.displayName || currentUser.name) : 'แบงค์ (เจ้าของ)';
+      const actorName = getAuthenticatedActorName() || 'unknown';
       const afterWh = bskObj ? (Number(bskObj.count) || 0) : 0;
       recordBasketMovement({
         basketId: bskObj ? bskObj.id : 'basket_orchard',
@@ -51555,7 +51338,7 @@
       const categoryName = cat === 'kg' ? 'ส้มสด (กก.)' : (cat === 'box' ? 'กล่องบรรจุภัณฑ์' : 'ตะกร้าหมุนเวียน');
       const shelfDays = cat === 'kg' ? 7 : 0;
       const expiryDate = calculateExpiryDateStr(todayIso, shelfDays);
-      const actor = (currentUser && currentUser.name) ? currentUser.name : (selectedOrderTaker || 'แบงค์ (เจ้าของ)');
+      const actor = getAuthenticatedActorName();
       const cleanSource = (sourceNote || '').trim() || 'นำเข้าพร้อมสร้างรายการ Add-on ใหม่';
 
       stockLots.unshift({
@@ -52489,7 +52272,7 @@
       const errBox = document.getElementById('claim-modal-inline-error');
       if (errBox) errBox.classList.add('hidden');
       const opBadge = document.getElementById('claim-operator-badge');
-      if (opBadge) opBadge.textContent = currentUser ? (currentUser.name || currentUser.username) : (selectedOrderTaker || 'แบงค์ (เจ้าของ)');
+      if (opBadge) opBadge.textContent = getAuthenticatedActorName();
 
       if (orderId) {
         const ord = (orders || []).find(o => o.id === orderId);
@@ -53041,7 +52824,7 @@
     function executeSaveOrderClaim(draft) {
       const now = new Date();
       const claimId = generateNextClaimId();
-      const operatorName = currentUser ? (currentUser.name || currentUser.username) : (selectedOrderTaker || 'แบงค์ (เจ้าของ)');
+      const operatorName = getAuthenticatedActorName();
 
       if (draft.disposition === 'restock_good') {
         Object.entries(draft.aggregateGradeKg).forEach(([gid, kgVal]) => {
@@ -53329,7 +53112,7 @@
 
       clm.status = 'voided';
       clm.voidedAt = new Date().toISOString();
-      clm.voidedBy = currentUser ? (currentUser.name || currentUser.username) : 'Admin';
+      clm.voidedBy = getAuthenticatedActorName() || 'unknown';
 
       if (Array.isArray(auditLogs)) {
         const nowV = new Date();
@@ -54476,7 +54259,7 @@
       const now = new Date();
       const timeStr = now.toTimeString().slice(0, 5);
       const dateDisp = formatThaiDate(formatLocalDateISO(now));
-      const actor = (currentUser && currentUser.name) ? currentUser.name : 'แบงค์ (เจ้าของ)';
+      const actor = getAuthenticatedActorName() || 'unknown';
 
       if (activeApArSettleContext.mode === 'ar') {
         const order = (orders || []).find(o => o.id === activeApArSettleContext.id);
@@ -54685,7 +54468,7 @@
               diffValueBaht: -amt,
               reason: `Admin ย้อนสถานะบิล #${order.id} กลับเป็นลูกหนี้รอเก็บเงิน (ดึงออกจากหน้ายอดขายชั่วคราว)`,
               notes: '-',
-              auditorName: currentUser.name || 'Admin',
+              auditorName: getAuthenticatedActorName() || 'unknown',
               syncedToSheets: true,
               syncedAt: tStr
             });
@@ -55751,7 +55534,7 @@
       const timeStr = now.toTimeString().slice(0, 5);
       const todayIso = getFutureDate(0);
       const dateStr = formatThaiDate(todayIso);
-      const actor = (currentUser && currentUser.name) ? currentUser.name : (selectedOrderTaker || 'แบงค์ (เจ้าของ)');
+      const actor = getAuthenticatedActorName();
       const categoryName = cat === 'kg' ? 'ส้มสด (กก.)' : (cat === 'box' ? 'กล่องบรรจุภัณฑ์' : 'ตะกร้าหมุนเวียน');
       const diffQty = Number((newQty - oldQty).toFixed(2));
       const srcReadable = getSourceModeReadableLabel(cat, sourceMode);
@@ -56846,7 +56629,7 @@
                 diffValueBaht: 0,
                 reason: `อัปเดตหมวดหมู่กล่อง: ${prevLabel} ➔ ${icon} ${name} (${metricDesc})`,
                 notes: `ซิงค์สินค้าขาย ${linkedProdsCnt} รายการ`,
-                auditorName: (currentUser && currentUser.name) || 'Admin',
+                auditorName: getAuthenticatedActorName() || 'unknown',
                 syncedToSheets: true,
                 syncedAt: tStr
               });
@@ -56905,37 +56688,6 @@
             renderRadnaBranchRadios();
             renderAll();
             showToast(`แก้ไขชื่อสาขาเป็น "${cleanNew}" และซิงค์ทุกบิลเรียบร้อย!`);
-          }
-        });
-      });
-    }
-
-    function promptEditOrderTakerModal(index) {
-      if (!currentUser || currentUser.role !== 'admin') return;
-      const oldName = orderTakers[index];
-      if (!oldName) return;
-      openCustomInputModal('แก้ไขชื่อผู้รับผิดชอบ', 'ระบุชื่อผู้รับผิดชอบใหม่ (ซิงค์ทุกหน้าอัตโนมัติ):', 'เช่น แบงค์ (เจ้าของ)', oldName, (rawNew) => {
-        const cleanNew = (rawNew || '').trim();
-        if (!cleanNew || cleanNew === oldName) return;
-        if (orderTakers.some((n, idx) => idx !== index && n.toLowerCase() === cleanNew.toLowerCase())) {
-          showToast(`มีรายชื่อ "${cleanNew}" อยู่แล้ว`, 'warn');
-          return;
-        }
-        openSummaryReviewModal({
-          icon: '👤',
-          title: 'ตรวจสอบสรุปการแก้ไขชื่อผู้รับผิดชอบ',
-          badge: 'ซิงค์ทุกหน้า',
-          subtitle: 'อัปเดตชื่อในปุ่มลัดผู้คีย์ออเดอร์ หน้ารับเข้าล็อต หน้าตรวจนับ Audit และบิลเดิมที่อ้างอิงชื่อนี้',
-          confirmLabel: 'ชัวร์แล้ว! ยืนยันแก้ไขรายชื่อ',
-          bodyHtml: `<div class="bg-slate-950 p-3.5 rounded-xl border border-amber-500/40 text-xs flex justify-between"><span class="text-slate-400">รายชื่อผู้รับผิดชอบ:</span><strong class="text-white">${escapeReviewHtml(oldName)} <span class="text-amber-300">➔ ${escapeReviewHtml(cleanNew)}</span></strong></div>`,
-          onConfirm: () => {
-            orderTakers[index] = cleanNew;
-            if (selectedOrderTaker === oldName) selectedOrderTaker = cleanNew;
-            (orders || []).forEach(o => { if (o.orderTaker === oldName) o.orderTaker = cleanNew; });
-            (stockLots || []).forEach(l => { if (l.receiverName === oldName) l.receiverName = cleanNew; });
-            saveAll();
-            renderAll();
-            showToast(`อัปเดตรายชื่อเป็น "${cleanNew}" เรียบร้อยแล้ว!`);
           }
         });
       });
@@ -57685,7 +57437,7 @@
           diffValueBaht: fin.netRevenue,
           reason: `${opts.autoTriggeredBy ? `[อัตโนมัติ: ${opts.autoTriggeredBy}] ` : ''}ตัดสต็อกล็อต ${fallbackLot} สำหรับบิลพรีออเดอร์คิว #${order.queueNo} (#${order.id}) • กำหนดส่ง ${formatThaiDate(order.deliveryDate)}`,
           notes: `พร้อมจัดของที่จอจัด/จอ ORDER ทันทีตามกำหนดวันส่ง`,
-          auditorName: (currentUser && currentUser.name) ? currentUser.name : 'แบงค์ (เจ้าของ)',
+          auditorName: getAuthenticatedActorName() || 'unknown',
           syncedToSheets: true,
           syncedAt: tStr
         });
@@ -58120,7 +57872,7 @@
               diffValueBaht: Math.round(totalExpectedKg * unitCost),
               reason: `ตั้งแผนส้มเข้าวันที่ ${formatThaiDate(expectedDate)} • ที่มา: ${sourceMode === 'own_orchard' ? 'สวนเราเอง' : 'แผงนอก'} (${sourceName})`,
               notes: gradeDesc,
-              auditorName: (currentUser && currentUser.name) ? currentUser.name : 'แบงค์ (เจ้าของ)',
+              auditorName: getAuthenticatedActorName() || 'unknown',
               syncedToSheets: true,
               syncedAt: tStr
             });
@@ -58218,7 +57970,7 @@
           categoryName: 'กล่องบรรจุภัณฑ์',
           sourceMode: batch.boxSourceMode || 'factory',
           source: batch.boxSupplierName || 'โรงงานผลิตกล่อง',
-          receiverName: (currentUser && currentUser.name) ? currentUser.name : 'แบงค์ (เจ้าของ)',
+          receiverName: getAuthenticatedActorName() || 'unknown',
           notes: `[รับกล่องจากแผนพรีออเดอร์ ${batch.id}] ${batch.title}`,
           totalQty: totalReceivedBoxes,
           remainingTotalQty: totalReceivedBoxes,
@@ -58244,7 +57996,7 @@
             diffValueBaht: Math.round(totalBoxCostBaht),
             reason: `รับกล่องเปล่าจากแผน ${batch.id} เป็นล็อต ${boxLotNo} • ที่มา: ${batch.boxSourceMode === 'external_shop' ? '🛒 ซื้อข้างนอก' : '🏭 โรงงานผลิตกล่อง'} (${batch.boxSupplierName || 'โรงงานผลิตกล่อง'})`,
             notes: boxLotItems.map(x => `${x.itemName}: +${x.qty} ใบ`).join(', '),
-            auditorName: (currentUser && currentUser.name) ? currentUser.name : 'แบงค์ (เจ้าของ)',
+            auditorName: getAuthenticatedActorName() || 'unknown',
             syncedToSheets: true,
             syncedAt: timeStr
           });
@@ -58262,7 +58014,7 @@
           categoryName: 'ส้มสด (กก.)',
           sourceMode: isOwnOrchard ? 'own_orchard' : 'external_panel',
           source: batch.sourceName || (isOwnOrchard ? 'สวนส้มปิยพร (สวนเราเอง)' : 'แผงส้มพันธมิตร'),
-          receiverName: (currentUser && currentUser.name) ? currentUser.name : 'แบงค์ (เจ้าของ)',
+          receiverName: getAuthenticatedActorName() || 'unknown',
           notes: `[รับจากแผนพรีออเดอร์ ${batch.id}] ${batch.title}${batch.notes ? ' • ' + batch.notes : ''}`,
           totalQty: totalReceivedKg,
           remainingTotalQty: totalReceivedKg,
@@ -58289,7 +58041,7 @@
       }
 
       if (totalReceivedKg > 0 && Array.isArray(auditLogs)) {
-        const newLot = stockLots.find(l => l.lotNo === lotNo) || { receiverName: 'แบงค์ (เจ้าของ)', source: batch.sourceName, isApCredit: false, apTotalAmount: 0 };
+        const newLot = stockLots.find(l => l.lotNo === lotNo) || { receiverName: getAuthenticatedActorName() || 'unknown', source: batch.sourceName, isApCredit: false, apTotalAmount: 0 };
         auditLogs.unshift({
           id: 'PO-RCV-' + Math.floor(1000 + Math.random() * 9000),
           timestamp: now.toISOString(),
@@ -58490,7 +58242,7 @@
           diffValueBaht: finalDep,
           reason: `${mode === 'paid_full' ? `รับชำระครบ ฿${fin.netRevenue.toLocaleString()} เข้าหน้ายอดขายวันที่ ${formatThaiDate(payDate)}` : `บันทึกเงินมัดจำ ฿${finalDep.toLocaleString()} (คงเหลือ ฿${Math.max(0, fin.netRevenue - finalDep).toLocaleString()})`} • ${method}`,
           notes: `คิว #${o.queueNo}`,
-          auditorName: (currentUser && currentUser.name) ? currentUser.name : 'แบงค์ (เจ้าของ)',
+          auditorName: getAuthenticatedActorName() || 'unknown',
           syncedToSheets: true,
           syncedAt: tStr
         });
@@ -58575,7 +58327,7 @@
           diffValueBaht: computeOrderFinancials(o).netRevenue,
           reason: `เปลี่ยนวันส่งจาก ${formatThaiDate(oldDate)} -> ${formatThaiDate(newDate)}${reason ? ' • ' + reason : ''}`,
           notes: o.isCreditOrder ? `ซิงค์วันครบกำหนด AR เป็น ${formatThaiDate(o.creditDueDate)}` : '-',
-          auditorName: (currentUser && currentUser.name) ? currentUser.name : 'แบงค์ (เจ้าของ)',
+          auditorName: getAuthenticatedActorName() || 'unknown',
           syncedToSheets: true,
           syncedAt: tStr
         });
@@ -59180,7 +58932,7 @@
               diffValueBaht: 0,
               reason: `อัปเดตช่องทางขาย ${oldName} -> ${newName} (GP ${newGp}%)`,
               notes: newDefCredit ? `เครดิตเริ่มต้น ${newCredDays} วัน` : 'เงินสดปกติ',
-              auditorName: (currentUser && currentUser.name) ? currentUser.name : 'แบงค์ (เจ้าของ)',
+              auditorName: getAuthenticatedActorName() || 'unknown',
               syncedToSheets: true,
               syncedAt: tStrE
             });
@@ -63417,31 +63169,13 @@
       }
     }
 
-    // --- 3. 3RD ROLE (ORDER TAKER) MIGRATION & QUICK SWITCHER ---
-    function ensureOrderTakerUserPresent() {
-      if (!Array.isArray(usersDatabase)) return;
-      if (!usersDatabase.some(u => u.role === 'order_taker' || u.username === 'order_taker')) {
-        usersDatabase.splice(1, 0, {
-          username: 'order_taker',
-          name: 'แอดมินรับออเดอร์ (หน้าบ้าน)',
-          role: 'order_taker'
-        });
-      }
-      if (Array.isArray(orderTakers) && !orderTakers.includes('แอดมินรับออเดอร์ (หน้าบ้าน)')) {
-        orderTakers.push('แอดมินรับออเดอร์ (หน้าบ้าน)');
-      }
-    }
-
     function fillRoleCredentials(roleOrUser) {
-      ensureOrderTakerUserPresent();
-      const matched = usersDatabase.find(u => u.role === roleOrUser || u.username === roleOrUser);
       const quickCredentials = {
         admin: ['admin', ''],
         order_taker: ['order_taker', ''],
         staff: ['staff', '']
       };
-      const credentials = quickCredentials[roleOrUser]
-        || (matched ? [matched.username, ''] : null);
+      const credentials = quickCredentials[roleOrUser];
       if (!credentials) return;
       fillQuickLogin(credentials[0], credentials[1]);
       const uIn = document.getElementById('login-username');
@@ -63988,12 +63722,9 @@
         setAppUiScale('sm', true);
       }
 
-      ensureOrderTakerUserPresent();
-
       // Enhance checkAuthGate for 3rd Role ('order_taker')
       const _prevCheckAuthGate = checkAuthGate;
       checkAuthGate = function() {
-        ensureOrderTakerUserPresent();
         const res = _prevCheckAuthGate.apply(this, arguments);
         document.body.classList.toggle('role-order-taker-mode', Boolean(currentUser && currentUser.role === 'order_taker'));
         if (currentUser && currentUser.role === 'order_taker') {
@@ -64003,7 +63734,7 @@
           const sysGroupEl = document.getElementById('nav-group-system');
           const settingsTabEl = document.getElementById('btn-tab-settings');
           if (roleEl) {
-            roleEl.textContent = 'คนรับออเดอร์ (POS Mode)';
+            roleEl.textContent = 'คนรับออเดอร์ (POS Mode) • role: order_taker';
             roleEl.className = 'text-[9px] text-emerald-400 font-bold leading-tight';
           }
           if (brandSubEl) {
@@ -64264,7 +63995,6 @@
 
       // Refresh UI now if initApp already completed or when DOM finishes booting
       const finalizeBootV2 = () => {
-        ensureOrderTakerUserPresent();
         applySettingsToUI();
         checkAuthGate();
         if (currentUser && currentUser.role === 'order_taker') {
