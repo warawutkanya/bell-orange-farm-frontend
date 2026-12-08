@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test'
 
 const roles = {
-  admin: 'ผู้ดูแลระบบ (Admin)',
-  warawut: 'ผู้ดูแลระบบ (Admin)',
-  order_taker: 'คนรับออเดอร์ (POS Mode)',
-  staff: 'พนักงานหน้าบ้าน (Staff)',
+  admin: 'role: admin',
+  warawut: 'role: admin',
+  order_taker: 'role: order_taker',
+  staff: 'role: staff',
 }
 
 const roleByUsername = {
@@ -193,7 +193,9 @@ test.describe('Orange Farm active HTML app E2E', () => {
     await expect(page.locator('[data-authenticated-role]').first()).toHaveText('role: admin')
     await expect(page.locator('[data-scale-btn]')).toHaveCount(0)
     await expect(page.getByText('เพิ่มรายชื่อ', { exact: false })).toHaveCount(0)
-    await expect(page.locator('#btn-header-add-normal-order')).toBeVisible()
+    await expect(page.locator('#current-user-name')).toBeVisible()
+    await expect(page.locator('#current-user-role')).toBeVisible()
+    await expect(page.locator('#btn-header-add-normal-order')).toHaveCount(0)
     await expect(page.locator('#btn-header-add-credit-order')).toHaveCount(0)
     await expect(page.locator('#btn-header-add-preorder')).toHaveCount(0)
 
@@ -335,7 +337,7 @@ test.describe('Orange Farm active HTML app E2E', () => {
     const { savedSnapshots } = await mockBackend(page)
     await page.goto('/')
     await login(page, 'admin')
-    await page.locator('#btn-header-add-normal-order').click()
+    await page.evaluate(() => window.openAddOrderModal('general'))
 
     const orderModal = page.locator('#modal-add-order')
     const quantity = orderModal.locator('#gen-addon-boxes-grid input[data-role="qty"]').first()
@@ -356,7 +358,7 @@ test.describe('Orange Farm active HTML app E2E', () => {
     const { savedSnapshots } = await mockBackend(page)
     await page.goto('/')
     await login(page, 'admin')
-    await page.locator('#btn-header-add-normal-order').click()
+    await page.evaluate(() => window.openAddOrderModal('general'))
 
     const orderModal = page.locator('#modal-add-order')
     await orderModal.locator('#gen-customer-name').fill('E2E QA Order')
@@ -496,6 +498,8 @@ test.describe('Orange Farm active HTML app E2E', () => {
     await page.goto('/')
     await login(page, 'order_taker')
     await expect(page.locator('#view-pos_intake')).toBeVisible()
+    await expect(page.locator('#current-user-name')).toHaveText('Order Taker Display')
+    await expect(page.locator('#current-user-role')).toHaveText('role: order_taker')
 
     await expect(page.locator('#nav-group-products')).toBeHidden()
     await expect(page.locator('#nav-group-finance')).toBeHidden()
