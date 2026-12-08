@@ -1,11 +1,16 @@
-ALTER TABLE audit_logs
-  ADD COLUMN actor_role VARCHAR(40) NULL AFTER actor_user_id,
-  ADD COLUMN module VARCHAR(80) NULL AFTER actor_role,
-  ADD COLUMN action_type VARCHAR(80) NULL AFTER module,
-  ADD COLUMN reference_id VARCHAR(100) NULL AFTER action_type,
-  ADD COLUMN before_json JSON NULL AFTER reference_id,
-  ADD COLUMN after_json JSON NULL AFTER before_json,
-  ADD COLUMN reason TEXT NULL AFTER after_json;
+ALTER TABLE audit_logs ADD COLUMN actor_role VARCHAR(40) NULL;
+
+ALTER TABLE audit_logs ADD COLUMN module VARCHAR(80) NULL;
+
+ALTER TABLE audit_logs ADD COLUMN action_type VARCHAR(80) NULL;
+
+ALTER TABLE audit_logs ADD COLUMN reference_id VARCHAR(100) NULL;
+
+ALTER TABLE audit_logs ADD COLUMN before_json JSON NULL;
+
+ALTER TABLE audit_logs ADD COLUMN after_json JSON NULL;
+
+ALTER TABLE audit_logs ADD COLUMN reason TEXT NULL;
 
 ALTER TABLE audit_logs
   ADD KEY idx_audit_logs_actor_role (actor_role),
