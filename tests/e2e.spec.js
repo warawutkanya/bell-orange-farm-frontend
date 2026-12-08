@@ -176,6 +176,24 @@ test.describe('Orange Farm active HTML app E2E', () => {
     await expect(page.locator('#audit-operator-input')).toHaveValue('Admin Display')
   })
 
+  test('receives basket stock without basket cost or a payable option', async ({ page }) => {
+    await mockBackend(page)
+    await page.goto('/')
+    await login(page, 'admin')
+    await page.evaluate(() => window.switchView('receiving'))
+
+    await page.locator('#lot-receive-cat').selectOption('basket')
+    await expect(page.locator('#lot-ap-credit-section')).toBeHidden()
+    await expect(page.locator('#lot-multi-items-container input[id^="lot-cost-"]')).toHaveCount(0)
+    await expect(page.locator('#btn-basket-source-buy')).toContainText('รับเข้าตะกร้า')
+
+    await page.locator('#btn-basket-source-buy').click()
+    await expect(page.locator('#lot-basket-supplier-name')).toHaveValue('รับตะกร้ามาพร้อมส้มจากสวน')
+    await expect(
+      page.locator('#lot-basket-source-section button').filter({ hasText: '+ รับเข้ามาพร้อมส้ม' }),
+    ).toBeVisible()
+  })
+
   test('shows past and future orders when the all-dates filter is selected', async ({ page }) => {
     const dateAtOffset = (offset) => {
       const date = new Date()

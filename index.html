@@ -3223,7 +3223,7 @@
                     </button>
                   </div>
                   <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2 space-y-1.5">
-                    <div class="text-[10px] text-slate-400">📌 รายชื่อจุดรับคืนตะกร้า / ร้านซื้อตะกร้าที่บันทึกไว้ (คลิกเพื่อเลือก):</div>
+                    <div class="text-[10px] text-slate-400">📌 รายชื่อจุดรับคืนตะกร้า / แหล่งรับเข้าพร้อมส้ม (คลิกเพื่อเลือก):</div>
                     <div id="lot-custom-sources-basket" class="flex items-center gap-1.5 flex-wrap"></div>
                   </div>
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -3231,27 +3231,27 @@
                       <span class="text-xl mt-0.5">🔄</span>
                       <div>
                         <div class="font-bold text-white text-xs">1. รับตะกร้าเปล่าคืนจากลูกค้า/รถส่ง</div>
-                        <div class="text-[10px] text-purple-300">ตะกร้าหมุนเวียนรับคืน (ไม่มีต้นทุนซื้อใหม่ 0 บ.)</div>
+                        <div class="text-[10px] text-purple-300">รับตะกร้าคืนจากลูกค้าเข้าคลังตามจำนวนจริง</div>
                       </div>
                     </button>
-                    <button type="button" id="btn-basket-source-buy" onclick="setBasketReceiveSourceMode('buy_new')" class="p-2.5 rounded-xl border border-slate-700 bg-slate-900/70 hover:border-purple-500/50 text-left transition-all flex items-start gap-2.5">
+                    <button type="button" id="btn-basket-source-buy" onclick="setBasketReceiveSourceMode('receive_orchard')" class="p-2.5 rounded-xl border border-slate-700 bg-slate-900/70 hover:border-purple-500/50 text-left transition-all flex items-start gap-2.5">
                       <span class="text-xl mt-0.5">🛒</span>
                       <div>
-                        <div class="font-bold text-white text-xs">2. ซื้อตะกร้าใบใหม่เพิ่มเข้าคลัง</div>
-                        <div class="text-[10px] text-amber-300">ซื้อจากโรงงานพลาสติก (ระบุราคาทุนต่อใบ)</div>
+                        <div class="font-bold text-white text-xs">2. รับเข้าตะกร้า</div>
+                        <div class="text-[10px] text-purple-300">รับเข้าสต็อกโดยไม่บันทึกต้นทุนหรือเจ้าหนี้</div>
                       </div>
                     </button>
                   </div>
                   <div class="bg-purple-950/25 border border-purple-500/30 rounded-xl p-2.5 space-y-1.5">
                     <div class="flex items-center justify-between flex-wrap gap-1">
-                      <label class="font-bold text-purple-200 text-xs">🧺 รับคืนจากใคร / ซื้อจากร้านไหน:</label>
+                      <label class="font-bold text-purple-200 text-xs">🧺 รับคืนจากใคร / รับเข้าพร้อมส้มจากแหล่งใด:</label>
                       <div class="flex items-center gap-1 flex-wrap">
                         <button type="button" onclick="document.getElementById('lot-basket-supplier-name').value='รับตะกร้าเปล่าคืนจากร้านราดหน้า (ป้าภา)'" class="px-1.5 py-0.5 rounded bg-slate-900 text-purple-300 border border-slate-700 text-[10px]">+ คืนจากร้านราดหน้า</button>
                         <button type="button" onclick="document.getElementById('lot-basket-supplier-name').value='รับตะกร้าเขียวคืนจากลูกค้าขายส่ง'" class="px-1.5 py-0.5 rounded bg-slate-900 text-purple-300 border border-slate-700 text-[10px]">+ คืนจากลูกค้าขายส่ง</button>
-                        <button type="button" onclick="document.getElementById('lot-basket-supplier-name').value='ซื้อตะกร้าใหม่จากโรงงานพลาสติก'" class="px-1.5 py-0.5 rounded bg-slate-900 text-amber-300 border border-slate-700 text-[10px]">+ ซื้อใหม่จากโรงงาน</button>
+                        <button type="button" onclick="setBasketReceiveSourceMode('receive_orchard'); document.getElementById('lot-basket-supplier-name').value='รับตะกร้ามาพร้อมส้มจากสวน'" class="px-1.5 py-0.5 rounded bg-slate-900 text-purple-300 border border-slate-700 text-[10px]">+ รับเข้ามาพร้อมส้ม</button>
                       </div>
                     </div>
-                    <input type="text" id="lot-basket-supplier-name" value="รับตะกร้าเปล่าคืนจากลูกค้าประจำ" placeholder="ระบุชื่อลูกค้าที่คืนตะกร้า หรือร้านที่ซื้อตะกร้าใหม่..." class="w-full bg-slate-900 border border-purple-500/50 rounded-lg px-2.5 py-1.5 text-xs text-white">
+                    <input type="text" id="lot-basket-supplier-name" value="รับตะกร้าเปล่าคืนจากลูกค้าประจำ" placeholder="ระบุชื่อลูกค้าที่คืนตะกร้า หรือแหล่งรับเข้าพร้อมส้ม..." class="w-full bg-slate-900 border border-purple-500/50 rounded-lg px-2.5 py-1.5 text-xs text-white">
                   </div>
                 </div>
 
@@ -3393,7 +3393,7 @@
 
                   <div id="lot-quick-tags-basket" class="hidden items-center gap-1 flex-wrap">
                     <button type="button" onclick="appendLotQuickNote('lot-receive-notes', '🔄 รับตะกร้าเปล่าคืนครบสภาพดี')" class="px-2 py-0.5 rounded-lg bg-purple-950/60 hover:bg-purple-900 text-purple-300 border border-purple-500/40 text-[10px] font-semibold">+ 🔄 รับคืนสภาพดี</button>
-                    <button type="button" onclick="appendLotQuickNote('lot-receive-notes', '🛒 ซื้อตะกร้าพลาสติกใหม่เพิ่มเข้าคลัง')" class="px-2 py-0.5 rounded-lg bg-emerald-950/60 hover:bg-emerald-900 text-emerald-300 border border-emerald-500/40 text-[10px] font-semibold">+ 🛒 ซื้อตะกร้าใหม่</button>
+                    <button type="button" onclick="appendLotQuickNote('lot-receive-notes', '🧺 รับตะกร้ามาพร้อมส้ม')" class="px-2 py-0.5 rounded-lg bg-emerald-950/60 hover:bg-emerald-900 text-emerald-300 border border-emerald-500/40 text-[10px] font-semibold">+ รับเข้ามาพร้อมส้ม</button>
                     <button type="button" onclick="appendLotQuickNote('lot-receive-notes', '⚠️ มีตะกร้าแตกชำรุดคัดออก')" class="px-2 py-0.5 rounded-lg bg-rose-950/60 hover:bg-rose-900 text-rose-300 border border-rose-500/40 text-[10px] font-semibold">+ ⚠️ มีชำรุดคัดออก</button>
                   </div>
 
@@ -8384,7 +8384,7 @@
           <select id="addon-src-cat" onchange="onAddonSrcCatChange(this.value)" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white font-bold">
             <option value="kg">🍊 ส้มสด (สวนของเรา / แผงอื่น / สวนนอก)</option>
             <option value="box">📦 กล่องบรรจุภัณฑ์ (โรงงานกล่อง / ร้านบรรจุภัณฑ์)</option>
-            <option value="basket">🧺 ตะกร้าหมุนเวียน (รับคืนจากลูกค้า / ซื้อตะกร้าใหม่)</option>
+            <option value="basket">🧺 ตะกร้าหมุนเวียน (รับคืนจากลูกค้า / รับเข้าพร้อมส้ม)</option>
           </select>
         </div>
 
@@ -8421,7 +8421,7 @@
           <label class="block text-purple-300 font-bold">3. ประเภทการรับเข้าตะกร้า:</label>
           <select id="addon-src-basket-mode" class="w-full bg-slate-900 border border-purple-500/50 rounded-lg px-2.5 py-1.5 text-white font-semibold">
             <option value="customer_return">🔄 รับตะกร้าหมุนเวียนคืน (ไม่มีต้นทุนซื้อใหม่ 0 บ.)</option>
-            <option value="buy_new">🛒 ซื้อตะกร้าใบใหม่เพิ่มเข้าคลัง (มีราคาทุนต่อใบ)</option>
+            <option value="receive_orchard">🧺 รับเข้ามาพร้อมส้ม (ไม่มีต้นทุนซื้อ)</option>
           </select>
         </div>
       </div>
@@ -41984,6 +41984,7 @@
       const boxSrcSec = document.getElementById('lot-box-source-section');
       const bskSrcSec = document.getElementById('lot-basket-source-section');
       const shelfSec = document.getElementById('lot-shelflife-section');
+      const apSection = document.getElementById('lot-ap-credit-section');
       const selAllBtn = document.getElementById('btn-lot-select-all-items');
       const notesTitle = document.getElementById('lot-notes-title-label');
       const notesInput = document.getElementById('lot-receive-notes');
@@ -41996,6 +41997,7 @@
       if (boxSrcSec) boxSrcSec.classList.toggle('hidden', cat !== 'box');
       if (bskSrcSec) bskSrcSec.classList.toggle('hidden', cat !== 'basket');
       if (shelfSec) shelfSec.classList.toggle('hidden', cat !== 'kg');
+      if (apSection) apSection.classList.toggle('hidden', cat !== 'kg');
 
       if (tagsKg) { tagsKg.classList.toggle('hidden', cat !== 'kg'); tagsKg.classList.toggle('flex', cat === 'kg'); }
       if (tagsBox) { tagsBox.classList.toggle('hidden', cat !== 'box'); tagsBox.classList.toggle('flex', cat === 'box'); }
@@ -42022,8 +42024,7 @@
         if (notesInput) notesInput.placeholder = 'เช่น กล่องลูกฟูกหนา 5 ชั้น พิมพ์โลโก้ไร่ส้มปิยพรครบถ้วน...';
         if (submitBtnTxt) submitBtnTxt.textContent = 'บันทึกรับเข้าสต็อกกล่องบรรจุภัณฑ์ล็อตนี้';
       } else if (cat === 'basket') {
-        const isReturnMode = (typeof currentBasketSourceMode !== 'undefined' ? currentBasketSourceMode : 'customer_return') === 'customer_return';
-        list = basketStock.map(it => ({ id: it.id, name: it.name, current: it.count, costPrice: isReturnMode ? 0 : 80, unit: 'ใบ' }));
+        list = basketStock.map(it => ({ id: it.id, name: it.name, current: it.count, costPrice: 0, unit: 'ใบ' }));
         unit = 'ใบ';
         if (basketSec) basketSec.classList.add('hidden');
         if (shelfIn) shelfIn.value = 0;
@@ -42038,7 +42039,7 @@
         row.className = 'flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-900 border border-slate-800 hover:border-orange-500/40 transition-all';
         const isOwnOrchard = (typeof currentLotSourceMode !== 'undefined' ? currentLotSourceMode : 'own_orchard') === 'own_orchard' && cat === 'kg';
         const singleCostVal = parseFloat(document.getElementById('lot-own-orchard-single-cost')?.value) || 35;
-        const effectiveCost = isOwnOrchard ? singleCostVal : (item.costPrice || 30);
+        const effectiveCost = cat === 'basket' ? 0 : (isOwnOrchard ? singleCostVal : (item.costPrice || 30));
 
         row.id = `lot-row-card-${item.id}`;
         row.className = 'p-2.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-emerald-500/40 transition-all space-y-1.5';
@@ -42055,11 +42056,11 @@
               </div>
             </label>
             <div class="flex items-center gap-2 shrink-0">
-              <div id="lot-ext-cost-wrap-${item.id}" class="${isOwnOrchard ? 'hidden' : 'flex'} items-center gap-1 bg-amber-950/30 px-2 py-1 rounded-lg border border-amber-500/40">
+              ${cat === 'basket' ? '' : `<div id="lot-ext-cost-wrap-${item.id}" class="${isOwnOrchard ? 'hidden' : 'flex'} items-center gap-1 bg-amber-950/30 px-2 py-1 rounded-lg border border-amber-500/40">
                 <span class="text-[10px] text-amber-300 font-semibold">${cat === 'kg' ? 'ทุนเบอร์นี้:' : 'ทุนใบละ:'}</span>
                 <input type="number" id="lot-cost-${item.id}" value="${effectiveCost}" min="0" step="0.5" title="ราคาทุนต่อหน่วย" class="w-14 text-center bg-slate-950 border border-amber-500/60 rounded py-0.5 text-xs font-mono font-bold text-amber-300">
                 <span class="text-[10px] text-slate-400">บ.</span>
-              </div>
+              </div>`}
               <div class="flex items-center gap-1">
                 <input type="number" id="lot-qty-${item.id}" data-itemid="${item.id}" value="0" min="0" step="${cat === 'kg' ? '0.5' : '1'}" placeholder="0" oninput="onLotMultiItemQtyInput('${item.id}', this.value)" class="lot-multi-qty w-20 text-center bg-slate-950 border border-emerald-500/60 rounded-lg py-1 text-sm font-mono font-black text-emerald-400 focus:outline-none focus:ring-1 focus:ring-emerald-400">
                 <span class="text-xs text-slate-300 font-bold">${item.unit}</span>
@@ -42068,7 +42069,7 @@
           </div>
           <div class="flex items-center gap-1.5 pl-6">
             <span class="text-[10px] text-slate-500 shrink-0"><i class="fas fa-tag mr-0.5 text-cyan-400"></i>${cat === 'kg' ? 'โน้ตเบอร์นี้:' : (cat === 'box' ? 'โน้ตขนาดนี้:' : 'โน้ตตะกร้า:')}</span>
-            <input type="text" id="lot-item-note-${item.id}" placeholder="${cat === 'kg' ? 'เช่น เขียวไปนิด / หวานจัด (เว้นว่างได้)' : (cat === 'box' ? 'เช่น พิมพ์โลโก้ใหม่ / ล็อตโรงงานเชียงใหม่' : 'เช่น สภาพดีครบ / ซื้อใหม่')}" class="w-full bg-slate-950/70 border border-slate-800/80 rounded px-2 py-0.5 text-[10px] text-cyan-200 placeholder-slate-600 focus:outline-none focus:border-cyan-500/60">
+            <input type="text" id="lot-item-note-${item.id}" placeholder="${cat === 'kg' ? 'เช่น เขียวไปนิด / หวานจัด (เว้นว่างได้)' : (cat === 'box' ? 'เช่น พิมพ์โลโก้ใหม่ / ล็อตโรงงานเชียงใหม่' : 'เช่น สภาพดีครบ / รับเข้าพร้อมส้ม')}" class="w-full bg-slate-950/70 border border-slate-800/80 rounded px-2 py-0.5 text-[10px] text-cyan-200 placeholder-slate-600 focus:outline-none focus:border-cyan-500/60">
           </div>
         `;
         container.appendChild(row);
@@ -42264,7 +42265,9 @@
         const qtyIn = document.getElementById(`lot-qty-${itemObj.id}`);
         const costIn = document.getElementById(`lot-cost-${itemObj.id}`);
         const q = qtyIn ? (parseFloat(qtyIn.value) || 0) : 0;
-        const lotCostVal = costIn && costIn.value !== '' ? (parseFloat(costIn.value) || 0) : (itemObj.costPrice || 30);
+        const lotCostVal = cat === 'basket'
+          ? 0
+          : (costIn && costIn.value !== '' ? (parseFloat(costIn.value) || 0) : (itemObj.costPrice || 30));
         const itemNoteIn = document.getElementById(`lot-item-note-${itemObj.id}`);
         const itemNoteVal = itemNoteIn ? itemNoteIn.value.trim() : '';
         if (q > 0 && (!chk || chk.checked)) {
@@ -42332,7 +42335,7 @@
           return { ...si, beforeVal, afterVal: Number((beforeVal + si.qty).toFixed(2)), effectiveCost: unitCostVal };
         });
         const lotApFormPreview = typeof readLotApCreditFormState === 'function'
-          ? readLotApCreditFormState(receivedDate)
+          ? (cat === 'kg' ? readLotApCreditFormState(receivedDate) : { isCreditPayable: false, apCreditDays: 0, apDueDate: '' })
           : { isCreditPayable: false, apCreditDays: 0, apDueDate: '' };
         openLotReceiveSummaryReview({
           lotNo,
@@ -42382,16 +42385,16 @@
           recordBasketMovement({
             basketId: target.id,
             basketName: target.name,
-            category: receiveMode === 'new_purchase' ? 'buy_new' : 'receive_orchard',
+            category: receiveMode === 'customer_return' ? 'return_customer' : 'receive_orchard',
             quantity: Math.round(sel.qty),
             quantityBefore: beforeQty,
             quantityAfter: afterQty,
             lotId: '',
             lotNo: lotNo,
             referenceId: lotNo,
-            reason: receiveMode === 'new_purchase'
-              ? `ซื้อตะกร้าใหม่เข้าคลัง${notes ? ' • ' + notes : ''}`
-              : `รับตะกร้าพร้อมส้ม/รับคืนสวน${notes ? ' • ' + notes : ''}`,
+            reason: receiveMode === 'customer_return'
+              ? `รับตะกร้าคืนจากลูกค้า${notes ? ' • ' + notes : ''}`
+              : `รับตะกร้ามาพร้อมส้มล็อต ${lotNo}${notes ? ' • ' + notes : ''}`,
             movementType: 'in',
           });
           if (cat === 'box' && sel.costPrice !== undefined) target.costPrice = sel.costPrice;
@@ -42517,10 +42520,10 @@
       }
 
       const lotApSaved = typeof readLotApCreditFormState === 'function'
-        ? readLotApCreditFormState(receivedDate)
+        ? (cat === 'kg' ? readLotApCreditFormState(receivedDate) : { isCreditPayable: false, apCreditDays: 0, apDueDate: '' })
         : { isCreditPayable: false, apCreditDays: 0, apDueDate: '' };
       const computedLotApCost = Math.round(selectedItems.reduce((s, it) => s + ((Number(it.qty) || 0) * (Number(it.costPrice) || 0)), 0) * 100) / 100;
-      const shouldSetAp = Boolean(lotApSaved.isCreditPayable && computedLotApCost > 0);
+      const shouldSetAp = Boolean(cat === 'kg' && lotApSaved.isCreditPayable && computedLotApCost > 0);
 
       const newLot = {
         id: 'LOTID-' + Date.now(),
@@ -47326,7 +47329,7 @@
     }
 
     function setBasketReceiveSourceMode(mode) {
-      currentBasketSourceMode = mode === 'buy_new' ? 'buy_new' : 'customer_return';
+      currentBasketSourceMode = mode === 'customer_return' ? 'customer_return' : 'receive_orchard';
       const btnRet = document.getElementById('btn-basket-source-return');
       const btnBuy = document.getElementById('btn-basket-source-buy');
       const supIn = document.getElementById('lot-basket-supplier-name');
@@ -47334,18 +47337,10 @@
         if (btnRet) btnRet.className = 'p-2.5 rounded-xl border-2 border-purple-500 bg-purple-950/40 text-left transition-all flex items-start gap-2.5 shadow';
         if (btnBuy) btnBuy.className = 'p-2.5 rounded-xl border border-slate-700 bg-slate-900/70 hover:border-purple-500/50 text-left transition-all flex items-start gap-2.5';
         if (supIn) supIn.value = 'รับตะกร้าเปล่าคืนจากลูกค้าประจำ';
-        basketStock.forEach(b => {
-          const cIn = document.getElementById(`lot-cost-${b.id}`);
-          if (cIn) cIn.value = 0;
-        });
       } else {
         if (btnBuy) btnBuy.className = 'p-2.5 rounded-xl border-2 border-purple-500 bg-purple-950/40 text-left transition-all flex items-start gap-2.5 shadow';
         if (btnRet) btnRet.className = 'p-2.5 rounded-xl border border-slate-700 bg-slate-900/70 hover:border-purple-500/50 text-left transition-all flex items-start gap-2.5';
-        if (supIn) supIn.value = 'ซื้อตะกร้าใหม่จากโรงงานพลาสติก';
-        basketStock.forEach(b => {
-          const cIn = document.getElementById(`lot-cost-${b.id}`);
-          if (cIn) cIn.value = 80;
-        });
+        if (supIn) supIn.value = 'รับตะกร้ามาพร้อมส้มจากสวน';
       }
     }
 
@@ -47377,7 +47372,7 @@
       { id: 'SRC-BOX-2', cat: 'box', name: 'ร้านขายส่งกล่องบรรจุภัณฑ์ตลาดไท', mode: 'packaging_shop' },
       { id: 'SRC-BSK-1', cat: 'basket', name: 'รับตะกร้าเปล่าคืนจากร้านราดหน้า (ป้าภา)', mode: 'customer_return' },
       { id: 'SRC-BSK-2', cat: 'basket', name: 'รับตะกร้าเขียวคืนจากลูกค้าขายส่ง', mode: 'customer_return' },
-      { id: 'SRC-BSK-3', cat: 'basket', name: 'ซื้อตะกร้าใหม่จากโรงงานพลาสติก', mode: 'buy_new' }
+      { id: 'SRC-BSK-3', cat: 'basket', name: 'รับตะกร้ามาพร้อมส้มจากสวน', mode: 'receive_orchard' }
     ];
 
     let receivingSources = [];
@@ -47443,12 +47438,15 @@
       if (bskBox) {
         const bskList = receivingSources.filter(s => s.cat === 'basket');
         bskBox.innerHTML = bskList.map(s => {
-          const icon = s.mode === 'customer_return' ? '🔄' : '🛒';
+          const icon = s.mode === 'customer_return' ? '🔄' : '🍊';
+          const sourceName = s.id === 'SRC-BSK-3' && s.name === 'ซื้อตะกร้าใหม่จากโรงงานพลาสติก'
+            ? 'รับตะกร้ามาพร้อมส้มจากสวน'
+            : s.name;
           return `
             <div class="inline-flex items-center rounded-lg border bg-purple-950/60 hover:bg-purple-900 text-purple-200 border-purple-500/40 text-[10px] font-semibold overflow-hidden shadow-sm">
               <button type="button" onclick="selectSavedReceivingSource('${s.id}')" class="px-2 py-1 flex items-center gap-1">
                 <span>${icon}</span>
-                <span>${s.name}</span>
+                <span>${sourceName}</span>
               </button>
               <button type="button" onclick="deleteSavedReceivingSource('${s.id}')" title="ลบแหล่งที่มานี้" class="px-1.5 py-1 hover:bg-rose-600/40 text-slate-400 hover:text-rose-200 border-l border-slate-700/60">×</button>
             </div>
@@ -47483,8 +47481,11 @@
       } else if (src.cat === 'basket') {
         setBasketReceiveSourceMode(src.mode);
         const supIn = document.getElementById('lot-basket-supplier-name');
-        if (supIn) supIn.value = src.name;
-        showToast(`เลือกแหล่งรับเข้าตะกร้า "${src.name}" เรียบร้อย`);
+        const sourceName = src.id === 'SRC-BSK-3' && src.name === 'ซื้อตะกร้าใหม่จากโรงงานพลาสติก'
+          ? 'รับตะกร้ามาพร้อมส้มจากสวน'
+          : src.name;
+        if (supIn) supIn.value = sourceName;
+        showToast(`เลือกแหล่งรับเข้าตะกร้า "${sourceName}" เรียบร้อย`);
       }
     }
 
@@ -47526,7 +47527,7 @@
       if (nameIn) {
         if (cat === 'kg') nameIn.placeholder = 'เช่น สวนเราแปลง C (ดอยอ่างขาง) / แผงเจ๊หมวย ตลาดไท';
         else if (cat === 'box') nameIn.placeholder = 'เช่น โรงงานกล่องสยามบรรจุภัณฑ์ / ร้านกล่องเฮียฮวด';
-        else nameIn.placeholder = 'เช่น รับคืนจากร้านน้ำส้มคั้นสด / ซื้อใหม่จากร้านพลาสติก';
+        else nameIn.placeholder = 'เช่น รับคืนจากร้านน้ำส้มคั้นสด / รับตะกร้ามาพร้อมส้มจากสวน';
       }
     }
 
@@ -47552,6 +47553,7 @@
         mode = document.getElementById('addon-src-box-mode')?.value || 'factory';
       } else if (cat === 'basket') {
         mode = document.getElementById('addon-src-basket-mode')?.value || 'customer_return';
+        if (mode === 'buy_new') mode = 'receive_orchard';
       }
 
       const newSrc = {
