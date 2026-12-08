@@ -21,6 +21,17 @@ function numberOrZero(value) {
   return number
 }
 
+function sqlTimestamp(value, field) {
+  if (value instanceof Date && !Number.isNaN(value.getTime())) {
+    return value
+  }
+  if (typeof value === 'string' && value.trim()) {
+    const parsed = new Date(value)
+    if (!Number.isNaN(parsed.getTime())) return parsed
+  }
+  throw new Error(`ข้อมูลเวลาประวัติตะกร้า ${field} ไม่ถูกต้อง`)
+}
+
 function json(value, fallback = {}) {
   return JSON.stringify(value ?? fallback)
 }
@@ -446,11 +457,14 @@ export async function syncFarmStateTables(connection, state) {
     await connection.execute(
       `INSERT INTO basket_movements (
         movement_id, basket_id, customer_id, customer_name,
-        movement_type, quantity, movement_date
-      ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        movement_type, basket_type, movement_category, lot_id, lot_no,
+        reference_id, operator_user_id, operator_name, quantity,
+        quantity_before, quantity_after, reason, reversed_movement_id,
+        reversal_reason, reversed_at, occurred_at, movement_date
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         recordId(movement, 'BM'),
-        String(movement.basketId || ''),
+        String(movement.basketId || movement.itemId || ''),
         String(
           movement.customerId ||
             state.baskets.find((basket) => basket.id === movement.basketId)?.customerId ||
@@ -463,7 +477,24 @@ export async function syncFarmStateTables(connection, state) {
             '',
         ),
         String(movement.type || movement.movementType || ''),
+        String(movement.basketType || movement.itemId || ''),
+        String(movement.category || movement.movementCategory || 'basket'),
+        String(movement.lotId || '') || null,
+        String(movement.lotNo || '') || null,
+        String(movement.referenceId || movement.orderId || '') || null,
+        movement.operatorUserId || null,
+        String(movement.operatorName || movement.auditorName || ''),
         numberOrZero(movement.quantity),
+        numberOrZero(movement.quantityBefore),
+        numberOrZero(movement.quantityAfter),
+        movement.reason ? String(movement.reason) : null,
+        String(movement.reversedMovementId || '') || null,
+        movement.reversalReason ? String(movement.reversalReason) : null,
+        movement.reversedAt ? sqlTimestamp(movement.reversedAt, 'basketMovement.reversedAt') : null,
+        sqlTimestamp(
+          movement.occurredAt || movement.timestamp || movement.date,
+          'basketMovement.occurredAt',
+        ),
         sqlDate(movement.date, 'basketMovement.date'),
       ],
     )
@@ -472,14 +503,22 @@ export async function syncFarmStateTables(connection, state) {
   for (const entry of state.auditLogs) {
     await connection.execute(
       `INSERT IGNORE INTO audit_logs (
-        audit_id, actor_user_id, action, entity_type, entity_id, details
-      ) VALUES (?, ?, ?, ?, ?, ?)`,
+        audit_id, actor_user_id, actor_role, action, entity_type, entity_id,
+        module, action_type, reference_id, before_json, after_json, reason, details
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         recordId(entry, 'AUD'),
         entry.actorUserId || null,
+        entry.actorRole || null,
         String(entry.action || 'STATE_AUDIT'),
         String(entry.entityType || 'farm_state'),
         entry.entityId ? String(entry.entityId) : null,
+        entry.module ? String(entry.module) : null,
+        entry.actionType ? String(entry.actionType) : null,
+        entry.referenceId ? String(entry.referenceId) : null,
+        entry.beforeJson ? json(entry.beforeJson) : null,
+        entry.afterJson ? json(entry.afterJson) : null,
+        entry.reason ? String(entry.reason) : null,
         json(entry),
       ],
     )

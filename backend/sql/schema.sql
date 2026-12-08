@@ -132,11 +132,28 @@ CREATE TABLE IF NOT EXISTS basket_movements (
   customer_id VARCHAR(64) NOT NULL,
   customer_name VARCHAR(150) NOT NULL,
   movement_type VARCHAR(40) NOT NULL,
+  basket_type VARCHAR(64) NULL,
+  movement_category VARCHAR(40) NOT NULL DEFAULT 'basket',
+  lot_id VARCHAR(100) NULL,
+  lot_no VARCHAR(100) NULL,
+  reference_id VARCHAR(100) NULL,
+  operator_user_id VARCHAR(64) NULL,
+  operator_name VARCHAR(150) NOT NULL DEFAULT '',
   quantity INT UNSIGNED NOT NULL,
+  quantity_before INT UNSIGNED NOT NULL DEFAULT 0,
+  quantity_after INT UNSIGNED NOT NULL DEFAULT 0,
+  reason TEXT NULL,
+  reversed_movement_id VARCHAR(64) NULL,
+  reversal_reason TEXT NULL,
+  reversed_at TIMESTAMP NULL,
+  occurred_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   movement_date DATE NOT NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (movement_id),
-  KEY idx_basket_movements_customer_date (customer_id, movement_date)
+  KEY idx_basket_movements_customer_date (customer_id, movement_date),
+  KEY idx_basket_movements_category_date (movement_category, movement_date),
+  KEY idx_basket_movements_lot (lot_id),
+  KEY idx_basket_movements_reference (reference_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS payables (

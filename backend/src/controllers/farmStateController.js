@@ -37,6 +37,8 @@ const editableCollections = {
   ]),
   staff: new Set([
     'orders',
+    'receivingRecords',
+    'outboundRecords',
     'stockLots',
     'orangeKgStock',
     'boxStock',
@@ -49,9 +51,6 @@ const editableCollections = {
   ]),
 }
 const adminOnlyCollections = [
-  'receivingRecords',
-  'outboundRecords',
-  'basketMovements',
   'refundHistory',
   'payables',
   'salesChannels',
@@ -600,11 +599,16 @@ export function createFarmStateController(pool, events) {
         if (changedCollections.length > 0) {
           await connection.execute(
             `INSERT INTO audit_logs (
-              audit_id, actor_user_id, action, entity_type, entity_id, details
-            ) VALUES (?, ?, 'STATE_UPDATED', 'farm_state', 'main', ?)`,
+              audit_id, actor_user_id, actor_role, action, entity_type, entity_id,
+              module, action_type, reference_id, before_json, after_json, reason, details
+            ) VALUES (?, ?, ?, 'STATE_UPDATED', 'farm_state', 'main',
+                      'erp_state', 'UPDATE', 'main', ?, ?, NULL, ?)`,
             [
               `AUD-${randomUUID()}`,
               request.user.id,
+              request.user.role,
+              JSON.stringify({ revision: currentRevision }),
+              JSON.stringify({ revision: updatedRevision }),
               JSON.stringify({ changedCollections, revision: updatedRevision }),
             ],
           )

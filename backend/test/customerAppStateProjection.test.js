@@ -116,6 +116,41 @@ test('projects customer UI mock values into ERP customer, product, inventory, an
   assert.equal(state.users[0].role, 'admin')
 })
 
+test('projects basket movements with lot, reference, operator and reversal metadata', () => {
+  const state = projectCustomerAppState({
+    customers: [],
+    productCatalog: [],
+    orangeKgStock: [],
+    boxStock: [],
+    basketStock: [{ id: 'basket-green', name: 'Green basket', count: 8 }],
+    stockLots: [],
+    orders: [],
+    basketMovements: [{
+      id: 'BM-QA-1',
+      basketId: 'basket-green',
+      basketName: 'Green basket',
+      category: 'receive_orchard',
+      lotId: 'LOT-QA',
+      lotNo: 'LOT-QA',
+      referenceId: 'RCV-QA',
+      operatorUserId: 'USR-1',
+      operatorName: 'Admin QA',
+      quantity: 10,
+      quantityBefore: 0,
+      quantityAfter: 10,
+      reason: 'รับตะกร้าพร้อมส้ม',
+      date: '2026-12-08',
+    }],
+  })
+
+  assert.equal(state.basketInventory[0].quantity, 8)
+  assert.equal(state.basketMovements[0].lotNo, 'LOT-QA')
+  assert.equal(state.basketMovements[0].referenceId, 'RCV-QA')
+  assert.equal(state.basketMovements[0].operatorName, 'Admin QA')
+  assert.equal(state.basketMovements[0].quantityAfter, 10)
+  assert.equal(state.basketMovements[0].category, 'receive_orchard')
+})
+
 test('projects UI orange-transfer history into the normalized transfer ledger', () => {
   const state = projectCustomerAppState({
     customers: [],

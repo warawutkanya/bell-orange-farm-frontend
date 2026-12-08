@@ -23,13 +23,13 @@
 
 | การตรวจ | ผล | ขอบเขตที่ยืนยัน |
 |---|---|---|
-| Backend tests (`npm --prefix backend test`) | ผ่าน 37/37 | Auth, validation, projection, stock ledger, cash-basis และสิทธิ์ โดยใช้ test doubles |
-| Playwright E2E | ผ่าน 10/10, ไม่มี skip | Login/Logout/timeout, Role/navigation, ลูกค้ากับ mock API, filter วัน, attribution ผู้สร้าง, บอร์ดข้อมูลหนาแน่น และเปลี่ยนรหัสผ่านจาก Settings |
+| Backend tests (`npm --prefix backend test`) | ผ่าน 40/40 | Auth, validation, projection, stock ledger, cash-basis และสิทธิ์ โดยใช้ test doubles |
+| Playwright E2E | ผ่าน 12/12, ไม่มี skip | Login/Logout/timeout, Role/navigation, ลูกค้ากับ mock API, filter วัน, attribution ผู้สร้าง, บอร์ดข้อมูลหนาแน่น และเปลี่ยนรหัสผ่านจาก Settings |
 | Lint / production build | ผ่าน | ESLint และ Vite build ในเครื่อง |
 | Production health | Vercel และ Render ตอบ HTTP 200 | Backend รายงาน `status: ok`; Health ตรวจ `SELECT 1` กับฐานข้อมูลเท่านั้น |
 | Production API แบบไม่ Login | ได้ HTTP 401 | session และ customer-state ไม่อนุญาตการอ่านโดยไม่มี session |
 
-**ข้อสรุป:** Backend CRUD สำหรับ Claims, AP/AR, refunds, transfers, settings และ users ผ่านการทดสอบกับ staging/TiDB และตรวจข้อมูลหลังบันทึกแล้ว; Playwright E2E ผ่าน 10/10 โดยจำลอง API เพื่อทดสอบ UI. E2E จึงยังไม่ใช่หลักฐานว่าได้กด CRUD ทุกหน้าจอกับ Production และไม่มีการเขียนข้อมูลธุรกิจลง Production
+**ข้อสรุป:** Backend CRUD สำหรับ Claims, AP/AR, refunds, transfers, settings และ users ผ่านการทดสอบกับ staging/TiDB และตรวจข้อมูลหลังบันทึกแล้ว; Playwright E2E ผ่าน 12/12 โดยจำลอง API เพื่อทดสอบ UI. E2E จึงยังไม่ใช่หลักฐานว่าได้กด CRUD ทุกหน้าจอกับ Production และไม่มีการเขียนข้อมูลธุรกิจลง Production
 
 ### งานที่ควรปิดก่อนระบุว่า “พร้อมใช้งานครบทุกด้าน”
 
@@ -50,6 +50,8 @@
 4. ทำรายการแล้วรอข้อความ “กำลังบันทึกข้อมูลลงฐานข้อมูล...” หายไป ตรวจว่าไม่มีแถบแจ้งข้อผิดพลาดการซิงค์
 5. รีเฟรชหน้าเพื่อยืนยันว่ารายการยังแสดงอยู่
 6. เครื่องที่ใช้ร่วมกันควรกดออกจากระบบทุกครั้ง
+
+ในการตั้งค่าปัจจุบัน Vercel ส่งคำขอ `/api/*` ไปยัง Render และผู้ดูแลยืนยันว่า Render ชี้ไปฐาน Staging แยกต่างหาก เวลาตรวจ SQL ให้เลือก TiDB ฐานเดียวกับ Render Staging ไม่ใช่ฐาน Docker หรือฐานในเครื่อง
 
 ก่อนทดสอบข้อมูลจริง ตรวจ `https://bell-orange-farm-frontend.onrender.com/api/health` และ `https://bell-orange-farm-frontend.vercel.app/api/health` ให้ตอบ HTTP 200 หากขึ้น `Backend ไม่ตอบกลับภายใน 12 วินาที`, ไม่ตอบ 200, หรือหน้าแจ้ง sync error อย่ากดบันทึกซ้ำหลายครั้ง ให้ตรวจสถานะ Deploy และ Logs ใน Render ก่อน
 
@@ -236,7 +238,7 @@ API สำหรับอ่าน snapshot และสมุดลูกค้
 
 ## 7. SQL สำหรับตรวจข้อมูล (อ่านอย่างเดียว)
 
-ใน TiDB Cloud SQL Editor เลือกคลัสเตอร์และฐาน `orange_farm` ก่อน ใช้ SQL อ่านข้อมูลเท่านั้น ห้าม `UPDATE`, `DELETE`, `TRUNCATE`, `DROP` เพื่อทดสอบ และห้ามดึง password hash/session token ออกมา
+ใน TiDB Cloud SQL Editor เลือกคลัสเตอร์และฐาน Staging ที่ Render ใช้อยู่ แล้วตรวจด้วย `SELECT DATABASE();` ก่อน ใช้ SQL อ่านข้อมูลเท่านั้น ห้าม `UPDATE`, `DELETE`, `TRUNCATE`, `DROP` เพื่อทดสอบ และห้ามดึง password hash/session token ออกมา
 
 ### ตรวจการเชื่อมต่อ ตาราง และ Migration
 

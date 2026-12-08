@@ -5,7 +5,20 @@ import { chromium } from '@playwright/test'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const manual = await readFile(join(root, 'USER_GUIDE_TH.md'), 'utf8')
+const testGuide = await readFile(join(root, 'USER_TEST_GUIDE_TH.md'), 'utf8')
 const dictionary = await readFile(join(root, 'docs', 'DATABASE_DICTIONARY_TH.md'), 'utf8')
+const includeFullSystem = process.argv.includes('--full-system')
+const quickCheckSql = `SELECT o.order_id, o.customer_name, o.channel, o.total_amount,
+       o.pre_order, o.allocated, o.status, o.created_at,
+       (SELECT COUNT(*) FROM order_items oi
+        WHERE oi.order_id = o.order_id) AS item_rows,
+       (SELECT COALESCE(SUM(oi.quantity), 0) FROM order_items oi
+        WHERE oi.order_id = o.order_id) AS item_qty,
+       (SELECT COUNT(*) FROM stock_reservations sr
+        WHERE sr.order_id = o.order_id) AS reservation_rows
+FROM orders o
+WHERE o.order_id = 'ใส่เลขบิลจากหน้าเว็บ'
+LIMIT 1;`
 
 function escapeHtml(text) {
   return text
@@ -151,29 +164,54 @@ hr { border: 0; border-top: 1px solid #d1d5db; margin: 12px 0; }
 .cover p { font-size: 13pt; }
 .cover .meta { font-size: 10pt; color: #4b5563; }
 .cover .badge { display: inline-block; margin: 12px auto; padding: 7px 14px; background: #e8f1ec; border: 1px solid #9ab8a5; border-radius: 8px; font-weight: bold; color: #174e39; }
+.quick-check { break-after: page; }
 .manual { break-after: page; }
+.test-guide { break-after: page; }
 .dictionary { break-before: page; }
 </style>
 </head>
 <body>
 <section class="cover">
-  <h1>คู่มือใช้งานเว็บไซต์<br>และพจนานุกรมฐานข้อมูล</h1>
+  <h1>${includeFullSystem ? 'คู่มือใช้งานและทดสอบ<br>ระบบสวนส้มทั้งระบบ' : 'คู่มือใช้งานเว็บไซต์<br>และพจนานุกรมฐานข้อมูล'}</h1>
   <p>ระบบจัดการสวนส้ม Orange Farm</p>
   <p class="meta">สำหรับ Admin, คนรับออเดอร์, พนักงาน และผู้ดูแล TiDB<br>ฉบับตรวจทาน 3 ธันวาคม 2026</p>
-  <div class="badge">Node tests 53/53 • Backend subset 27/27 • E2E 8/8</div>
-  <p class="meta">การทดสอบ Browser ใช้ mock; ไม่ได้ทำ CRUD กับข้อมูล production ในรอบตรวจนี้</p>
+  <div class="badge">${includeFullSystem ? 'คู่มือทุก Role • ทดสอบทุกโมดูล • SQL ตรวจ 27 ตาราง' : 'คู่มือภาษาไทย • ขั้นตอนใช้งาน • SQL ตรวจสอบ'}</div>
+  <p class="meta">${includeFullSystem ? 'เว็บ Vercel ส่ง API ไปยัง Render Staging ตามสภาพแวดล้อมที่ยืนยันไว้' : 'ฉบับรวมคู่มือใช้งานและพจนานุกรมฐานข้อมูล'}</p>
+  <p class="meta">คู่มือนี้อธิบายขั้นตอน ไม่ใช่หลักฐานว่าทำ CRUD จริงครบทุกหน้าจอ</p>
 </section>
+${includeFullSystem ? `<section class="quick-check">
+  <h1>เริ่มตรวจบิลจากหน้าเว็บและฐานข้อมูล</h1>
+  <p><strong>เป้าหมาย:</strong> เปิดเว็บ Vercel ที่ใช้งานจริง ซึ่งส่งคำขอ API ไป Render Staging ตามการตั้งค่าปัจจุบัน แล้วตรวจใน TiDB ฐานเดียวกับ Render</p>
+  <ol>
+    <li>เปิดเว็บและเข้าสู่ระบบด้วยบัญชีทดสอบที่ได้รับอนุญาต ตรวจว่าไม่มีข้อความผิดพลาดการซิงค์</li>
+    <li>สร้างบิล QA ปกติจำนวน 1 ชิ้นจากสินค้าที่มีสต็อก แล้วจดเลขบิลจากหน้าเว็บ</li>
+    <li>เปิด TiDB SQL Editor ที่เชื่อมฐาน Staging ของ Render และแทนข้อความในเงื่อนไขด้วยเลขบิล</li>
+    <li>ตรวจว่าแถวบิล รายการสินค้า และการจองสต็อกตรงกับสิ่งที่เห็นบนเว็บ</li>
+  </ol>
+  <pre><code>${escapeHtml(quickCheckSql)}</code></pre>
+  <p>บิลปกติ 1 ชิ้นควรได้ <code>item_rows = 1</code>, <code>item_qty = 1</code>, <code>pre_order = 0</code>, <code>allocated = 1</code>, สถานะเริ่มต้น <code>pending</code> และมีรายการจองสต็อกอย่างน้อยหนึ่งรายการ</p>
+  <p><strong>อย่าเลือกฐานจากชื่ออย่างเดียว:</strong> ตรวจ <code>SELECT DATABASE();</code> ให้แน่ใจว่าเป็นฐาน Staging เดียวกับ Render ห้ามใช้ SQL เขียนข้อมูลกับ Production และอย่าบันทึกบิลซ้ำเมื่อยังไม่ทราบผลการซิงค์</p>
+</section>` : ''}
 <section class="manual">${renderMarkdown(manual)}</section>
+${includeFullSystem ? `<section class="test-guide">${renderMarkdown(testGuide)}</section>` : ''}
 <section class="dictionary">${renderMarkdown(dictionary)}</section>
 </body>
 </html>`
 
-const output = join(root, 'docs', 'orange-farm-complete-guide-th.pdf')
+const output = join(
+  root,
+  'docs',
+  includeFullSystem ? 'orange-farm-full-system-guide-th.pdf' : 'orange-farm-complete-guide-th.pdf',
+)
 const browser = await chromium.launch({ headless: true })
 try {
   const page = await browser.newPage()
   await page.setContent(html, { waitUntil: 'load' })
   await page.evaluate(() => document.fonts.ready)
+  const bodyText = await page.locator('body').innerText()
+  if (!/[\u0E00-\u0E7F]/.test(bodyText)) {
+    throw new Error('Rendered guide does not contain readable Thai text')
+  }
   await page.pdf({
     path: output,
     format: 'A4',

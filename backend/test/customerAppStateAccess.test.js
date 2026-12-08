@@ -11,7 +11,7 @@ function createState() {
       { username: 'admin', password: 'legacy-secret', name: 'Owner', role: 'admin' },
       { username: 'staff', password: 'legacy-secret', name: 'Staff', role: 'staff' },
     ],
-    orders: [{ id: 'ORD-1' }],
+    orders: [{ id: 'ORD-1', channel: 'general' }],
     outboundLogs: [{ id: 'OUT-1', amount: 1200 }],
     apManualRecords: [{ id: 'AP-1', amount: 800 }],
     expectedHarvestBatches: [{ id: 'FORECAST-1' }],
@@ -65,8 +65,9 @@ test('redacts legacy credentials and admin-only collections for non-admin reader
       lastOrderSeqNo: 25,
       seedArchiveCleared: true,
     })
-    assert.deepEqual(view.orders, state.orders)
   }
+  assert.deepEqual(orderTakerView.orders, [])
+  assert.deepEqual(staffView.orders, [])
   assert.ok(!JSON.stringify(orderTakerView).includes('private-staging.example.invalid'))
   assert.ok(!JSON.stringify(orderTakerView).includes('sensitive-value'))
   assert.equal(state.usersDatabase[0].password, 'legacy-secret')
@@ -126,13 +127,16 @@ test('rejects edits to existing visible transfer logs and attempts to append hid
 })
 
 test('does not expose credential fields even to admins', () => {
-  const view = createCustomerAppStateView(createState(), 'admin', dbUsers)
+  const state = createState()
+  state.orders.push({ id: 'POS-1', channel: 'pos', orderTaker: 'order_taker' })
+  const view = createCustomerAppStateView(state, 'admin', dbUsers)
   assert.deepEqual(view.usersDatabase, [
     { username: 'admin', name: 'Owner', role: 'admin' },
     { username: 'staff', name: 'Staff', role: 'staff' },
   ])
   assert.ok(!JSON.stringify(view).includes('legacy-secret'))
   assert.equal(view.apManualRecords[0].amount, 800)
+  assert.deepEqual(view.orders, [{ id: 'ORD-1', channel: 'general' }])
 })
 
 test('prepares an initial snapshot without trusting submitted account records', () => {

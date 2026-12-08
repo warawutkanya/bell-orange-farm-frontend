@@ -39,6 +39,7 @@ function mapOrderRow(row) {
     customerPhone: row.customer_phone,
     customerAddress: row.customer_address,
     channel: row.channel,
+    createdByUsername: row.created_by_username || '',
     date: dateKey(row.order_date),
     deliveryDate: dateKey(row.delivery_date),
     boxes: Number(row.boxes),
@@ -219,10 +220,24 @@ export function createErpController(pool, events) {
   }
 
   return {
-    getOrders: async (_request, response, next) => {
+    getOrders: async (request, response, next) => {
       try {
+        if (request.user.role === 'staff') {
+          return response.status(200).json([])
+        }
+        if (request.user.role === 'order_taker') {
+          const [rows] = await pool.execute(
+            `SELECT * FROM orders
+             WHERE LOWER(channel) = 'pos' AND created_by_username = ?
+             ORDER BY order_date DESC, created_at DESC`,
+            [request.user.username],
+          )
+          return response.status(200).json(rows.map(mapOrderRow))
+        }
         const [rows] = await pool.execute(
-          'SELECT * FROM orders ORDER BY order_date DESC, created_at DESC',
+          `SELECT * FROM orders
+           WHERE LOWER(channel) <> 'pos'
+           ORDER BY order_date DESC, created_at DESC`,
         )
         return response.status(200).json(rows.map(mapOrderRow))
       } catch (error) {
@@ -234,6 +249,16 @@ export function createErpController(pool, events) {
       const validationError = validateOrderPayload(request.body)
       if (validationError) {
         return response.status(400).json({ error: validationError })
+      }
+      const requestedChannel = String(request.body?.channel || '').toLowerCase()
+      if (request.user.role === 'order_taker' && requestedChannel !== 'pos') {
+        return response.status(403).json({ error: 'คนรับออเดอร์สร้างได้เฉพาะออเดอร์ POS' })
+      }
+      if (request.user.role === 'admin' && requestedChannel === 'pos') {
+        return response.status(403).json({ error: 'Admin รับออเดอร์เฉพาะช่องทางออนไลน์' })
+      }
+      if (!['admin', 'order_taker'].includes(request.user.role)) {
+        return response.status(403).json({ error: 'บทบาทนี้ไม่มีสิทธิ์สร้างออเดอร์' })
       }
 
       try {
@@ -261,6 +286,7 @@ export function createErpController(pool, events) {
             order.customerPhone || '',
             order.customerAddress || '',
             order.channel,
+            request.user.username,
             order.date,
             order.deliveryDate || null,
             Number(order.boxes || 0),
@@ -290,13 +316,32 @@ export function createErpController(pool, events) {
           await connection.execute(
             `INSERT INTO orders (
               order_id, customer_id, customer_name, customer_phone, customer_address,
-              channel, order_date, delivery_date, boxes, basket_count, orange_kg,
+              channel, created_by_username, order_date, delivery_date, boxes, basket_count, orange_kg,
               total_amount, cost_of_goods, box_cost_of_goods, subtotal, discount,
               delivery_fee, payment_method, payment_status, deposit, remaining_due,
               due_date, pre_order, allocated, status, items, stock_reservation_ledger,
               transfer_order, transferred_in_kg, transferred_out_kg, refund_due
             ) VALUES (${values.map(() => '?').join(', ')})`,
             values,
+          )
+          await connection.execute(
+            `INSERT INTO audit_logs (
+              audit_id, actor_user_id, actor_role, action, entity_type, entity_id,
+              module, action_type, reference_id, before_json, after_json, reason, details
+            ) VALUES (?, ?, ?, 'CREATE_ORDER', 'order', ?, 'orders', 'CREATE', ?, NULL, ?, NULL, ?)`,
+            [
+              `AUD-${randomUUID()}`,
+              request.user.id,
+              request.user.role,
+              order.id,
+              order.id,
+              JSON.stringify(order),
+              JSON.stringify({
+                channel: order.channel,
+                createdByUsername: request.user.username,
+                role: request.user.role,
+              }),
+            ],
           )
 
           if (Number(order.totalAmount) > 0) {
@@ -375,6 +420,16 @@ export function createErpController(pool, events) {
             throw httpError(404, 'ไม่พบบิลที่ต้องการเปลี่ยนสถานะ')
           }
           const current = mapOrderRow(rows[0])
+          const channel = String(current.channel || '').toLowerCase()
+          if (request.user.role === 'order_taker') {
+            if (channel !== 'pos' || current.createdByUsername !== request.user.username) {
+              throw httpError(403, 'คนรับออเดอร์แก้ไขได้เฉพาะบิล POS ของตนเอง')
+            }
+          } else if (request.user.role === 'admin') {
+            if (channel === 'pos') {
+              throw httpError(403, 'Admin ไม่สามารถแก้ไขสถานะบิล POS')
+            }
+          }
           if (current.status === nextStatus) return { order: current, changed: false }
           const validTransition =
             (current.status === 'packing' && nextStatus === 'ready') ||
@@ -385,6 +440,22 @@ export function createErpController(pool, events) {
           await connection.execute(
             'UPDATE orders SET status = ? WHERE order_id = ?',
             [nextStatus, current.id],
+          )
+          await connection.execute(
+            `INSERT INTO audit_logs (
+              audit_id, actor_user_id, actor_role, action, entity_type, entity_id,
+              module, action_type, reference_id, before_json, after_json, reason, details
+            ) VALUES (?, ?, ?, 'CHANGE_ORDER_STATUS', 'order', ?, 'orders', 'STATUS_CHANGE', ?, ?, ?, NULL, ?)`,
+            [
+              `AUD-${randomUUID()}`,
+              request.user.id,
+              request.user.role,
+              current.id,
+              current.id,
+              JSON.stringify({ status: current.status }),
+              JSON.stringify({ status: nextStatus }),
+              JSON.stringify({ currentStatus: current.status, nextStatus }),
+            ],
           )
           return { order: { ...current, status: nextStatus }, changed: true }
         })
@@ -408,6 +479,9 @@ export function createErpController(pool, events) {
             throw httpError(404, 'ไม่พบบิลที่ต้องการยกเลิก')
           }
           const current = mapOrderRow(rows[0])
+          if (String(current.channel || '').toLowerCase() === 'pos') {
+            throw httpError(403, 'Admin ไม่สามารถยกเลิกบิล POS ผ่าน API ออเดอร์ออนไลน์')
+          }
           if (current.status === 'sent' || current.status === 'cancelled' || current.transferOrder) {
             throw httpError(409, 'บิลที่ส่งแล้วหรือรายการโยกส้มยกเลิกไม่ได้')
           }
@@ -476,6 +550,22 @@ export function createErpController(pool, events) {
               [current.totalAmount, current.customerId],
             )
           }
+          await connection.execute(
+            `INSERT INTO audit_logs (
+              audit_id, actor_user_id, actor_role, action, entity_type, entity_id,
+              module, action_type, reference_id, before_json, after_json, reason, details
+            ) VALUES (?, ?, ?, 'CANCEL_ORDER', 'order', ?, 'orders', 'CANCEL', ?, ?, ?, NULL, ?)`,
+            [
+              `AUD-${randomUUID()}`,
+              request.user.id,
+              request.user.role,
+              current.id,
+              current.id,
+              JSON.stringify({ status: current.status, paymentStatus: current.paymentStatus }),
+              JSON.stringify({ status: 'cancelled', refundDue }),
+              JSON.stringify({ stockRestored: true, refundDue }),
+            ],
+          )
           return {
             ...current,
             status: 'cancelled',

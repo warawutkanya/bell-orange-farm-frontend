@@ -1090,13 +1090,6 @@
 
 
 
-    /* Allow Order Taker role to access Customer Registry while keeping Admin Settings & back-office hidden */
-    body.role-order-taker-mode #nav-group-system {
-      display: flex !important;
-    }
-    body.role-order-taker-mode #btn-tab-customers:not(.hidden) {
-      display: flex !important;
-    }
     body.role-order-taker-mode #btn-tab-transfer {
       display: none !important;
     }
@@ -8649,9 +8642,10 @@
     let currentTvDateFilter = 'all';
     let activeInvoiceOrder = null;
     let editingOrderId = null;
-    let selectedOrderTaker = 'แบงค์ (เจ้าของ)';
+    let selectedOrderTaker = '';
     let stockLots = [];
     let outboundLogs = [];
+    let basketMovements = [];
     let editingLotId = null;
     let currentStockSubTab = 'inventory';
     let clockIntervalId = null;
@@ -8667,6 +8661,204 @@
     let customerApiSaving = false;
     let customerApiSaveTimer = null;
     let customerApiPollingTimer = null;
+
+    function getAuthenticatedActorName() {
+      if (!currentUser) return '';
+      return String(currentUser.displayName || currentUser.name || currentUser.username || '').trim();
+    }
+
+    function getAuthenticatedActorUsername() {
+      if (!currentUser) return '';
+      return String(currentUser.username || '').trim();
+    }
+
+    function syncAuthenticatedAttribution() {
+      const actorName = getAuthenticatedActorName();
+      if (!actorName) return;
+
+      if (!Array.isArray(orderTakers)) orderTakers = [];
+      if (!orderTakers.includes(actorName)) orderTakers.push(actorName);
+      selectedOrderTaker = actorName;
+
+      const responsibleFields = [
+        'page-transfer-by',
+        'lot-receive-by',
+        'outbound-by-input',
+        'modal-transfer-by',
+        'audit-operator-input',
+        'audit-operator-name',
+        'restock-operator-input',
+      ];
+      responsibleFields.forEach((fieldId) => {
+        const field = document.getElementById(fieldId);
+        if (!field) return;
+        if (field.tagName === 'INPUT') {
+          const value = field.value.trim();
+          if (!value || value === 'แบงค์ (เจ้าของ)') field.value = actorName;
+        } else {
+          const value = field.textContent.trim();
+          if (!value || value === 'แบงค์ (เจ้าของ)') field.textContent = actorName;
+        }
+      });
+    }
+
+    function recordBasketMovement({
+      basketId,
+      basketName,
+      category,
+      quantity,
+      quantityBefore,
+      quantityAfter,
+      lotId = '',
+      lotNo = '',
+      referenceId = '',
+      reason = '',
+      movementType = '',
+      timestamp = null,
+      customerId = '',
+      customerName = '',
+    }) {
+      if (!Array.isArray(basketMovements)) basketMovements = [];
+      const now = timestamp instanceof Date ? timestamp : new Date();
+      const operatorName = getAuthenticatedActorName() || 'unknown';
+      const operatorUserId = getAuthenticatedActorUsername();
+      const id = `BM-${now.getTime()}-${Math.floor(1000 + Math.random() * 9000)}`;
+      basketMovements.unshift({
+        id,
+        timestamp: now.toISOString(),
+        date: formatLocalDateISO(now),
+        dateTimeDisplay: `${formatThaiDate(formatLocalDateISO(now))} ${now.toTimeString().slice(0, 5)}`,
+        basketId: String(basketId || ''),
+        basketName: String(basketName || ''),
+        customerId: String(customerId || ''),
+        customerName: String(customerName || ''),
+        movementType: movementType || category,
+        type: movementType || category,
+        category: String(category || 'basket'),
+        movementCategory: String(category || 'basket'),
+        lotId: String(lotId || ''),
+        lotNo: String(lotNo || ''),
+        referenceId: String(referenceId || ''),
+        operatorUserId,
+        operatorName,
+        quantity: Number(quantity) || 0,
+        quantityBefore: Number(quantityBefore) || 0,
+        quantityAfter: Number(quantityAfter) || 0,
+        reason: String(reason || ''),
+        reversedMovementId: '',
+        reversalReason: '',
+        reversedAt: null,
+        occurredAt: now.toISOString(),
+      });
+      if (Array.isArray(auditLogs)) {
+        auditLogs.unshift({
+          id,
+          timestamp: now.toISOString(),
+          dateTimeDisplay: `${formatThaiDate(formatLocalDateISO(now))} ${now.toTimeString().slice(0, 5)}`,
+          type: category === 'basket_reversal' ? 'basket_reversal' : 'basket_movement',
+          typeName: category === 'basket_reversal'
+            ? '↩️ ย้อน Stock ตะกร้า'
+            : (movementType === 'in'
+              ? '📥 เคลื่อนไหวตะกร้าเข้า'
+              : '📤 เคลื่อนไหวตะกร้าจ่ายออก'),
+          category: 'ตะกร้าหมุนเวียน',
+          itemId: basketId,
+          itemName: `${basketName || basketId}${lotNo ? ` [${lotNo}]` : ''}`,
+          unit: 'ใบ',
+          systemQtyBefore: quantityBefore,
+          actualQtyCounted: quantityAfter,
+          diffQty: quantityAfter - quantityBefore,
+          diffStatus: category,
+          diffValueBaht: 0,
+          reason,
+          notes: `อ้างอิง: ${referenceId || '-'} • LOT: ${lotNo || '-'}`,
+          auditorName: operatorName,
+          syncedToSheets: true,
+          syncedAt: now.toTimeString().slice(0, 5),
+        });
+      }
+      return id;
+    }
+
+    function revertBasketMovement(movementId) {
+      if (!currentUser || currentUser.role !== 'admin') {
+        showToast('เฉพาะผู้ดูแลระบบเท่านั้นที่ย้อนสต็อกตะกร้าได้', 'warn');
+        return;
+      }
+      if (!Array.isArray(basketMovements)) basketMovements = [];
+      const movement = basketMovements.find((entry) => entry.id === movementId);
+      if (!movement) return;
+      if (movement.reversedMovementId) {
+        showToast('รายการตะกร้านี้ถูกย้อนแล้ว', 'info');
+        return;
+      }
+
+      openConfirmModal(
+        'ยืนยันย้อน Stock ตะกร้า',
+        `ย้อนรายการ ${movement.id} จำนวน ${Number(movement.quantity) || 0} ใบ และบันทึกเหตุผล/ผู้ทำรายการใน Audit`,
+        true,
+        () => {
+          const basket = (basketStock || []).find((entry) => entry.id === movement.basketId);
+          if (!basket) {
+            showToast('ไม่พบประเภทตะกร้าที่เกี่ยวข้อง ไม่สามารถย้อน Stock ได้', 'warn');
+            return;
+          }
+          const before = Number(basket.count) || 0;
+          const originalQty = Number(movement.quantity) || 0;
+          const category = String(movement.category || '');
+          const isInbound = ['receive_orchard', 'buy_new', 'return_customer', 'basket_return_in', 'restock'].includes(category);
+          const after = isInbound
+            ? Math.max(0, before - originalQty)
+            : before + originalQty;
+
+          basket.count = after;
+          const now = new Date();
+          const reason = prompt('ระบุเหตุผลที่ย้อน Stock ตะกร้า (ถ้ามี):') || 'ไม่ระบุเหตุผล';
+          const reversalId = recordBasketMovement({
+            basketId: basket.id,
+            basketName: basket.name,
+            category: 'basket_reversal',
+            quantity: originalQty,
+            quantityBefore: before,
+            quantityAfter: after,
+            lotId: movement.lotId,
+            lotNo: movement.lotNo,
+            referenceId: movement.referenceId,
+            reason: `ย้อนรายการต้นฉบับ ${movement.id} • ${reason}`,
+            movementType: 'reversal',
+          });
+          movement.reversedMovementId = reversalId;
+          movement.reversalReason = reason;
+          movement.reversedAt = now.toISOString();
+
+          if (Array.isArray(auditLogs)) {
+            auditLogs.unshift({
+              id: reversalId,
+              timestamp: now.toISOString(),
+              dateTimeDisplay: `${formatThaiDate(formatLocalDateISO(now))} ${now.toTimeString().slice(0, 5)}`,
+              type: 'basket_reversal',
+              typeName: '↩️ ย้อน Stock ตะกร้า',
+              category: 'ตะกร้าหมุนเวียน',
+              itemId: basket.id,
+              itemName: `${basket.name} [ย้อน ${movement.id}]`,
+              unit: 'ใบ',
+              systemQtyBefore: before,
+              actualQtyCounted: after,
+              diffQty: after - before,
+              diffStatus: 'ย้อน Stock',
+              reason: `ย้อนรายการตะกร้า ${movement.id} • ${reason}`,
+              notes: `ต้นฉบับ LOT: ${movement.lotNo || '-'} • อ้างอิง: ${movement.referenceId || '-'}`,
+              auditorName: getAuthenticatedActorName(),
+              syncedToSheets: true,
+              syncedAt: now.toTimeString().slice(0, 5),
+            });
+          }
+          saveAll();
+          renderAll();
+          showToast(`ย้อน Stock ตะกร้า ${basket.name} จาก ${before} เป็น ${after} ใบแล้ว`, 'success');
+        },
+      );
+    }
 
     async function customerApiFetch(url, options = {}, timeoutMs = 12000) {
       const controller = new AbortController();
@@ -8687,7 +8879,7 @@
       const snapshot = {};
       const values = {
         orders, orangeKgStock, boxStock, basketStock, customers, auditLogs,
-        stockLots, outboundLogs, usersDatabase, systemSettings, radnaBranches,
+        stockLots, outboundLogs, basketMovements, usersDatabase, systemSettings, radnaBranches,
         orderTakers, realtimeConfig, claimsRegistry, apManualRecords,
         expectedHarvestBatches, boxCategories, productCatalog,
         pricingChannels, receivingSources
@@ -8710,6 +8902,7 @@
         if (Array.isArray(data.auditLogs)) auditLogs = data.auditLogs;
         if (Array.isArray(data.stockLots)) stockLots = data.stockLots;
         if (Array.isArray(data.outboundLogs)) outboundLogs = data.outboundLogs;
+        if (Array.isArray(data.basketMovements)) basketMovements = data.basketMovements;
         if (Array.isArray(data.radnaBranches)) radnaBranches = data.radnaBranches;
         if (Array.isArray(data.orderTakers)) orderTakers = data.orderTakers;
         if (data.systemSettings && typeof data.systemSettings === 'object') {
@@ -30679,6 +30872,7 @@
           const role = session.role;
           currentUser = {
             username: session.username || role,
+            displayName: session.displayName || '',
             name: session.displayName || (role === 'admin'
               ? 'แบงค์ (เจ้าของ)'
               : role === 'staff'
@@ -30688,6 +30882,7 @@
           };
         } else {
           currentUser = null;
+          selectedOrderTaker = '';
         }
       } catch (error) {
         currentUser = null;
@@ -30861,6 +31056,7 @@
         if (loginOverlay) loginOverlay.classList.remove('hidden');
         document.body.classList.remove('role-staff-mode');
       } else {
+        syncAuthenticatedAttribution();
         const isAdmin = currentUser.role === 'admin';
         if (loginOverlay) loginOverlay.classList.add('hidden');
         document.body.classList.toggle('role-staff-mode', !isAdmin);
@@ -30903,9 +31099,9 @@
           if (lastActiveViewByGroup.orders === 'archive') lastActiveViewByGroup.orders = 'admin';
           if (lastActiveViewByGroup.warehouse !== 'stock') lastActiveViewByGroup.warehouse = 'stock';
         }
-        ['btn-tab-archive', 'btn-tab-receiving', 'btn-tab-outbound', 'btn-tab-audit'].forEach(id => {
+        ['btn-tab-archive'].forEach(id => {
           const el = document.getElementById(id);
-          if (el && !isAdmin) el.classList.add('hidden');
+          if (el) el.classList.add('hidden');
         });
 
         if (window.__appInitDone && typeof switchView === 'function') {
@@ -30941,6 +31137,7 @@
         const role = payload.role;
         currentUser = {
           username: payload.username || apiUsername,
+          displayName: payload.displayName || '',
           name: payload.displayName || (role === 'admin'
             ? 'แบงค์ (เจ้าของ)'
             : role === 'staff'
@@ -30950,9 +31147,9 @@
         };
         try { localStorage.setItem(STORAGE_AUTH_USER, JSON.stringify(currentUser)); } catch(e) {}
         await loadCustomerAppStateFromBackend(false);
+        syncAuthenticatedAttribution();
         if (errorMsg) errorMsg.classList.add('hidden');
         if (role === 'order_taker') {
-          selectedOrderTaker = currentUser.name;
           if (typeof lastActiveViewByGroup !== 'undefined') lastActiveViewByGroup.orders = 'pos_intake';
           activeViewName = 'pos_intake';
         } else if (role === 'staff') {
@@ -31119,7 +31316,10 @@
 
     function getOrderCreatorDisplayName() {
       const originalOrder = editingOrderId ? orders.find(order => order.id === editingOrderId) : null;
-      return originalOrder?.orderTakerDisplayName || originalOrder?.orderTaker || currentUser?.name || currentUser?.username || 'unknown';
+      return originalOrder?.orderTakerDisplayName
+        || originalOrder?.orderTaker
+        || getAuthenticatedActorName()
+        || 'unknown';
     }
 
     function renderOrderTakerChips() {
@@ -33794,9 +33994,9 @@
     };
 
     const STAFF_ALLOWED_GROUPS = new Set(['monitor', 'orders', 'warehouse']);
-    const STAFF_ALLOWED_VIEWS = new Set(['tv', 'packing', 'pos_intake', 'admin', 'preorder', 'transfer', 'claims', 'stock']);
-    const ORDER_TAKER_ALLOWED_GROUPS = new Set(['orders', 'monitor', 'warehouse', 'system']);
-    const ORDER_TAKER_ALLOWED_VIEWS = new Set(['pos_intake', 'admin', 'preorder', 'claims', 'tv', 'packing', 'stock', 'customers']);
+    const STAFF_ALLOWED_VIEWS = new Set(['tv', 'packing', 'transfer', 'stock', 'receiving', 'outbound', 'audit']);
+    const ORDER_TAKER_ALLOWED_GROUPS = new Set(['orders']);
+    const ORDER_TAKER_ALLOWED_VIEWS = new Set(['pos_intake']);
 
     function isCurrentUserAdmin() {
       return Boolean(currentUser && currentUser.role === 'admin');
@@ -33831,7 +34031,11 @@
       let targetView = lastActiveViewByGroup[groupKey] || (groupKey === 'orders' && isCurrentUserOrderTaker() ? 'pos_intake' : meta.defaultView);
       const allowedViews = getAllowedViewsForCurrentUser();
       if (allowedViews && !allowedViews.has(targetView)) {
-        targetView = (groupKey === 'orders' && isCurrentUserOrderTaker()) ? 'pos_intake' : (groupKey === 'system' ? 'customers' : meta.defaultView);
+        targetView = (groupKey === 'orders' && isCurrentUserOrderTaker())
+          ? 'pos_intake'
+          : (groupKey === 'orders' && currentUser?.role === 'staff')
+            ? 'transfer'
+            : (groupKey === 'system' ? 'customers' : meta.defaultView);
       }
       switchView(targetView);
     }
@@ -34865,7 +35069,7 @@
           creditDueDate: creditFormInfo.creditDueDate,
           isEditing: Boolean(editingOrderId),
           editingOrderId: editingOrderId,
-          channel: activeChannel,
+          channel: isCurrentUserOrderTaker() ? 'pos' : activeChannel,
           orderTaker: getOrderCreatorUsername(),
           orderTakerDisplayName: getOrderCreatorDisplayName(),
           customerName,
@@ -35066,7 +35270,7 @@
             });
           }
 
-          existingOrder.channel = activeChannel;
+          existingOrder.channel = isCurrentUserOrderTaker() ? 'pos' : activeChannel;
           existingOrder.branch = branch;
           existingOrder.customerName = customerName;
           existingOrder.phone = phone;
@@ -35163,7 +35367,7 @@
               diffValueBaht: finEd.netRevenue,
               reason: `แก้ไขบิลคิว #${existingOrder.queueNo} (#${existingOrder.id}) • วันส่ง ${formatThaiDate(existingOrder.deliveryDate)}${existingOrder.basketCount > 0 ? ` • ตะกร้า ${existingOrder.basketCount} ใบ` : ''}`,
               notes: existingOrder.notes || `ยอดขายสุทธิใหม่ ฿${finEd.netRevenue.toLocaleString()}`,
-              auditorName: existingOrder.orderTaker || 'แบงค์ (เจ้าของ)',
+              auditorName: getAuthenticatedActorName() || existingOrder.orderTaker || 'unknown',
               syncedToSheets: true,
               syncedAt: tStrEd
             });
@@ -35195,7 +35399,7 @@
         createdAtDate: formatLocalDateISO(new Date()),
         queueNo: maxQ + 1,
         time: new Date().toTimeString().slice(0, 5),
-        channel: activeChannel,
+        channel: isCurrentUserOrderTaker() ? 'pos' : activeChannel,
         orderTaker: getOrderCreatorUsername(),
         orderTakerDisplayName: getOrderCreatorDisplayName(),
         branch: branch,
@@ -35940,7 +36144,7 @@
               ? `ส่งมอบ/ปล่อยรถบิล #${o.id} เรียบร้อย (ปลดล็อกรับคืนตะกร้า/โยกส้ม/เคลมหลังการขาย)`
               : `แพ็คสินค้าบิล #${o.id} เสร็จเรียบร้อย (รอจัดส่ง)`,
             notes: `วันกำหนดส่ง ${formatThaiDate(o.deliveryDate)}`,
-            auditorName: (currentUser && currentUser.name) ? currentUser.name : 'แบงค์ (เจ้าของ)',
+            auditorName: getAuthenticatedActorName() || 'unknown',
             syncedToSheets: true,
             syncedAt: timeStr
           });
@@ -42038,8 +42242,8 @@
     }
 
     function submitNewStockLot() {
-      if (!currentUser || currentUser.role !== 'admin') {
-        showToast('เฉพาะ Admin เท่านั้นที่บันทึกรับเข้าสต็อกได้', 'warn');
+      if (!currentUser || !['admin', 'staff'].includes(currentUser.role)) {
+        showToast('เฉพาะ Admin หรือพนักงานคลังเท่านั้นที่บันทึกรับเข้าสต็อกได้', 'warn');
         return;
       }
 
@@ -42172,6 +42376,24 @@
           beforeQty = Number(target.count) || 0;
           afterQty = beforeQty + Math.round(sel.qty);
           target.count = afterQty;
+          const receiveMode = typeof currentBasketSourceMode !== 'undefined'
+            ? currentBasketSourceMode
+            : 'customer_return';
+          recordBasketMovement({
+            basketId: target.id,
+            basketName: target.name,
+            category: receiveMode === 'new_purchase' ? 'buy_new' : 'receive_orchard',
+            quantity: Math.round(sel.qty),
+            quantityBefore: beforeQty,
+            quantityAfter: afterQty,
+            lotId: '',
+            lotNo: lotNo,
+            referenceId: lotNo,
+            reason: receiveMode === 'new_purchase'
+              ? `ซื้อตะกร้าใหม่เข้าคลัง${notes ? ' • ' + notes : ''}`
+              : `รับตะกร้าพร้อมส้ม/รับคืนสวน${notes ? ' • ' + notes : ''}`,
+            movementType: 'in',
+          });
           if (cat === 'box' && sel.costPrice !== undefined) target.costPrice = sel.costPrice;
           if (cat === 'basket' && (typeof currentBasketSourceMode === 'undefined' || currentBasketSourceMode === 'customer_return')) {
             // ซิงค์ตัดยอดค้างของบิลลูกค้าที่ใช้ตะกร้าชนิดนี้แบบ FIFO และบันทึกลงประวัติรับคืนตะกร้าอัตโนมัติ
@@ -43454,6 +43676,21 @@
             refLotNo = clearedLotNos.join(', ');
           }
         }
+
+        recordBasketMovement({
+          basketId: itemObj.id,
+          basketName: itemObj.name,
+          category: /ส่งคืน|สวน/.test(destination) ? 'return_orchard' : 'issue_customer',
+          quantity: reqOutQty,
+          quantityBefore: beforeQty,
+          quantityAfter: afterQty,
+          lotId: lotId,
+          lotNo: refLotNo,
+          referenceId: lotId,
+          reason: destination,
+          movementType: 'out',
+          customerName: destination,
+        });
       }
 
       const now = new Date();
@@ -43618,6 +43855,17 @@
           </td>
           <td class="py-2.5 px-3">
             <span class="text-xs text-slate-200 font-semibold"><i class="fas fa-user-check text-amber-400 mr-1 text-[10px]"></i>${o.operatorName || 'แบงค์ (เจ้าของ)'}</span>
+            ${(() => {
+              const movement = (Array.isArray(basketMovements) ? basketMovements : [])
+                .find((entry) => entry.referenceId === o.id || entry.id === o.id);
+              return movement
+                ? `<button type="button" onclick="revertBasketMovement('${movement.id}')"
+                    class="mt-1 block px-2 py-1 rounded-lg ${movement.reversedMovementId ? 'bg-slate-800 text-slate-500 cursor-not-allowed' : 'bg-rose-950/60 hover:bg-rose-900 text-rose-300 border border-rose-500/40'} text-[10px] font-bold"
+                    ${movement.reversedMovementId ? 'disabled' : ''}>
+                    <i class="fas fa-rotate-left"></i> ${movement.reversedMovementId ? 'ย้อนแล้ว' : 'ย้อน Stock'}
+                  </button>`
+                : '';
+            })()}
           </td>
         `;
         tbody.appendChild(tr);
@@ -49748,6 +49996,22 @@
       }
       const afterWh = bskObj ? (Number(bskObj.count) || 0) : validQty;
 
+      recordBasketMovement({
+        basketId: bskObj ? bskObj.id : 'basket_customer',
+        basketName: bskObj ? bskObj.name : (ord.basketTypeName || 'ตะกร้าหมุนเวียน'),
+        category: 'return_customer',
+        quantity: validQty,
+        quantityBefore: beforeWh,
+        quantityAfter: afterWh,
+        lotId: ord.id,
+        lotNo: `บิล #${ord.queueNo} (${ord.id})`,
+        referenceId: ord.id,
+        reason: `รับคืนจากลูกค้า ${ord.customerName}${ord.branch ? ' สาขา' + ord.branch : ''}`,
+        movementType: 'in',
+        customerId: ord.customerId || '',
+        customerName: ord.customerName || '',
+      });
+
       (customers || []).forEach(c => {
         const st = computeCustomerStats(c);
         c.basketsHold = st.basketsHold;
@@ -49833,6 +50097,19 @@
       const outLotId = 'OUT-LOT-' + Math.floor(10000 + Math.random() * 90000);
       const actorName = (currentUser && (currentUser.displayName || currentUser.name)) ? (currentUser.displayName || currentUser.name) : 'แบงค์ (เจ้าของ)';
       const afterWh = bskObj ? (Number(bskObj.count) || 0) : 0;
+      recordBasketMovement({
+        basketId: bskObj ? bskObj.id : 'basket_orchard',
+        basketName: lot.basketName || (bskObj ? bskObj.name : 'ตะกร้าเก็บส้ม'),
+        category: 'return_orchard',
+        quantity: validQty,
+        quantityBefore: whAvailable,
+        quantityAfter: afterWh,
+        lotId: lot.id,
+        lotNo: lot.lotNo,
+        referenceId: lot.id,
+        reason: `ส่งคืนตะกร้าต้นทาง ${lot.sourceName || lot.lotNo}`,
+        movementType: 'out',
+      });
 
       if (Array.isArray(outboundLogs)) {
         outboundLogs.unshift({
@@ -56404,6 +56681,23 @@
               sourceName: srcName,
               extraChangeSummary: `หมวด: ${cat} • เตือน ≤ ${minAlert} ใบ`
             });
+            if (diffCount !== 0) {
+              recordBasketMovement({
+                basketId: targetB.id,
+                basketName: name,
+                category: diffCount > 0
+                  ? (srcMode === 'new_purchase' ? 'buy_new' : 'receive_orchard')
+                  : 'issue_customer',
+                quantity: Math.abs(diffCount),
+                quantityBefore: oldCount,
+                quantityAfter: count,
+                lotId: '',
+                lotNo: '',
+                referenceId: '',
+                reason: `ปรับยอดประเภทตะกร้าจากหน้าตั้งค่า • ${srcName}`,
+                movementType: diffCount > 0 ? 'in' : 'out',
+              });
+            }
 
             editingBasketTypeId = null;
             closeAddBasketTypeModal();
@@ -56458,6 +56752,19 @@
             sourceName: effSrc,
             extraChangeSummary: importNow ? `เพิ่มประเภทตะกร้าใหม่พร้อมนำเข้า ${actualCount} ใบ` : 'สร้างประเภทตะกร้าใหม่ (สต็อก 0 ใบ)'
           });
+          if (actualCount > 0) {
+            recordBasketMovement({
+              basketId: newBsk.id,
+              basketName: newBsk.name,
+              category: effMode === 'new_purchase' ? 'buy_new' : 'receive_orchard',
+              quantity: actualCount,
+              quantityBefore: 0,
+              quantityAfter: actualCount,
+              referenceId: logEntry?.id || '',
+              reason: `สร้างประเภทตะกร้าและรับเข้า • ${effSrc}`,
+              movementType: 'in',
+            });
+          }
           closeAddBasketTypeModal();
           saveAll();
           renderBasketTypeSelects();
@@ -63703,7 +64010,7 @@
           if (ordNavLblEl) {
             ordNavLblEl.textContent = '⚡ รับออเดอร์ & จอง';
           }
-          if (sysGroupEl) sysGroupEl.classList.remove('hidden');
+          if (sysGroupEl) sysGroupEl.classList.add('hidden');
           if (settingsTabEl) settingsTabEl.classList.add('hidden');
           if (typeof lastActiveViewByGroup !== 'undefined') {
             lastActiveViewByGroup.system = 'customers';

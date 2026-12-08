@@ -165,6 +165,17 @@ async function logout(page) {
 }
 
 test.describe('Orange Farm active HTML app E2E', () => {
+  test('uses the authenticated display name for the active operator', async ({ page }) => {
+    await mockBackend(page)
+    await page.goto('/')
+    await login(page, 'admin')
+
+    await expect(page.locator('#current-user-name')).toHaveText('Admin Display')
+    await expect(page.locator('#current-taker-badge')).toHaveText('Admin Display')
+    await expect(page.locator('#order-creator-username')).toHaveText('Admin Display')
+    await expect(page.locator('#audit-operator-input')).toHaveValue('Admin Display')
+  })
+
   test('shows past and future orders when the all-dates filter is selected', async ({ page }) => {
     const dateAtOffset = (offset) => {
       const date = new Date()
@@ -424,36 +435,19 @@ test.describe('Orange Farm active HTML app E2E', () => {
     expect(Object.values(viewsByGroup).flat()).toHaveLength(19)
   })
 
-  test('Order taker can manage customers but not admin views', async ({ page }) => {
-    const { savedSnapshots } = await mockBackend(page)
+  test('Order taker is restricted to the POS-only view', async ({ page }) => {
+    await mockBackend(page)
     await page.goto('/')
     await login(page, 'order_taker')
     await expect(page.locator('#view-pos_intake')).toBeVisible()
 
     await expect(page.locator('#nav-group-products')).toBeHidden()
     await expect(page.locator('#nav-group-finance')).toBeHidden()
-    await expect(page.locator('#nav-group-system')).toBeVisible()
-    await page.locator('#nav-group-system').click()
-    await expect(page.locator('#view-customers')).toBeVisible()
+    await expect(page.locator('#nav-group-system')).toBeHidden()
+    await expect(page.locator('#nav-group-monitor')).toBeHidden()
     await expect(page.locator('#btn-tab-settings')).toBeHidden()
-
-    const registry = page.locator('#view-customers')
-    await registry.getByRole('button', { name: '+ เพิ่มลูกค้าใหม่' }).first().click()
-    const customerModal = page.locator('#modal-add-customer')
-    await expect(customerModal).toBeVisible()
-    await customerModal.locator('#new-cust-name').fill('E2E QA Customer')
-    await customerModal.locator('#new-cust-phone').fill('0800000001')
-    await customerModal.locator('#new-cust-address').fill('ที่อยู่ทดสอบ E2E')
-    await customerModal.getByRole('button', { name: 'บันทึกทะเบียนลูกค้า' }).click()
-    await expect(page.locator('#toast-message')).toContainText('E2E QA Customer')
-    await expect.poll(
-      () => savedSnapshots.some((snapshot) =>
-        snapshot.customers?.some((customer) => customer.name === 'E2E QA Customer')),
-      { timeout: 5_000 },
-    ).toBe(true)
-
     await page.evaluate(() => window.switchView('settings'))
-    await expect(page.locator('#view-customers')).toBeVisible()
+    await expect(page.locator('#view-pos_intake')).toBeVisible()
     await expect(page.locator('#view-settings')).toBeHidden()
     await logout(page)
   })

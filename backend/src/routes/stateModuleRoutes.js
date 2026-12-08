@@ -253,17 +253,17 @@ const adminModules = new Set([
   'payables',
   'refunds',
   'finance',
-  'receiving-records',
-  'outbound-records',
   'harvest-forecasts',
   'settings',
 ])
 const adminOnly = requireRole('admin')
 const transferAccess = requireRole('admin', 'staff')
+const warehouseAccess = requireRole('admin', 'staff')
 
 function modulePermissions(path) {
   if (adminModules.has(path)) return [adminOnly]
   if (path === 'transfers') return [transferAccess]
+  if (path === 'receiving-records' || path === 'outbound-records') return [warehouseAccess]
   return []
 }
 

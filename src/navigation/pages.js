@@ -6,10 +6,8 @@ export const roleLabels = {
   staff: 'พนักงาน',
 }
 
-const allRoles = ['admin', 'order_taker', 'staff']
-const orderRoles = allRoles
 const staffRoles = ['admin', 'staff']
-const systemRoles = ['admin', 'order_taker']
+const systemRoles = ['admin']
 const adminOnly = ['admin']
 
 export const pageGroups = [
@@ -21,14 +19,14 @@ export const pageGroups = [
         path: '/monitor/tv',
         title: 'จอทีวีโรงแพ็ค',
         view: 'TvMonitorView',
-        roles: allRoles,
+        roles: ['admin', 'staff'],
         description: 'ติดตามออเดอร์ที่กำลังจัด จัดเสร็จ และส่งแล้ว',
       },
       {
         path: '/monitor/packing',
         title: 'สรุปยอดแพ็ค',
         view: 'PackingBoardView',
-        roles: allRoles,
+        roles: ['admin', 'staff'],
         description: 'สรุปน้ำหนักส้มและจำนวนกล่องที่ต้องแพ็ค แยกตามช่องทางขาย',
       },
     ],
@@ -41,21 +39,21 @@ export const pageGroups = [
         path: '/orders/intake',
         title: 'รับออเดอร์',
         view: 'PosIntakeView',
-        roles: orderRoles,
+        roles: ['admin', 'order_taker'],
         description: 'รับออเดอร์ ค้นหาลูกค้า เลือกสินค้า และบันทึกการชำระเงิน',
       },
       {
         path: '/orders/daily',
         title: 'ออเดอร์รายวัน',
         view: 'DailyOrdersView',
-        roles: orderRoles,
+        roles: ['admin'],
         description: 'จัดการบิลรายวัน เปลี่ยนสถานะ และพิมพ์เอกสารส่งของ',
       },
       {
         path: '/orders/preorder',
         title: 'พรีออเดอร์',
         view: 'PreOrdersView',
-        roles: orderRoles,
+        roles: ['admin'],
         description: 'จัดการรายการพรีออเดอร์และบันทึกมัดจำ',
       },
       {
@@ -69,7 +67,7 @@ export const pageGroups = [
         path: '/orders/claims',
         title: 'เคลมสินค้า',
         view: 'ClaimsView',
-        roles: orderRoles,
+        roles: ['admin'],
         description: 'บันทึกการเคลม เปลี่ยนสินค้า คืนเงิน หรือลดหนี้',
       },
       {
@@ -89,28 +87,28 @@ export const pageGroups = [
         path: '/warehouse/stock',
         title: 'ภาพรวมสต็อก',
         view: 'StockOverviewView',
-        roles: allRoles,
+        roles: ['admin', 'staff'],
         description: 'ดูสต็อกส้ม กล่องเปล่า และตะกร้าหมุนเวียนค้าง',
       },
       {
         path: '/warehouse/receiving',
         title: 'รับส้มเข้าคลัง',
         view: 'LotReceivingView',
-        roles: adminOnly,
+        roles: ['admin', 'staff'],
         description: 'บันทึกรับส้มตามล็อต ต้นทุน และอายุตามวันรับเข้า',
       },
       {
         path: '/warehouse/outbound',
         title: 'ส่งออกและคืนตะกร้า',
         view: 'OutboundReturnView',
-        roles: adminOnly,
+        roles: ['admin', 'staff'],
         description: 'บันทึกส่งออกนอกระบบและคืนตะกร้ารถสวน',
       },
       {
         path: '/warehouse/audit',
         title: 'ตรวจนับสต็อก',
         view: 'StockAuditView',
-        roles: adminOnly,
+        roles: ['admin', 'staff'],
         description: 'เทียบยอดนับจริงกับระบบและบันทึกผลต่าง',
       },
     ],

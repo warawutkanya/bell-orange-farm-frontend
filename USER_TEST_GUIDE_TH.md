@@ -21,6 +21,7 @@
 ### แยกการทดสอบออกจากระบบจริง
 
 - แนะนำให้ใช้ Vercel Preview + Render Staging + TiDB ฐานทดสอบแยก หรือใช้ฐาน local ทดสอบที่ไม่มีข้อมูลจริง
+- สำหรับการตั้งค่าที่ใช้กับคู่มือนี้ เว็บ Vercel ส่ง `/api/*` ไป Render และผู้ดูแลยืนยันว่า Render ใช้ฐาน Staging แยก; ตรวจชื่อฐานด้วย `SELECT DATABASE()` ก่อนเริ่มเสมอ
 - ตรวจ `TIDB_DATABASE` ก่อนสั่ง migration/seed ห้ามใช้ชื่อฐาน production สำหรับการทดสอบล้างข้อมูล
 - ใช้ชื่อและเบอร์โทรทดสอบที่ไม่ใช่ข้อมูลลูกค้าจริง เช่น `QA-ORD-<วันที่>` และเบอร์สำรองที่ไม่ซ้ำ
 - ก่อน/หลังแต่ละชุด ทดสอบ health, revision, จำนวนแถว และบันทึกเลขรายการไว้ อย่าคาดเดาจากข้อความ “บันทึกสำเร็จ” อย่างเดียว
@@ -111,7 +112,7 @@ npm --prefix backend test
 
 - `lint` ตรวจรูปแบบและกฎโค้ด; `build` ตรวจ production bundle
 - Frontend unit tests และ Backend tests ใช้ Node test runner
-- Playwright E2E ปรับให้ทดสอบหน้าเว็บ HTML จริงที่ `index.html`; ผลล่าสุดผ่านครบ 10 tests: session timeout/login, รหัสผ่านผิด/Logout, Admin เปิดครบ 19 views, Order taker เพิ่มลูกค้าและส่ง snapshot, Staff/Order taker ถูกจำกัดหน้าใน UI, ตัวกรองทุกวัน, ไม่มีฟังก์ชันวางแชท, บอร์ดข้อมูลหนาแน่น และเปลี่ยนรหัสผ่านจาก Settings โดยตรวจ API request และไม่เก็บรหัสผ่านใน localStorage
+- Playwright E2E ปรับให้ทดสอบหน้าเว็บ HTML จริงที่ `index.html`; ผลล่าสุดผ่านครบ 12 tests: session timeout/login, รหัสผ่านผิด/Logout, Admin เปิดครบ 19 views, Order taker เพิ่มลูกค้าและส่ง snapshot, Staff/Order taker ถูกจำกัดหน้าใน UI, ตัวกรองทุกวัน, ไม่มีฟังก์ชันวางแชท, บอร์ดข้อมูลหนาแน่น และเปลี่ยนรหัสผ่านจาก Settings โดยตรวจ API request และไม่เก็บรหัสผ่านใน localStorage
 - **E2E ใช้ mock `/api/auth/*` และ `/api/customer-state` ในหน่วยความจำ** ไม่ได้เขียนลง Render หรือ TiDB จริง; ยืนยัน flow บนหน้าเว็บและ request shape เท่านั้น ไม่ใช่หลักฐาน production persistence
 - การยืนยัน TiDB จริงต้องทำ manual smoke test ในหัวข้อ 4.1 แล้วตรวจ SQL ในหัวข้อ 6
 
@@ -153,7 +154,7 @@ npm --prefix backend test
 | Order taker | เพิ่ม/แก้ลูกค้าจาก POS, สร้าง/แก้บิลเงินสด-เครดิต-จอง, เปลี่ยนสถานะ, เปิดเคลม, ค้นทะเบียนลูกค้า | โยกส้ม, ยกเลิกบิล, รับ AR, แก้/คืน stock, หน้า Admin |
 | Staff | สร้าง/แก้บิล, เปลี่ยนสถานะบนจอ TV/ออเดอร์, จอง/จัดสรร, เปิดเคลม, โยกส้ม, ดู stock | ทะเบียนลูกค้า, รับส้ม/ส่งออก/Audit, ตั้งค่าสินค้า/ราคา, AP/AR, Settings |
 
-ผล E2E หน้าเว็บ HTML ล่าสุดผ่าน 10/10 tests; mock API สำหรับยืนยันการแก้รหัสผ่านจาก Settings และการออกจากระบบเมื่อเปลี่ยนรหัส Admin. การอ่าน snapshot ถูกกรองตาม Role และ `GET /api/customers` จำกัด Admin/Order taker; ทดสอบ API/TiDB บน staging แยกแล้ว แต่ E2E ใช้ mock จึงไม่ใช่หลักฐาน CRUD ผ่านหน้าเว็บกับ Production
+ผล E2E หน้าเว็บ HTML ล่าสุดผ่าน 12/12 tests; mock API สำหรับยืนยันการแก้รหัสผ่านจาก Settings และการออกจากระบบเมื่อเปลี่ยนรหัส Admin. การอ่าน snapshot ถูกกรองตาม Role และ `GET /api/customers` จำกัด Admin/Order taker; ทดสอบ API/TiDB บน staging แยกแล้ว แต่ E2E ใช้ mock จึงไม่ใช่หลักฐาน CRUD ผ่านหน้าเว็บกับ Production
 
 ### 4.1 Smoke test: เพิ่มลูกค้าและออกบิลเงินสด
 
@@ -261,7 +262,7 @@ npm --prefix backend test
 
 ก่อน cleanup ค่า `farm_state.revision`/จำนวน Audit เพิ่มจาก 37/64 เป็น 54/81; หลัง cleanup เป็น 61/88 เนื่องจาก cleanup เองสร้าง revision และ Audit เพิ่ม รายการทดสอบทางธุรกิจที่ถอดออกได้ (claim, transfer, payable, refund, forecast, order และ channel) ไม่เหลือหลังตรวจ ส่วนบัญชี QA ถูกปิดใช้งานและคงแถวไว้ และ Audit trail คงอยู่โดยตั้งใจ
 
-Playwright E2E ล่าสุดผ่านครบ 10/10 บน UI HTML ปัจจุบัน ไม่มี test ถูก skip; ครอบคลุม Role/navigation, Login/Logout, timeout, การเพิ่มลูกค้าและ request snapshot แบบ mock, ตัวกรองวันส่ง, username ผู้สร้างบิลพร้อม `display_name`, ไม่มีฟังก์ชันวางแชท, คิวหนาแน่น และการเปลี่ยนรหัสผ่านจาก Settings รวมถึงการกลับหน้า Login เมื่อเปลี่ยนรหัส Admin ที่กำลังใช้. E2E ใช้ mock จึงไม่เขียน TiDB และไม่ใช่หลักฐาน CRUD ทุกโมดูลบน Production; การทดสอบ API/TiDB บน staging แยกบันทึกไว้ในหัวข้อ 4.9
+Playwright E2E ล่าสุดผ่านครบ 12/12 บน UI HTML ปัจจุบัน ไม่มี test ถูก skip; ครอบคลุม Role/navigation, Login/Logout, timeout, การเพิ่มลูกค้าและ request snapshot แบบ mock, ตัวกรองวันส่ง, username ผู้สร้างบิลพร้อม `display_name`, ไม่มีฟังก์ชันวางแชท, คิวหนาแน่น และการเปลี่ยนรหัสผ่านจาก Settings รวมถึงการกลับหน้า Login เมื่อเปลี่ยนรหัส Admin ที่กำลังใช้. E2E ใช้ mock จึงไม่เขียน TiDB และไม่ใช่หลักฐาน CRUD ทุกโมดูลบน Production; การทดสอบ API/TiDB บน staging แยกบันทึกไว้ในหัวข้อ 4.9
 
 ## 5. CRUD ของข้อมูลทั้ง 27 ตาราง
 

@@ -33,9 +33,23 @@ function forbidden(message) {
   return error
 }
 
-export function createCustomerAppStateView(data, role, users) {
+export function createCustomerAppStateView(data, role, users, context = {}) {
   const view = clone(data)
   view.usersDatabase = safeUserList(users)
+
+  if (role === 'order_taker') {
+    const username = String(context.username || '')
+    view.orders = (Array.isArray(view.orders) ? view.orders : []).filter((order) =>
+      String(order.channel || '').toLowerCase() === 'pos' &&
+      (!username || String(order.orderTaker || order.createdByUsername || '') === username)
+    )
+  } else if (role === 'staff') {
+    view.orders = []
+  } else if (role === 'admin') {
+    view.orders = (Array.isArray(view.orders) ? view.orders : []).filter((order) =>
+      String(order.channel || '').toLowerCase() !== 'pos'
+    )
+  }
 
   if (role !== 'admin') {
     for (const collection of adminOnlyCollections) {
@@ -54,13 +68,49 @@ export function createCustomerAppStateView(data, role, users) {
   return view
 }
 
-export function prepareCustomerAppStateWrite(previousData, nextData, role, users) {
+export function prepareCustomerAppStateWrite(previousData, nextData, role, users, context = {}) {
   const previous = clone(previousData || {})
   const next = clone(nextData)
   const authorizedUsers = safeUserList(users)
 
   previous.usersDatabase = authorizedUsers
   next.usersDatabase = authorizedUsers
+
+  if (role === 'order_taker') {
+    const username = String(context.username || '')
+    const previousOrders = Array.isArray(previous.orders) ? previous.orders : []
+    const submittedOrders = Array.isArray(next.orders) ? next.orders : []
+    for (const order of submittedOrders) {
+      const isPos = String(order.channel || '').toLowerCase() === 'pos'
+      const owner = String(order.orderTaker || order.createdByUsername || '')
+      if (!isPos || (username && owner && owner !== username)) {
+        throw forbidden('คนรับออเดอร์สามารถบันทึกเฉพาะออเดอร์ POS ของตนเอง')
+      }
+    }
+    const submittedIds = new Set(submittedOrders.map((order) => order.id))
+    for (const previousOrder of previousOrders) {
+      const isPosOwned = String(previousOrder.channel || '').toLowerCase() === 'pos'
+        && (!username || String(previousOrder.orderTaker || previousOrder.createdByUsername || '') === username)
+      if (isPosOwned && !submittedIds.has(previousOrder.id)) {
+        throw forbidden('คนรับออเดอร์ไม่สามารถลบออเดอร์ POS ของตนเองจาก snapshot')
+      }
+    }
+    const nonPosOrders = previousOrders.filter((order) =>
+      String(order.channel || '').toLowerCase() !== 'pos'
+    )
+    next.orders = [...nonPosOrders, ...submittedOrders]
+  } else if (role === 'staff') {
+    next.orders = clone(previous.orders)
+  } else if (role === 'admin') {
+    const previousOrders = Array.isArray(previous.orders) ? previous.orders : []
+    const posOrders = previousOrders.filter((order) =>
+      String(order.channel || '').toLowerCase() === 'pos'
+    )
+    const submittedOnline = Array.isArray(next.orders) ? next.orders.filter((order) =>
+      String(order.channel || '').toLowerCase() !== 'pos'
+    ) : []
+    next.orders = [...posOrders, ...submittedOnline]
+  }
 
   if (role !== 'admin') {
     for (const collection of adminOnlyCollections) {

@@ -75,13 +75,13 @@ function authorizeChanges(role, previous, next) {
   }
   const allowed = role === 'order_taker'
     ? new Set([
-      'orders', 'customers', 'orangeKgStock', 'boxStock', 'basketStock',
-      'stockLots', 'claimsRegistry', 'auditLogs',
+      'orders', 'orangeKgStock', 'boxStock', 'basketStock',
+      'stockLots', 'auditLogs',
     ])
     : role === 'staff'
       ? new Set([
-        'orders', 'customers', 'orangeKgStock', 'boxStock', 'basketStock', 'stockLots',
-        'claimsRegistry', 'auditLogs',
+        'orangeKgStock', 'boxStock', 'basketStock', 'stockLots',
+        'outboundLogs', 'receivingRecords', 'basketMovements', 'auditLogs',
       ])
       : new Set()
   const forbidden = changedFields(previous, next).filter((field) => !allowed.has(field))
@@ -125,7 +125,7 @@ router.get('/', async (request, response, next) => {
     const users = await readActiveUsers(pool)
     return response.status(200).json({
       revision: Number(row.revision),
-      data: createCustomerAppStateView(data, request.user.role, users),
+      data: createCustomerAppStateView(data, request.user.role, users, request.user),
       updatedBy: row.updated_by,
       updatedAt: row.updated_at,
     })
@@ -157,7 +157,13 @@ router.put('/', async (request, response, next) => {
         : rows[0].state_json
       : null
     const users = await readActiveUsers(connection)
-    const prepared = prepareCustomerAppStateWrite(previousData, data, request.user.role, users)
+    const prepared = prepareCustomerAppStateWrite(
+      previousData,
+      data,
+      request.user.role,
+      users,
+      request.user,
+    )
     const previousForAuthorization = rows.length ? prepared.previous : previousData
     authorizeChanges(request.user.role, previousForAuthorization, prepared.next)
     if (rows.length === 0) {
@@ -172,11 +178,15 @@ router.put('/', async (request, response, next) => {
       await writeFarmState(connection, state, previousState, request.user)
       await connection.execute(
         `INSERT INTO audit_logs
-         (audit_id, actor_user_id, action, entity_type, entity_id, details)
-         VALUES (?, ?, 'CUSTOMER_APP_STATE_CREATED', 'customer_app_state', 'main', ?)`,
+         (audit_id, actor_user_id, actor_role, action, entity_type, entity_id,
+          module, action_type, reference_id, before_json, after_json, reason, details)
+         VALUES (?, ?, ?, 'CUSTOMER_APP_STATE_CREATED', 'customer_app_state', 'main',
+                 'system', 'SNAPSHOT_CREATE', 'main', NULL, ?, NULL, ?)`,
         [
           `AUD-${randomUUID()}`,
           request.user.id,
+          request.user.role,
+          JSON.stringify({ revision: 1 }),
           JSON.stringify({ revision: 1 }),
         ],
       )
@@ -184,7 +194,7 @@ router.put('/', async (request, response, next) => {
       orangeEvents.emit('state-updated', { type: 'STATE_UPDATED', revision: 1 })
       return response.status(200).json({
         revision: 1,
-        data: createCustomerAppStateView(prepared.next, request.user.role, users),
+        data: createCustomerAppStateView(prepared.next, request.user.role, users, request.user),
       })
     }
 
@@ -200,7 +210,7 @@ router.put('/', async (request, response, next) => {
       await connection.rollback()
       return response.status(200).json({
         revision: currentRevision,
-        data: createCustomerAppStateView(prepared.next, request.user.role, users),
+        data: createCustomerAppStateView(prepared.next, request.user.role, users, request.user),
       })
     }
 
@@ -216,11 +226,16 @@ router.put('/', async (request, response, next) => {
     await writeFarmState(connection, state, previousState, request.user)
     await connection.execute(
       `INSERT INTO audit_logs
-       (audit_id, actor_user_id, action, entity_type, entity_id, details)
-       VALUES (?, ?, 'CUSTOMER_APP_STATE_UPDATED', 'customer_app_state', 'main', ?)`,
+       (audit_id, actor_user_id, actor_role, action, entity_type, entity_id,
+        module, action_type, reference_id, before_json, after_json, reason, details)
+       VALUES (?, ?, ?, 'CUSTOMER_APP_STATE_UPDATED', 'customer_app_state', 'main',
+               'system', 'SNAPSHOT_UPDATE', 'main', ?, ?, NULL, ?)`,
       [
         `AUD-${randomUUID()}`,
         request.user.id,
+        request.user.role,
+        JSON.stringify({ revision: currentRevision }),
+        JSON.stringify({ revision: nextRevision }),
         JSON.stringify({ revision: nextRevision }),
       ],
     )
@@ -228,7 +243,7 @@ router.put('/', async (request, response, next) => {
     orangeEvents.emit('state-updated', { type: 'STATE_UPDATED', revision: nextRevision })
     return response.status(200).json({
       revision: nextRevision,
-      data: createCustomerAppStateView(prepared.next, request.user.role, users),
+      data: createCustomerAppStateView(prepared.next, request.user.role, users, request.user),
     })
   } catch (error) {
     await connection.rollback()

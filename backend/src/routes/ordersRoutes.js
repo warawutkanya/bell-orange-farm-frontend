@@ -8,8 +8,8 @@ const controller = createErpController(pool, orangeEvents)
 const router = Router()
 
 router.get('/', controller.getOrders)
-router.post('/', controller.createOrder)
-router.patch('/:id', controller.updateOrderStatus)
+router.post('/', requireRole('admin', 'order_taker'), controller.createOrder)
+router.patch('/:id', requireRole('admin', 'order_taker'), controller.updateOrderStatus)
 router.post('/:id/cancel', requireRole('admin'), controller.cancelOrder)
 
 export default router

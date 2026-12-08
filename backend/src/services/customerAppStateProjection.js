@@ -561,6 +561,27 @@ export function projectCustomerAppState(data, users = []) {
     minAlert: number(basket.minAlert),
     inUse: number(basket.inUse),
   }))
+  const basketMovements = list(data.basketMovements).map((movement) => ({
+    id: String(movement.id || movement.movementId),
+    basketId: String(movement.basketId || movement.itemId || ''),
+    basketName: String(movement.basketName || movement.itemName || ''),
+    type: String(movement.type || movement.movementType || 'basket'),
+    category: String(movement.category || movement.movementCategory || 'basket'),
+    lotId: String(movement.lotId || ''),
+    lotNo: String(movement.lotNo || ''),
+    referenceId: String(movement.referenceId || movement.orderId || ''),
+    operatorUserId: String(movement.operatorUserId || ''),
+    operatorName: String(movement.operatorName || movement.auditorName || ''),
+    quantity: number(movement.quantity),
+    quantityBefore: number(movement.quantityBefore),
+    quantityAfter: number(movement.quantityAfter),
+    reason: String(movement.reason || ''),
+    reversedMovementId: String(movement.reversedMovementId || ''),
+    reversalReason: String(movement.reversalReason || ''),
+    reversedAt: movement.reversedAt || null,
+    occurredAt: movement.occurredAt || movement.timestamp || movement.date || null,
+    date: dateValue(movement.date, movement.occurredAt, movement.timestamp),
+  }))
 
   return {
     orders,
@@ -572,7 +593,7 @@ export function projectCustomerAppState(data, users = []) {
     transfers,
     receivingRecords,
     outboundRecords,
-    basketMovements: [],
+    basketMovements,
     basketInventory,
     auditLogs,
     refundHistory: [],
