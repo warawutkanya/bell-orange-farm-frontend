@@ -222,6 +222,7 @@ test.describe('Orange Farm active HTML app E2E', () => {
     await page.locator('#lot-receive-cat').selectOption('basket')
     await expect(page.locator('#lot-ap-credit-section')).toBeHidden()
     await expect(page.locator('#lot-multi-items-container input[id^="lot-cost-"]')).toHaveCount(0)
+    await expect(page.locator('#btn-basket-source-buy')).toContainText('2. รับเข้าตะกร้า')
     await expect(page.locator('#btn-basket-source-buy')).toContainText('รับจากสวน')
 
     await page.locator('#btn-basket-source-buy').click()
