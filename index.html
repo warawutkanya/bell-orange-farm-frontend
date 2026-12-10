@@ -91,13 +91,11 @@
         display: none !important;
       }
       body.role-staff-only-mode #nav-group-monitor,
-      body.role-staff-only-mode #nav-group-orders,
       body.role-staff-only-mode #mob-nav-group-monitor,
-      body.role-staff-only-mode #mob-nav-group-orders,
       body.role-staff-only-mode #mob-nav-group-products,
       body.role-staff-only-mode #mob-nav-group-finance,
       body.role-staff-only-mode #mob-nav-group-system,
-      body.role-staff-only-mode .subnav-tab-btn:not(#btn-tab-stock),
+      body.role-staff-only-mode .subnav-tab-btn:not(#btn-tab-stock):not(#btn-tab-pos_intake):not(#btn-tab-admin):not(#btn-tab-archive),
       body.role-staff-only-mode #subnav-right-tools {
         display: none !important;
       }
@@ -372,11 +370,12 @@
         grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
       }
         body.role-staff-only-mode #mobile-bottom-nav {
-          grid-template-columns: minmax(0, 1fr) !important;
+          grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
         }
       body.role-staff-mode #mob-nav-group-products,
       body.role-staff-mode #mob-nav-group-finance,
-      body.role-staff-mode #mob-nav-group-system {
+        body.role-staff-mode #mob-nav-group-system,
+        body.role-staff-only-mode #mob-nav-group-monitor {
         display: none !important;
       }
       .mob-nav-btn {
@@ -569,7 +568,6 @@
     body.role-staff-mode #nav-group-products,
     body.role-staff-mode #nav-group-finance,
     body.role-staff-mode #nav-group-system,
-    body.role-staff-mode #btn-tab-archive,
     body.role-staff-mode #btn-tab-receiving,
     body.role-staff-mode #btn-tab-outbound,
     body.role-staff-mode #btn-tab-audit,
@@ -30992,7 +30990,7 @@
             : 'โหมดหน้าบ้าน • รับออเดอร์ ดูออเดอร์ ไล่คิวแพ็ค & เช็คสต็อกคงเหลือ';
         }
         if (ordNavLblEl) {
-          ordNavLblEl.textContent = isAdmin ? 'ออเดอร์ & เคลม' : 'ออเดอร์หน้าบ้าน';
+          ordNavLblEl.textContent = isAdmin || currentUser.role === 'staff' ? 'ออเดอร์ & เคลม' : 'ออเดอร์หน้าบ้าน';
         }
         if (whNavLblEl) {
           whNavLblEl.textContent = isAdmin ? 'คลัง & ล็อตส้ม' : 'คลังสต็อก';
@@ -31009,10 +31007,8 @@
           if (lastActiveViewByGroup.orders === 'archive') lastActiveViewByGroup.orders = 'admin';
           if (lastActiveViewByGroup.warehouse !== 'stock') lastActiveViewByGroup.warehouse = 'stock';
         }
-        ['btn-tab-archive'].forEach(id => {
-          const el = document.getElementById(id);
-          if (el) el.classList.add('hidden');
-        });
+        const archiveTabEl = document.getElementById('btn-tab-archive');
+        if (archiveTabEl) archiveTabEl.classList.toggle('hidden', currentUser.role !== 'staff');
 
         if (window.__appInitDone && typeof switchView === 'function') {
           if (!isAdmin && !STAFF_ALLOWED_VIEWS.has(activeViewName)) {
@@ -33783,8 +33779,8 @@
       system: 'customers'
     };
 
-    const STAFF_ALLOWED_GROUPS = new Set(['warehouse']);
-    const STAFF_ALLOWED_VIEWS = new Set(['stock']);
+    const STAFF_ALLOWED_GROUPS = new Set(['orders', 'warehouse']);
+    const STAFF_ALLOWED_VIEWS = new Set(['pos_intake', 'admin', 'archive', 'stock']);
     const ORDER_TAKER_ALLOWED_GROUPS = new Set(['orders']);
     const ORDER_TAKER_ALLOWED_VIEWS = new Set(['pos_intake']);
 
@@ -33824,7 +33820,7 @@
         targetView = (groupKey === 'orders' && isCurrentUserOrderTaker())
           ? 'pos_intake'
           : (groupKey === 'orders' && currentUser?.role === 'staff')
-            ? 'transfer'
+            ? 'pos_intake'
             : (groupKey === 'system' ? 'customers' : meta.defaultView);
       }
       switchView(targetView);
@@ -33937,7 +33933,7 @@
       const activeGroup = NAV_VIEW_TO_GROUP[tabName] || 'monitor';
       lastActiveViewByGroup[activeGroup] = tabName;
 
-      // Update Primary Group Buttons (Staff sees Monitor, Orders, and Stock; Admin sees all 6)
+      // Update primary group buttons according to each role's allowed groups.
       Object.keys(NAV_GROUP_META).forEach(gKey => {
         const gBtn = document.getElementById(`nav-group-${gKey}`);
         if (!gBtn) return;
@@ -59917,7 +59913,7 @@
         : 'monitor';
 
       const mobOrdLbl = document.getElementById('mob-lbl-nav-group-orders');
-      if (mobOrdLbl) mobOrdLbl.textContent = isNotAdmin ? 'ออเดอร์' : 'ออเดอร์';
+      if (mobOrdLbl) mobOrdLbl.textContent = currentUser?.role === 'staff' ? 'ออเดอร์ & เคลม' : 'ออเดอร์';
       const mobWhLbl = document.getElementById('mob-lbl-nav-group-warehouse');
       if (mobWhLbl) mobWhLbl.textContent = isNotAdmin ? 'คลังสต็อก' : 'คลังส้ม';
 
