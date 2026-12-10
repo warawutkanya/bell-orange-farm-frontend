@@ -27,6 +27,38 @@ function canReadAuditLog(role, entry) {
   return role === 'admin' || (role === 'staff' && entry?.type === 'transfer')
 }
 
+const staffOrderStatusFields = new Set([
+  'status',
+  'completedAtDate',
+  'completedAtTime',
+  'completedAtTimestamp',
+  'shippedAtDate',
+  'shippedAtTime',
+  'shippedAtTimestamp',
+])
+
+function isOwnedByUser(order, username) {
+  return Boolean(username) &&
+    [order.orderTaker, order.createdByUsername].some((owner) => String(owner || '') === username)
+}
+
+function isStaffStatusUpdate(previousOrder, nextOrder) {
+  const fields = new Set([...Object.keys(previousOrder), ...Object.keys(nextOrder)])
+  let statusChanged = false
+  for (const field of fields) {
+    if (JSON.stringify(previousOrder[field]) === JSON.stringify(nextOrder[field])) {
+      continue
+    }
+    if (!staffOrderStatusFields.has(field)) {
+      return false
+    }
+    if (field === 'status') {
+      statusChanged = true
+    }
+  }
+  return statusChanged
+}
+
 function forbidden(message) {
   const error = new Error(message)
   error.status = 403
@@ -100,27 +132,50 @@ export function prepareCustomerAppStateWrite(previousData, nextData, role, users
   } else if (role === 'staff') {
     const previousOrders = Array.isArray(previous.orders) ? previous.orders : []
     const submittedOrders = Array.isArray(next.orders) ? next.orders : []
+    const username = String(context.username || '')
     const previousStaffOrders = previousOrders.filter((order) =>
       String(order.channel || '').toLowerCase() !== 'pos'
     )
     const previousStaffOrdersById = new Map(
       previousStaffOrders.map((order) => [order.id, order]),
     )
+    const previousOrdersById = new Map(previousOrders.map((order) => [order.id, order]))
     const submittedIds = new Set()
     for (const order of submittedOrders) {
       const previousOrder = previousStaffOrdersById.get(order.id)
+      if (submittedIds.has(order.id)) {
+        throw forbidden('รายการออเดอร์ซ้ำกัน')
+      }
+      submittedIds.add(order.id)
+
+      if (!previousOrder) {
+        if (
+          previousOrdersById.has(order.id) ||
+          String(order.channel || '').toLowerCase() === 'pos' ||
+          !isOwnedByUser(order, username)
+        ) {
+          throw forbidden('พนักงานสร้างได้เฉพาะออเดอร์ใหม่ของบัญชีตัวเอง')
+        }
+        continue
+      }
+
       if (
-        !previousOrder ||
-        submittedIds.has(order.id) ||
+        JSON.stringify(previousOrder) !== JSON.stringify(order) &&
+        !isOwnedByUser(previousOrder, username) &&
+        !isStaffStatusUpdate(previousOrder, order)
+      ) {
+        throw forbidden('พนักงานแก้ไขรายละเอียดได้เฉพาะออเดอร์ที่ตัวเองรับไว้')
+      }
+      if (
+        !isOwnedByUser(previousOrder, username) &&
         String(order.channel || '').toLowerCase() !==
           String(previousOrder.channel || '').toLowerCase()
       ) {
-        throw forbidden('พนักงานแก้ไขได้เฉพาะออเดอร์ที่ได้รับอนุญาต')
+        throw forbidden('พนักงานไม่มีสิทธิ์เปลี่ยนช่องทางของออเดอร์นี้')
       }
-      submittedIds.add(order.id)
     }
-    if (submittedIds.size !== previousStaffOrdersById.size) {
-      throw forbidden('พนักงานไม่สามารถเพิ่มหรือลบออเดอร์ได้')
+    if ([...previousStaffOrdersById.keys()].some((orderId) => !submittedIds.has(orderId))) {
+      throw forbidden('พนักงานไม่สามารถลบออเดอร์ได้')
     }
     const posOrders = previousOrders.filter((order) =>
       String(order.channel || '').toLowerCase() === 'pos'

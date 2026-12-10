@@ -31194,6 +31194,14 @@
         || 'unknown';
     }
 
+    function canEditOrderDetails(order) {
+      if (!order || !currentUser) return false;
+      if (currentUser.role === 'admin') return true;
+      if (currentUser.role !== 'staff' && currentUser.role !== 'order_taker') return false;
+      return [order.orderTaker, order.createdByUsername]
+        .some(owner => String(owner || '') === String(currentUser.username || ''));
+    }
+
     function renderOrderTakerChips() {
       const container = document.getElementById('order-taker-chips-container');
       const badge = document.getElementById('current-taker-badge');
@@ -32292,6 +32300,9 @@
       const shippedBadgeChip = isShipped
         ? `<span class="inline-flex items-center px-1.5 py-0.1 rounded bg-sky-500/20 text-sky-200 border border-sky-400/40 text-[9px] font-bold">🚚 ส่งแล้ว${order.shippedAtTime ? ' ' + order.shippedAtTime : ''}</span>`
         : '';
+      const editOrderButton = canEditOrderDetails(order)
+        ? `<button onclick="openEditOrderModal('${order.id}')" title="แก้ไข" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-amber-600 text-slate-300 hover:text-white text-[10px] border border-slate-700"><i class="fas fa-pen"></i></button>`
+        : '';
 
       if (isDenseMode) {
         card.className = `px-2 py-1 rounded-lg border ${border} flex flex-col justify-between gap-0.5 transition-all`;
@@ -32329,7 +32340,7 @@
       const chBadge = `<span class="inline-flex items-center px-1.5 py-0.2 rounded text-[9px] font-bold border ${ch.badge}">${ch.isFa ? `<i class="${ch.icon} mr-0.5"></i>` : ch.icon + ' '}${ch.name}</span>`;
       const actionButtons = isPacking
         ? `<div class="flex items-center gap-1 shrink-0">
-             <button onclick="openEditOrderModal('${order.id}')" title="แก้ไข" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-amber-600 text-slate-300 hover:text-white text-[10px] border border-slate-700"><i class="fas fa-pen"></i></button>
+             ${editOrderButton}
              <button onclick="openInvoiceModal('${order.id}')" title="ใบส่งของ" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-cyan-300 text-[10px] border border-slate-700"><i class="fas fa-file-invoice"></i></button>
              <button onclick="updateOrderStatus('${order.id}', 'ready')" class="px-2 py-0.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-[11px] font-bold shadow flex items-center gap-1"><i class="fas fa-check"></i> เสร็จ</button>
            </div>`
@@ -32513,9 +32524,9 @@
                        <button onclick="updateOrderStatus('${o.id}', 'packing')" title="ดึงกลับไปกำลังจัด" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold flex items-center gap-1"><i class="fas fa-rotate-left"></i> ดึงกลับจัด</button>`
                     : `<button onclick="updateOrderStatus('${o.id}', 'ready')" title="ย้อนสถานะกลับเป็นจัดเสร็จแล้ว (รอส่ง)" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-sky-200 border border-slate-700 text-xs font-semibold flex items-center gap-1"><i class="fas fa-rotate-left"></i> ย้อนจัดเสร็จ</button>`)
               }
-              <button onclick="openEditOrderModal('${o.id}')" title="แก้ไขข้อมูลออเดอร์" class="px-2.5 py-1 rounded bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold shadow flex items-center gap-1">
+              ${canEditOrderDetails(o) ? `<button onclick="openEditOrderModal('${o.id}')" title="แก้ไขข้อมูลออเดอร์" class="px-2.5 py-1 rounded bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold shadow flex items-center gap-1">
                 <i class="fas fa-pen-to-square"></i> แก้ไข
-              </button>
+              </button>` : ''}
               ${arActionBtn}
               ${transferBtn}
               ${claimActionBtn}
@@ -34291,6 +34302,10 @@
     function openEditOrderModal(orderId) {
       const order = orders.find(o => o.id === orderId);
       if (!order) return;
+      if (!canEditOrderDetails(order)) {
+        showToast('แก้ไขรายละเอียดได้เฉพาะบิลที่คุณรับไว้', 'warn');
+        return;
+      }
 
       editingOrderId = order.id;
       resetAllOrderFormInputs();
@@ -34904,7 +34919,7 @@
       // ผูกออเดอร์เข้ากับลูกค้าในสมุดทะเบียนลูกค้าประจำ ทั้งช่องทาง 1.ทั่วไป(กล่อง) และ 2.ทั่วไป(กิโลส่ง)
       let linkedCustomerId = '';
       if (activeChannel === 'general') {
-        const shouldSaveGenCust = document.getElementById('gen-save-to-registry') ? document.getElementById('gen-save-to-registry').checked : false;
+        const shouldSaveGenCust = currentUser?.role !== 'staff' && Boolean(document.getElementById('gen-save-to-registry')?.checked);
         const selGenCustId = document.getElementById('gen-customer-select')?.value || '';
         let cust = customers.find(c => c.id === selGenCustId) || customers.find(c => (c.name || '').trim().toLowerCase() === customerName.toLowerCase());
         if (!cust && customerName && shouldSaveGenCust) {
@@ -34949,7 +34964,7 @@
           }
         }
       } else if (activeChannel === 'general_kg') {
-        const shouldSaveKgCust = document.getElementById('kg-save-to-registry') ? document.getElementById('kg-save-to-registry').checked : false;
+        const shouldSaveKgCust = currentUser?.role !== 'staff' && Boolean(document.getElementById('kg-save-to-registry')?.checked);
         const selCustId = document.getElementById('kg-customer-select')?.value || '';
         let cust = customers.find(c => c.id === selCustId) || customers.find(c => (c.name || '').trim().toLowerCase() === customerName.toLowerCase());
         if (!cust && customerName && shouldSaveKgCust) {
@@ -34996,7 +35011,7 @@
         } else {
           // ช่องทางการขายใหม่ (Custom Add-on Channel): ผูกสมุดทะเบียนลูกค้าอัตโนมัติ โดยเฉพาะบิลลูกหนี้ (AR) เพื่อซิงค์ยอดค้างชำระและเครดิตเคลมครบทุกหน้า!
           const selCustChId = document.getElementById('custch-customer-select')?.value || '';
-          const shouldSaveCustCh = Boolean(
+          const shouldSaveCustCh = currentUser?.role !== 'staff' && Boolean(
             creditFormInfo.isCreditOrder ||
             (document.getElementById('custch-save-to-registry') && document.getElementById('custch-save-to-registry').checked)
           );

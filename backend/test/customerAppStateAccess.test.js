@@ -118,6 +118,63 @@ test('allows staff to update visible orders while preserving hidden POS orders',
   ])
 })
 
+test('allows staff to create an order owned by their account', () => {
+  const previous = createState()
+  const staffView = createCustomerAppStateView(previous, 'staff', dbUsers)
+  staffView.orders.push({
+    id: 'ORD-2',
+    channel: 'general',
+    orderTaker: 'staff',
+    status: 'pending',
+  })
+
+  const prepared = prepareCustomerAppStateWrite(previous, staffView, 'staff', dbUsers, {
+    username: 'staff',
+  })
+  assert.equal(prepared.next.orders.find((order) => order.id === 'ORD-2').orderTaker, 'staff')
+})
+
+test('rejects staff orders created for another user or the POS channel', () => {
+  const previous = createState()
+  const staffView = createCustomerAppStateView(previous, 'staff', dbUsers)
+
+  for (const order of [
+    { id: 'ORD-2', channel: 'general', orderTaker: 'admin' },
+    { id: 'POS-2', channel: 'pos', orderTaker: 'staff' },
+  ]) {
+    assert.throws(
+      () => prepareCustomerAppStateWrite(
+        previous,
+        { ...staffView, orders: [...staffView.orders, order] },
+        'staff',
+        dbUsers,
+        { username: 'staff' },
+      ),
+      (error) => error.status === 403,
+    )
+  }
+})
+
+test('staff may change packing status on other orders but cannot edit their details', () => {
+  const previous = createState()
+  previous.orders[0].orderTaker = 'admin'
+  const staffView = createCustomerAppStateView(previous, 'staff', dbUsers)
+  staffView.orders[0].status = 'ready'
+
+  const prepared = prepareCustomerAppStateWrite(previous, staffView, 'staff', dbUsers, {
+    username: 'staff',
+  })
+  assert.equal(prepared.next.orders[0].status, 'ready')
+
+  staffView.orders[0].customerName = 'Changed customer'
+  assert.throws(
+    () => prepareCustomerAppStateWrite(previous, staffView, 'staff', dbUsers, {
+      username: 'staff',
+    }),
+    (error) => error.status === 403,
+  )
+})
+
 test('rejects staff attempts to add, remove, or edit hidden POS orders', () => {
   const previous = createState()
   previous.orders.push({ id: 'POS-1', channel: 'pos', orderTaker: 'order_taker' })
