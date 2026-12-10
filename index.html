@@ -543,13 +543,11 @@
         border-radius: 0 !important;
         background: white !important;
         color: #0f172a !important;
-        font-size: 20pt !important;
+        font-size: 21pt !important;
         line-height: 1.4 !important;
         zoom: 1 !important;
         margin: 0 auto !important;
         box-sizing: border-box !important;
-        break-inside: avoid-page;
-        page-break-inside: avoid;
       }
       #print-receipt-sheet .print-label-header {
         gap: 6mm !important;
@@ -566,11 +564,11 @@
       }
       #print-receipt-sheet .print-label-brand-contact,
       #print-receipt-sheet .print-label-order-date {
-        font-size: 14pt !important;
+        font-size: 15pt !important;
         line-height: 1.2 !important;
       }
       #print-receipt-sheet .print-label-order-no {
-        font-size: 16pt !important;
+        font-size: 18pt !important;
         padding: 0 !important;
         border: 0 !important;
         border-radius: 0 !important;
@@ -584,7 +582,7 @@
         border-radius: 0 !important;
         background: transparent !important;
         color: #0f172a !important;
-        font-size: 16pt !important;
+        font-size: 17pt !important;
         line-height: 1.3 !important;
       }
       #print-receipt-sheet .print-label-receiver {
@@ -595,12 +593,15 @@
         font-size: 14pt !important;
       }
       #print-receipt-sheet .print-label-receiver-name {
-        font-size: 22pt !important;
+        font-size: 24pt !important;
         line-height: 1.3 !important;
       }
-      #print-receipt-sheet .print-label-receiver-phone,
+      #print-receipt-sheet .print-label-receiver-phone {
+        font-size: 18pt !important;
+        line-height: 1.4 !important;
+      }
       #print-receipt-sheet .print-label-receiver-address {
-        font-size: 16pt !important;
+        font-size: 20pt !important;
         line-height: 1.4 !important;
       }
       #print-receipt-sheet .print-label-items {
@@ -611,7 +612,7 @@
         background: transparent !important;
       }
       #print-receipt-sheet .print-label-items-heading {
-        font-size: 16pt !important;
+        font-size: 18pt !important;
         margin-bottom: 2mm !important;
       }
       #print-receipt-sheet .print-label-items-table {
@@ -620,12 +621,12 @@
         table-layout: fixed !important;
         border-collapse: collapse !important;
         border: 0 !important;
-        font-size: 16pt !important;
+        font-size: 18pt !important;
       }
       #print-receipt-sheet .print-label-items-table th,
       #print-receipt-sheet .print-label-items-table td {
-        padding: 3.5mm 1.5mm !important;
-        line-height: 1.35 !important;
+        padding: 4mm 1.5mm !important;
+        line-height: 1.4 !important;
         overflow-wrap: anywhere;
         border: 0 !important;
         border-bottom: 1px solid #cbd5e1 !important;
@@ -635,7 +636,7 @@
         border-bottom: 2px solid #334155 !important;
       }
       #print-receipt-sheet .print-label-items-table th {
-        font-size: 14pt !important;
+        font-size: 16pt !important;
         color: #0f172a !important;
       }
       #print-receipt-sheet .print-label-items-table .bg-orange-200\/80 {
@@ -693,41 +694,6 @@
       #print-receipt-sheet .print-label-warning-description {
         font-size: 14pt !important;
         line-height: 1.3 !important;
-      }
-      #print-receipt-sheet .print-label-card.print-label-dense {
-        width: 100% !important;
-        zoom: 1 !important;
-        font-size: 19pt !important;
-      }
-      #print-receipt-sheet .print-label-dense .print-label-header {
-        padding-bottom: 3mm !important;
-        margin-bottom: 3mm !important;
-      }
-      #print-receipt-sheet .print-label-dense .print-label-items {
-        padding: 3mm !important;
-        margin-bottom: 3mm !important;
-      }
-      #print-receipt-sheet .print-label-dense .print-label-items-table {
-        font-size: 15pt !important;
-      }
-      #print-receipt-sheet .print-label-dense .print-label-items-table th,
-      #print-receipt-sheet .print-label-dense .print-label-items-table td {
-        padding: 2.5mm 1.5mm !important;
-      }
-      #print-receipt-sheet .print-label-card.print-label-extra-dense {
-        width: 100% !important;
-        zoom: 1 !important;
-        font-size: 15pt !important;
-      }
-      #print-receipt-sheet .print-label-extra-dense .print-label-receiver {
-        margin-bottom: 2mm !important;
-      }
-      #print-receipt-sheet .print-label-extra-dense .print-label-items-table {
-        font-size: 12pt !important;
-      }
-      #print-receipt-sheet .print-label-extra-dense .print-label-items-table th,
-      #print-receipt-sheet .print-label-extra-dense .print-label-items-table td {
-        padding: 1mm !important;
       }
       #print-receipt-sheet .print-label-page {
         break-after: page;
@@ -36851,9 +36817,6 @@
       const itemsBody = card.querySelector('#label-items-table-body');
       itemsBody.innerHTML = '';
       const orderItems = Array.isArray(order.items) ? order.items : [];
-      card.classList.toggle('print-label-dense', orderItems.length > 3 && orderItems.length <= 6);
-      card.classList.toggle('print-label-extra-dense', orderItems.length > 6);
-      card.dataset.itemCount = String(orderItems.length);
       if (orderItems.length === 0) {
         const row = document.createElement('tr');
         row.innerHTML = '<td colspan="5" class="py-2 px-1 text-center font-bold text-orange-950">ส้มสดไร่ปิยพร</td>';
