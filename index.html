@@ -5831,8 +5831,8 @@
                     <input type="text" id="gen-customer-name" placeholder="ชื่อ-นามสกุล ลูกค้า" class="w-full bg-slate-900 border border-slate-700 focus:border-orange-500 rounded-lg px-2.5 py-1.5 text-white focus:outline-none">
                   </div>
                   <div>
-                    <label class="block font-semibold text-slate-300 mb-0.5 text-[11px]">เบอร์โทรศัพท์</label>
-                    <input type="text" id="gen-customer-phone" placeholder="08X-XXX-XXXX" class="w-full bg-slate-900 border border-slate-700 focus:border-orange-500 rounded-lg px-2.5 py-1.5 text-white focus:outline-none">
+                    <label class="block font-semibold text-slate-300 mb-0.5 text-[11px]">เบอร์โทรศัพท์ <span class="text-rose-400">*</span></label>
+                    <input type="tel" id="gen-customer-phone" required placeholder="08X-XXX-XXXX" class="w-full bg-slate-900 border border-slate-700 focus:border-orange-500 rounded-lg px-2.5 py-1.5 text-white focus:outline-none">
                   </div>
                 </div>
 
@@ -6130,8 +6130,8 @@
                     <input type="text" id="kg-customer-name" placeholder="ชื่อลูกค้า หรือชื่อร้าน" class="w-full bg-slate-900 border border-slate-700 focus:border-cyan-500 rounded-lg px-2.5 py-1.5 text-white focus:outline-none">
                   </div>
                   <div>
-                    <label class="block font-semibold text-slate-300 mb-0.5 text-[11px]">เบอร์โทรศัพท์</label>
-                    <input type="text" id="kg-customer-phone" placeholder="08X-XXX-XXXX" class="w-full bg-slate-900 border border-slate-700 focus:border-cyan-500 rounded-lg px-2.5 py-1.5 text-white focus:outline-none">
+                    <label class="block font-semibold text-slate-300 mb-0.5 text-[11px]">เบอร์โทรศัพท์ <span class="text-rose-400">*</span></label>
+                    <input type="tel" id="kg-customer-phone" required placeholder="08X-XXX-XXXX" class="w-full bg-slate-900 border border-slate-700 focus:border-cyan-500 rounded-lg px-2.5 py-1.5 text-white focus:outline-none">
                   </div>
                 </div>
 
@@ -6359,6 +6359,10 @@
                   <input type="text" id="tt-customer-name" placeholder="เช่น คุณกานดา" class="w-full bg-slate-900 border border-slate-700 focus:border-pink-500 rounded-lg px-2.5 py-1.5 text-white focus:outline-none">
                 </div>
                 <div>
+                  <label class="block font-semibold text-slate-300 mb-0.5 text-[11px]">เบอร์โทรศัพท์ <span class="text-rose-400">*</span></label>
+                  <input type="tel" id="tt-customer-phone" required placeholder="08X-XXX-XXXX" class="w-full bg-slate-900 border border-slate-700 focus:border-pink-500 rounded-lg px-2.5 py-1.5 text-white focus:outline-none">
+                </div>
+                <div>
                   <label class="block font-semibold text-slate-300 mb-0.5 text-[11px]">ที่อยู่จัดส่ง / จุดนัดรับ <span class="text-rose-400">*</span></label>
                   <input type="text" id="tt-customer-address" required placeholder="กรอกที่อยู่จากคำสั่งซื้อ TikTok" class="w-full bg-slate-900 border border-slate-700 focus:border-pink-500 rounded-lg px-2.5 py-1.5 text-white focus:outline-none">
                 </div>
@@ -6487,8 +6491,8 @@
                   <input type="text" id="mall-branch-name" placeholder="เช่น สาขาท่าพระ / บางกะปิ / บางแค" class="w-full bg-slate-900 border border-slate-700 focus:border-purple-500 rounded-lg px-2.5 py-1.5 text-white focus:outline-none">
                 </div>
                 <div>
-                  <label class="block font-semibold text-slate-300 mb-0.5 text-[11px]">เบอร์โทรศัพท์ผู้ประสานงาน</label>
-                  <input type="text" id="mall-phone" placeholder="02-XXX-XXXX" class="w-full bg-slate-900 border border-slate-700 focus:border-purple-500 rounded-lg px-2.5 py-1.5 text-white focus:outline-none">
+                  <label class="block font-semibold text-slate-300 mb-0.5 text-[11px]">เบอร์โทรศัพท์ผู้ประสานงาน <span class="text-rose-400">*</span></label>
+                  <input type="tel" id="mall-phone" required placeholder="02-XXX-XXXX" class="w-full bg-slate-900 border border-slate-700 focus:border-purple-500 rounded-lg px-2.5 py-1.5 text-white focus:outline-none">
                 </div>
                 <div>
                   <label class="block font-semibold text-amber-400 mb-1 text-[11px] flex items-center justify-between">
@@ -6615,6 +6619,10 @@
               </div>
 
               <div class="bg-slate-950/90 p-3 rounded-xl border border-slate-800 space-y-2.5">
+                <div>
+                  <label class="block font-semibold text-slate-300 mb-0.5 text-[11px]">เบอร์โทรศัพท์ผู้ประสานงาน <span class="text-rose-400">*</span></label>
+                  <input type="tel" id="radna-phone" required placeholder="08X-XXX-XXXX" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white">
+                </div>
                 <div>
                   <label class="block font-semibold text-amber-400 mb-1 text-[11px] flex items-center justify-between">
                     <span>📅 กำหนดวันจัดส่ง</span>
@@ -6773,8 +6781,8 @@
                     <input type="text" id="custch-customer-name" placeholder="เช่น คุณลูกค้า VIP / ร้านตัวแทน" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white">
                   </div>
                   <div>
-                    <label class="block text-slate-300 font-semibold mb-0.5 text-[11px]">เบอร์โทรศัพท์</label>
-                    <input type="text" id="custch-phone" placeholder="08X-XXX-XXXX" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white">
+                    <label class="block text-slate-300 font-semibold mb-0.5 text-[11px]">เบอร์โทรศัพท์ <span class="text-rose-400">*</span></label>
+                    <input type="tel" id="custch-phone" required placeholder="08X-XXX-XXXX" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white">
                   </div>
                 </div>
 
@@ -34379,9 +34387,9 @@
       const textIds = [
         'gen-customer-name', 'gen-customer-phone', 'gen-addr-detail', 'gen-notes',
         'kg-customer-name', 'kg-customer-phone', 'kg-customer-address', 'kg-notes',
-        'gen-addr-subdistrict-custom', 'tt-order-id', 'tt-customer-name', 'tt-customer-address', 'tt-notes',
+        'gen-addr-subdistrict-custom', 'tt-order-id', 'tt-customer-name', 'tt-customer-phone', 'tt-customer-address', 'tt-notes',
         'mall-branch-name', 'mall-phone', 'mall-notes',
-        'radna-notes',
+        'radna-phone', 'radna-notes',
         'custch-customer-name', 'custch-phone', 'custch-address', 'custch-notes'
       ];
       textIds.forEach(id => {
@@ -34614,6 +34622,7 @@
         const idMatch = rawName.match(/TikTok:\s*([^\)]+)/);
         document.getElementById('tt-order-id').value = idMatch ? idMatch[1].trim() : order.id;
         document.getElementById('tt-customer-name').value = rawName.split(' (TikTok:')[0] || rawName;
+        document.getElementById('tt-customer-phone').value = order.phone !== '-' ? (order.phone || '') : '';
         document.getElementById('tt-customer-address').value = order.address && order.address !== '-' ? order.address : '';
         document.getElementById('tt-delivery-date').value = order.deliveryDate || getFutureDate(0);
         document.getElementById('tt-notes').value = order.notes || '';
@@ -34642,6 +34651,7 @@
             r.checked = true;
           }
         });
+        document.getElementById('radna-phone').value = order.phone !== '-' ? (order.phone || '') : '';
         document.getElementById('radna-delivery-date').value = order.deliveryDate || getFutureDate(0);
         document.getElementById('radna-basket-count').value = order.basketCount !== undefined ? order.basketCount : 4;
         if (order.basketTypeName) {
@@ -34794,11 +34804,13 @@
       let discountNote = '';
       let shippingCost = 0;
       let addressInputId = '';
+      let phoneInputId = '';
 
       if (typeof clearOrderModalInlineError === 'function') clearOrderModalInlineError();
 
       if (activeChannel === 'general') {
         addressInputId = 'gen-addr-detail';
+        phoneInputId = 'gen-customer-phone';
         // หากผู้ใช้วางข้อความแชทไว้แต่ลืมกดปุ่ม "สกัดแยกลงฟอร์ม" ให้สกัดอัตโนมัติก่อนตรวจรายการ
         customerName = document.getElementById('gen-customer-name').value.trim();
         if (!customerName) {
@@ -34854,6 +34866,7 @@
 
       } else if (activeChannel === 'general_kg') {
         addressInputId = 'kg-customer-address';
+        phoneInputId = 'kg-customer-phone';
         customerName = document.getElementById('kg-customer-name').value.trim();
         if (!customerName) {
           const selKgId = document.getElementById('kg-customer-select')?.value || '';
@@ -34888,15 +34901,18 @@
 
       } else if (activeChannel === 'tiktok') {
         addressInputId = 'tt-customer-address';
+        phoneInputId = 'tt-customer-phone';
         const ttId = document.getElementById('tt-order-id').value.trim();
         const ttUser = document.getElementById('tt-customer-name').value.trim();
         customerName = ttUser ? `${ttUser} (TikTok: ${ttId || '-'})` : `TikTok Shop (${ttId || '-'})`;
+        phone = document.getElementById('tt-customer-phone').value.trim() || '-';
         deliveryDate = document.getElementById('tt-delivery-date').value || getFutureDate(0);
         shippingMethod = 'ขนส่งตามระบบ TikTok';
         address = document.getElementById('tt-customer-address').value.trim();
         notes = document.getElementById('tt-notes').value.trim();
 
       } else if (activeChannel === 'themall') {
+        phoneInputId = 'mall-phone';
         const bName = document.getElementById('mall-branch-name').value.trim();
         customerName = `The Mall เดอะมอลล์ (${bName || 'สาขาหลัก'})`;
         phone = document.getElementById('mall-phone').value.trim() || '-';
@@ -34906,9 +34922,11 @@
         notes = document.getElementById('mall-notes').value.trim();
 
       } else if (activeChannel === 'radna') {
+        phoneInputId = 'radna-phone';
         const bRadio = document.querySelector('input[name="radna-branch"]:checked');
         branch = bRadio ? bRadio.value : radnaBranches[0];
         customerName = `ร้านราดหน้า (ป้าภา) - สาขา${branch}`;
+        phone = document.getElementById('radna-phone').value.trim() || '-';
         deliveryDate = document.getElementById('radna-delivery-date').value || getFutureDate(0);
         shippingMethod = 'ทางร้านเราไปส่ง';
         address = `ร้านราดหน้าป้าภา สาขา${branch}`;
@@ -34919,6 +34937,7 @@
         priority = 'urgent';
 
       } else {
+        phoneInputId = 'custch-phone';
         customerName = (document.getElementById('custch-customer-name')?.value || '').trim();
         phone = (document.getElementById('custch-phone')?.value || '').trim() || '-';
         deliveryDate = document.getElementById('custch-delivery-date')?.value || getFutureDate(0);
@@ -34944,6 +34963,10 @@
           ? 'gen-customer-name'
           : (activeChannel === 'general_kg' ? 'kg-customer-name' : (activeChannel === 'themall' ? 'mall-branch-name' : (!['tiktok','radna'].includes(activeChannel) ? 'custch-customer-name' : '')));
         showOrderModalValidationFailure('กรุณากรอก "ชื่อลูกค้า / ผู้สั่งซื้อ" ด้านบนก่อนบันทึกออเดอร์', missingNameInputId);
+        return;
+      }
+      if (!String(phone || '').trim() || String(phone).trim() === '-') {
+        showOrderModalValidationFailure('กรุณากรอกเบอร์โทรศัพท์ก่อนบันทึกออเดอร์', phoneInputId);
         return;
       }
       if (
