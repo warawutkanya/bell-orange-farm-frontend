@@ -60,6 +60,7 @@ function mapOrderRow(row) {
     allocated: Boolean(row.allocated),
     status: row.status,
     items: readJson(row.items, []),
+    hasPaymentSlip: Boolean(row.payment_slip_available),
     stockReservation: readJson(row.stock_reservation_ledger, null),
     transferOrder: Boolean(row.transfer_order),
     transferredInKg: Number(row.transferred_in_kg),

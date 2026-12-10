@@ -50,6 +50,16 @@ async function addMissingCustomerCreditBalance(connection) {
   }
 }
 
+async function ensureOrderPaymentSlipSchema(connection) {
+  await addMissingColumn(
+    connection,
+    'orders',
+    'payment_slip_available',
+    'payment_slip_available TINYINT(1) NOT NULL DEFAULT 0 AFTER status',
+  )
+  await executeFile(connection, join(sqlDirectory, 'migrations', '009_order_payment_slips.sql'))
+}
+
 async function addMissingColumn(connection, tableName, columnName, definition) {
   const [columns] = await connection.execute(
     `SELECT COLUMN_NAME FROM information_schema.COLUMNS
@@ -142,6 +152,8 @@ async function migrate() {
         await ensureBasketMovementAuditColumns(connection)
       } else if (name === '008_activity_audit_fields.sql') {
         await ensureActivityAuditColumns(connection)
+      } else if (name === '009_order_payment_slips.sql') {
+        await ensureOrderPaymentSlipSchema(connection)
       } else {
         await executeFile(connection, join(migrationDirectory, name))
       }

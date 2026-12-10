@@ -23,9 +23,11 @@ test('projects the saved state into transactional ERP tables', async () => {
   )
 
   assert.equal(orders.length, 5)
-  assert.equal(orders[0].values.length, 35)
+  assert.equal(orders[0].values.length, 36)
   assert.match(orders[0].query, /created_by_username/)
   assert.equal(orders[0].values[6], 'warawut')
+  assert.match(orders[0].query, /payment_slip_available/)
+  assert.equal(orders[0].values[28], 0)
   assert.ok(orderItems.length > 0)
   assert.ok(reservations.length > 0)
   assert.ok(statements.some(({ query }) => query.startsWith('INSERT INTO customers')))

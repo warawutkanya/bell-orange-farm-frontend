@@ -97,6 +97,7 @@ CREATE TABLE IF NOT EXISTS orders (
   pre_order TINYINT(1) NOT NULL DEFAULT 0,
   allocated TINYINT(1) NOT NULL DEFAULT 1,
   status VARCHAR(32) NOT NULL,
+  payment_slip_available TINYINT(1) NOT NULL DEFAULT 0,
   items JSON NOT NULL,
   stock_reservation_ledger JSON NULL,
   transfer_order TINYINT(1) NOT NULL DEFAULT 0,
@@ -113,6 +114,15 @@ CREATE TABLE IF NOT EXISTS orders (
   KEY idx_orders_delivery_date (delivery_date),
   KEY idx_orders_customer_date (customer_id, order_date),
   KEY idx_orders_payment_due (payment_status, due_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS order_payment_slips (
+  order_id VARCHAR(100) NOT NULL,
+  mime_type VARCHAR(40) NOT NULL,
+  image_data MEDIUMBLOB NOT NULL,
+  uploaded_by VARCHAR(64) NULL,
+  uploaded_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (order_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS baskets (

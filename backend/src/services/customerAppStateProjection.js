@@ -318,6 +318,7 @@ function mapOrder(order, products, boxes, lots) {
     paymentStatus,
     deposit,
     remainingDue: Math.max(0, totalAmount - deposit),
+    hasPaymentSlip: Boolean(order.hasPaymentSlip),
     dueDate: order.creditDueDate || order.dueDate || null,
     preOrder: isPreOrder,
     allocated,

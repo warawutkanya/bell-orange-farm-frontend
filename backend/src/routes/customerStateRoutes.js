@@ -19,6 +19,10 @@ import {
   mergeCustomerAppStateProjection,
   projectCustomerAppState,
 } from '../services/customerAppStateProjection.js'
+import {
+  persistOrderPaymentSlips,
+  prepareOrderPaymentSlipUploads,
+} from '../services/orderPaymentSlip.js'
 
 const router = Router()
 
@@ -84,15 +88,26 @@ router.put('/', async (request, response, next) => {
         : rows[0].state_json
       : null
     const users = await readActiveUsers(connection)
+    const { data: stateData, uploads } = prepareOrderPaymentSlipUploads(data, previousData)
     const prepared = prepareCustomerAppStateWrite(
       previousData,
-      data,
+      stateData,
       request.user.role,
       users,
       request.user,
     )
     const previousForAuthorization = rows.length ? prepared.previous : previousData
     authorizeChanges(request.user.role, previousForAuthorization, prepared.next)
+    if (uploads.some((upload) =>
+      !Array.isArray(prepared.next.orders) ||
+      !prepared.next.orders.some((order) =>
+        order && String(order.id) === upload.orderId && order.hasPaymentSlip
+      )
+    )) {
+      const error = new Error('ไม่มีสิทธิ์แนบสลิปให้กับออเดอร์นี้')
+      error.status = 403
+      throw error
+    }
     if (rows.length === 0) {
       const previousState = await buildFarmState(connection, prepared.previous)
       const state = await buildFarmState(connection, prepared.next)
@@ -103,6 +118,7 @@ router.put('/', async (request, response, next) => {
         [JSON.stringify(prepared.next), request.user.id],
       )
       await writeFarmState(connection, state, previousState, request.user)
+      await persistOrderPaymentSlips(connection, uploads, request.user.id)
       await connection.execute(
         `INSERT INTO audit_logs
          (audit_id, actor_user_id, actor_role, action, entity_type, entity_id,
@@ -122,6 +138,7 @@ router.put('/', async (request, response, next) => {
       return response.status(200).json({
         revision: 1,
         data: createCustomerAppStateView(prepared.next, request.user.role, users, request.user),
+        paymentSlipUploadedOrderIds: uploads.map((upload) => upload.orderId),
       })
     }
 
@@ -133,7 +150,7 @@ router.put('/', async (request, response, next) => {
       })
     }
 
-    if (changedFields(prepared.previous, prepared.next).length === 0) {
+    if (changedFields(prepared.previous, prepared.next).length === 0 && uploads.length === 0) {
       await connection.rollback()
       return response.status(200).json({
         revision: currentRevision,
@@ -151,6 +168,7 @@ router.put('/', async (request, response, next) => {
       [nextRevision, JSON.stringify(prepared.next), request.user.id],
     )
     await writeFarmState(connection, state, previousState, request.user)
+    await persistOrderPaymentSlips(connection, uploads, request.user.id)
     await connection.execute(
       `INSERT INTO audit_logs
        (audit_id, actor_user_id, actor_role, action, entity_type, entity_id,
@@ -171,6 +189,7 @@ router.put('/', async (request, response, next) => {
     return response.status(200).json({
       revision: nextRevision,
       data: createCustomerAppStateView(prepared.next, request.user.role, users, request.user),
+      paymentSlipUploadedOrderIds: uploads.map((upload) => upload.orderId),
     })
   } catch (error) {
     await connection.rollback()

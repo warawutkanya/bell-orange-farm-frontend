@@ -228,9 +228,9 @@ export async function syncFarmStateTables(connection, state) {
         total_amount, cost_of_goods, box_cost_of_goods, subtotal, discount,
         delivery_fee, payment_method, payment_status, deposit, remaining_due,
         due_date, pre_order, allocated, status, items, stock_reservation_ledger,
-        transfer_order, transferred_in_kg, transferred_out_kg, refund_due,
+        payment_slip_available, transfer_order, transferred_in_kg, transferred_out_kg, refund_due,
         refund_status, refunded_at, cancelled_at
-      ) VALUES (${new Array(35).fill('?').join(', ')})`,
+      ) VALUES (${new Array(36).fill('?').join(', ')})`,
       [
         orderId,
         String(order.customerId || 'walk-in'),
@@ -262,6 +262,7 @@ export async function syncFarmStateTables(connection, state) {
         String(order.status || 'packing'),
         json(items, []),
         order.stockReservation ? json(order.stockReservation) : null,
+        order.hasPaymentSlip ? 1 : 0,
         order.transferOrder ? 1 : 0,
         numberOrZero(order.transferredInKg),
         numberOrZero(order.transferredOutKg),
@@ -326,6 +327,11 @@ export async function syncFarmStateTables(connection, state) {
       }
     }
   }
+
+  await connection.execute(
+    `DELETE FROM order_payment_slips
+     WHERE order_id NOT IN (SELECT order_id FROM orders)`,
+  )
 
   for (const claim of state.claims) {
     await connection.execute(
