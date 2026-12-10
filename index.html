@@ -4506,6 +4506,7 @@
             <option value="lot_edit">✏️ แก้ไขข้อมูลล็อตรับเข้า</option>
             <option value="order_deduct">📤 ตัดสต็อกตามออเดอร์</option>
             <option value="transfer">🔄 โยกย้ายส้มเหลือ</option>
+            <option value="order_edit">✏️ แก้ไข/เปลี่ยนสถานะออเดอร์ (Edit)</option>
             <option value="claim">🛠️ เคลมสินค้า / ลดหนี้ / ส่งซ่อม</option>
             <option value="apar">💳 เจ้าหนี้ / ลูกหนี้ (รับชำระ & โอนคืน)</option>
             <option value="preorder">🗓️ พรีออเดอร์ล่วงหน้า</option>
@@ -32212,15 +32213,39 @@
         `คุณต้องการปรับสถานะออเดอร์ช่องทาง "${chName}" ทั้งหมด ${matching.length} คิว ให้เป็น "จัดเสร็จแล้ว" พร้อมกันใช่หรือไม่?`,
         false,
         () => {
-          const todayDone = getFutureDate(0);
-          const nowTime = new Date().toTimeString().slice(0, 5);
-          const nowTs = Date.now();
+          const now = new Date();
+          const todayDone = formatLocalDateISO(now);
+          const nowTime = now.toTimeString().slice(0, 5);
+          const nowTs = now.getTime();
           matching.forEach((o, idx) => {
             o.status = 'ready';
             o.completedAtDate = todayDone;
             o.completedAtTime = nowTime;
             o.completedAtTimestamp = nowTs + idx;
           });
+          if (Array.isArray(auditLogs)) {
+            auditLogs.unshift({
+              id: 'ORD-RDY-BATCH-' + Math.floor(1000 + Math.random() * 9000),
+              timestamp: now.toISOString(),
+              dateTimeDisplay: `${formatThaiDate(todayDone)} ${nowTime}`,
+              type: 'order_edit',
+              typeName: '📦 จัดเสร็จออเดอร์ยกชุด',
+              category: 'ส้มสด (กก.)',
+              itemId: matching[0].id,
+              itemName: `จัดเสร็จยกชุด ${matching.length} คิว (${matching.slice(0, 4).map(o => '#' + o.queueNo).join(', ')})`,
+              unit: 'คิว',
+              systemQtyBefore: matching.length,
+              actualQtyCounted: matching.length,
+              diffQty: 0,
+              diffStatus: 'จัดเสร็จรอส่ง',
+              diffValueBaht: 0,
+              reason: `อัปเดตสถานะจาก "กำลังจัด" ➔ "จัดเสร็จแล้ว (รอส่ง)" พร้อมกัน ${matching.length} คิว`,
+              notes: `ช่องทาง ${chName}`,
+              auditorName: getAuthenticatedActorName() || 'unknown',
+              syncedToSheets: true,
+              syncedAt: nowTime
+            });
+          }
           if (matching.length > 0) {
             window._lastCreatedOrUpdatedOrderId = matching[matching.length - 1].id;
             const archCh = document.getElementById('archive-filter-channel');
@@ -36370,6 +36395,40 @@
       showToast(`✅ โยกส้มไปให้ ${result.destCustomerName} สำเร็จ! ออกคิว #${result.newOrderObj.queueNo} และซิงค์ข้อมูลครบทุกหน้าแล้ว`);
     }
 
+    function recordOrderStatusEdit(order, fromStatus, toStatus, actionName) {
+      if (!Array.isArray(auditLogs)) return;
+      const now = new Date();
+      const timeStr = now.toTimeString().slice(0, 5);
+      const statusLabels = {
+        pending: 'รอจัด',
+        packing: 'กำลังจัด',
+        ready: 'จัดเสร็จแล้ว (รอส่ง)',
+        shipped: 'จัดส่งแล้ว',
+        completed: 'จัดส่งแล้ว'
+      };
+      auditLogs.unshift({
+        id: 'ORD-EDT-' + Math.floor(1000 + Math.random() * 9000),
+        timestamp: now.toISOString(),
+        dateTimeDisplay: `${formatThaiDate(formatLocalDateISO(now))} ${timeStr}`,
+        type: 'order_edit',
+        typeName: `✏️ ${actionName}`,
+        category: 'ส้มสด (กก.)',
+        itemId: order.id,
+        itemName: `คิว #${order.queueNo} ${order.customerName}`,
+        unit: 'บิล',
+        systemQtyBefore: 1,
+        actualQtyCounted: 1,
+        diffQty: 0,
+        diffStatus: `${statusLabels[fromStatus] || fromStatus} ➔ ${statusLabels[toStatus] || toStatus}`,
+        diffValueBaht: typeof computeOrderFinancials === 'function' ? computeOrderFinancials(order).netRevenue : 0,
+        reason: `${actionName} บิล #${order.id} จาก "${statusLabels[fromStatus] || fromStatus}" เป็น "${statusLabels[toStatus] || toStatus}"`,
+        notes: `วันกำหนดส่ง ${formatThaiDate(order.deliveryDate)}`,
+        auditorName: getAuthenticatedActorName() || 'unknown',
+        syncedToSheets: true,
+        syncedAt: timeStr
+      });
+    }
+
     function updateOrderStatus(orderId, newStatus) {
       const o = orders.find(x => x.id === orderId);
       if (!o) return false;
@@ -36392,6 +36451,7 @@
             delete o.shippedAtDate;
             delete o.shippedAtTime;
             delete o.shippedAtTimestamp;
+            recordOrderStatusEdit(o, prevStatus, 'ready', 'ย้อนสถานะจัดส่งแล้วกลับเป็นจัดเสร็จรอส่ง');
             saveAll();
             playBeep();
             renderAll();
@@ -36415,6 +36475,7 @@
             delete o.shippedAtDate;
             delete o.shippedAtTime;
             delete o.shippedAtTimestamp;
+            recordOrderStatusEdit(o, prevStatus, newStatus, 'ดึงออเดอร์กลับไปกำลังจัด');
             saveAll();
             playBeep();
             renderAll();
@@ -40943,6 +41004,8 @@
           typeBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40 whitespace-nowrap"><i class="fas fa-hand-holding-dollar mr-1"></i>เจ้าหนี้/ลูกหนี้</span>`;
         } else if (l.type === 'preorder') {
           typeBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-violet-500/25 text-violet-200 border border-violet-400/50 whitespace-nowrap"><i class="fas fa-calendar-plus mr-1"></i>พรีออเดอร์</span>`;
+        } else if (l.type === 'order_edit') {
+          typeBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40 whitespace-nowrap"><i class="fas fa-pen-to-square mr-1"></i>Edit / แก้ไขออเดอร์</span>`;
         } else if (l.type === 'settings_sync') {
           typeBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-500/25 text-indigo-200 border border-indigo-400/50 whitespace-nowrap"><i class="fas fa-sliders mr-1"></i>แก้ไขสเปก/ที่มา</span>`;
         }

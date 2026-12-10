@@ -275,6 +275,79 @@ test.describe('Orange Farm active HTML app E2E', () => {
     await expect(rows.nth(2)).toContainText('ORD-E2E-1')
   })
 
+  test('tracks packing, shipping, and reverted statuses as red edit audit entries with the operator', async ({ page }) => {
+    const today = new Date()
+    const deliveryDate = [
+      today.getFullYear(),
+      String(today.getMonth() + 1).padStart(2, '0'),
+      String(today.getDate()).padStart(2, '0'),
+    ].join('-')
+
+    await mockBackend(page, {
+      customerState: {
+        auditLogs: [],
+        orders: [
+          {
+            id: 'E2E-REVERT',
+            orderNo: 'ORD-E2E-REVERT',
+            queueNo: 1,
+            channel: 'general',
+            orderTaker: 'admin',
+            customerName: 'Reverted status order',
+            deliveryDate,
+            items: [],
+            status: 'shipped',
+          },
+          {
+            id: 'E2E-BATCH',
+            orderNo: 'ORD-E2E-BATCH',
+            queueNo: 2,
+            channel: 'general',
+            orderTaker: 'admin',
+            customerName: 'Batch completed order',
+            deliveryDate,
+            items: [],
+            status: 'packing',
+          },
+          {
+            id: 'E2E-READY-REVERT',
+            orderNo: 'ORD-E2E-READY-REVERT',
+            queueNo: 3,
+            channel: 'general',
+            orderTaker: 'admin',
+            customerName: 'Ready status order',
+            deliveryDate,
+            items: [],
+            status: 'ready',
+            completedAtDate: deliveryDate,
+          },
+        ],
+      },
+    })
+    await page.goto('/')
+    await login(page, 'admin')
+
+    await page.evaluate(() => window.updateOrderStatus('E2E-REVERT', 'ready'))
+    await page.locator('#confirm-modal-ok-btn').click()
+    await page.evaluate(() => window.updateOrderStatus('E2E-READY-REVERT', 'packing'))
+    await page.locator('#confirm-modal-ok-btn').click()
+    await page.evaluate(() => window.completeAllChannelOrdersOnTv('general'))
+    await page.locator('#confirm-modal-ok-btn').click()
+    await page.evaluate(() => window.shipAllReadyOrdersOnTv())
+    await page.locator('#confirm-modal-ok-btn').click()
+
+    await page.evaluate(() => window.switchView('audit'))
+    await page.locator('#audit-filter-type').selectOption('order_edit')
+
+    const auditBody = page.locator('#audit-log-table-body')
+    await expect(auditBody.locator('tr')).toHaveCount(4)
+    await expect(auditBody).toContainText('Edit / แก้ไขออเดอร์')
+    await expect(auditBody).toContainText('Admin Display')
+    await expect(auditBody).toContainText('ย้อนสถานะจัดส่งแล้วกลับเป็นจัดเสร็จรอส่ง')
+    await expect(auditBody).toContainText('ดึงออเดอร์กลับไปกำลังจัด')
+    await expect(auditBody).not.toContainText('Audit ตรวจนับ')
+  })
+
   test('keeps dense monitor queues readable and scrollable without auto-zoom', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     const today = new Date()
