@@ -67,7 +67,7 @@ test('redacts legacy credentials and admin-only collections for non-admin reader
     })
   }
   assert.deepEqual(orderTakerView.orders, [])
-  assert.deepEqual(staffView.orders, [])
+  assert.deepEqual(staffView.orders, [{ id: 'ORD-1', channel: 'general' }])
   assert.ok(!JSON.stringify(orderTakerView).includes('private-staging.example.invalid'))
   assert.ok(!JSON.stringify(orderTakerView).includes('sensitive-value'))
   assert.equal(state.usersDatabase[0].password, 'legacy-secret')
@@ -101,6 +101,38 @@ test('keeps admin data on write while accepting staff transfer history additions
     { username: 'staff', name: 'Staff', role: 'staff' },
   ])
   assert.ok(!JSON.stringify(prepared.next).includes('fake-secret'))
+})
+
+test('allows staff to update visible orders while preserving hidden POS orders', () => {
+  const previous = createState()
+  previous.orders.push({ id: 'POS-1', channel: 'pos', orderTaker: 'order_taker' })
+  const staffView = createCustomerAppStateView(previous, 'staff', dbUsers)
+
+  assert.deepEqual(staffView.orders, [{ id: 'ORD-1', channel: 'general' }])
+  staffView.orders[0].status = 'ready'
+
+  const prepared = prepareCustomerAppStateWrite(previous, staffView, 'staff', dbUsers)
+  assert.deepEqual(prepared.next.orders, [
+    { id: 'POS-1', channel: 'pos', orderTaker: 'order_taker' },
+    { id: 'ORD-1', channel: 'general', status: 'ready' },
+  ])
+})
+
+test('rejects staff attempts to add, remove, or edit hidden POS orders', () => {
+  const previous = createState()
+  previous.orders.push({ id: 'POS-1', channel: 'pos', orderTaker: 'order_taker' })
+  const staffView = createCustomerAppStateView(previous, 'staff', dbUsers)
+
+  for (const orders of [
+    [],
+    [...staffView.orders, { id: 'ORD-2', channel: 'general' }],
+    [...staffView.orders, { id: 'POS-1', channel: 'pos', orderTaker: 'tampered' }],
+  ]) {
+    assert.throws(
+      () => prepareCustomerAppStateWrite(previous, { ...staffView, orders }, 'staff', dbUsers),
+      (error) => error.status === 403,
+    )
+  }
 })
 
 test('rejects edits to existing visible transfer logs and attempts to append hidden audit records', () => {

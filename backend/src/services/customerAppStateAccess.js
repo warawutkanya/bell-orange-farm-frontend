@@ -43,9 +43,7 @@ export function createCustomerAppStateView(data, role, users, context = {}) {
       String(order.channel || '').toLowerCase() === 'pos' &&
       (!username || String(order.orderTaker || order.createdByUsername || '') === username)
     )
-  } else if (role === 'staff') {
-    view.orders = []
-  } else if (role === 'admin') {
+  } else if (role === 'staff' || role === 'admin') {
     view.orders = (Array.isArray(view.orders) ? view.orders : []).filter((order) =>
       String(order.channel || '').toLowerCase() !== 'pos'
     )
@@ -100,7 +98,34 @@ export function prepareCustomerAppStateWrite(previousData, nextData, role, users
     )
     next.orders = [...nonPosOrders, ...submittedOrders]
   } else if (role === 'staff') {
-    next.orders = clone(previous.orders)
+    const previousOrders = Array.isArray(previous.orders) ? previous.orders : []
+    const submittedOrders = Array.isArray(next.orders) ? next.orders : []
+    const previousStaffOrders = previousOrders.filter((order) =>
+      String(order.channel || '').toLowerCase() !== 'pos'
+    )
+    const previousStaffOrdersById = new Map(
+      previousStaffOrders.map((order) => [order.id, order]),
+    )
+    const submittedIds = new Set()
+    for (const order of submittedOrders) {
+      const previousOrder = previousStaffOrdersById.get(order.id)
+      if (
+        !previousOrder ||
+        submittedIds.has(order.id) ||
+        String(order.channel || '').toLowerCase() !==
+          String(previousOrder.channel || '').toLowerCase()
+      ) {
+        throw forbidden('พนักงานแก้ไขได้เฉพาะออเดอร์ที่ได้รับอนุญาต')
+      }
+      submittedIds.add(order.id)
+    }
+    if (submittedIds.size !== previousStaffOrdersById.size) {
+      throw forbidden('พนักงานไม่สามารถเพิ่มหรือลบออเดอร์ได้')
+    }
+    const posOrders = previousOrders.filter((order) =>
+      String(order.channel || '').toLowerCase() === 'pos'
+    )
+    next.orders = [...posOrders, ...submittedOrders]
   } else if (role === 'admin') {
     const previousOrders = Array.isArray(previous.orders) ? previous.orders : []
     const posOrders = previousOrders.filter((order) =>

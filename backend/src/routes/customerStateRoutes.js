@@ -81,7 +81,7 @@ function authorizeChanges(role, previous, next) {
     : role === 'staff'
       ? new Set([
         'orangeKgStock', 'boxStock', 'basketStock', 'stockLots',
-        'outboundLogs', 'receivingRecords', 'basketMovements', 'auditLogs',
+        'outboundLogs', 'receivingRecords', 'basketMovements', 'auditLogs', 'orders',
       ])
       : new Set()
   const forbidden = changedFields(previous, next).filter((field) => !allowed.has(field))
