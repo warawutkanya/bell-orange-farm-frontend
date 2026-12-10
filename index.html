@@ -42010,8 +42010,14 @@
     }
 
     async function saveCurrentKgCustomerOnly() {
-      const name = (document.getElementById('kg-customer-name')?.value || '').trim();
-      const phone = (document.getElementById('kg-customer-phone')?.value || '').trim();
+      const enteredName = (document.getElementById('kg-customer-name')?.value || '').trim();
+      const searchQuery = (document.getElementById('kg-customer-search-input')?.value || '').trim();
+      const searchMatch = searchQuery.match(/^(.*?)\s+\(([^()]*)\)$/);
+      const searchPhone = searchMatch && searchMatch[2].replace(/\D/g, '').length >= 9
+        ? searchMatch[2].trim()
+        : '';
+      const name = enteredName || (searchPhone ? searchMatch[1].trim() : searchQuery);
+      const phone = (document.getElementById('kg-customer-phone')?.value || '').trim() || searchPhone;
       if (!name || !phone || phone === '-') {
         showToast('กรุณากรอกชื่อลูกค้าและเบอร์โทรศัพท์ก่อนบันทึกเข้าสมุดลูกค้าประจำ', 'warn');
         return false;
@@ -42021,7 +42027,14 @@
       const notes = (document.getElementById('kg-notes')?.value || '').trim() || '-';
 
       const selId = document.getElementById('kg-customer-select')?.value || '';
-      let cust = findCustomerForOrder(selId, name, phone);
+      const selectedCustomer = customers.find(customer => customer.id === selId);
+      const normalizedPhone = String(phone || '').replace(/\D/g, '');
+      const selectedCustomerMatches = selectedCustomer && (
+        String(selectedCustomer.name || '').trim().toLowerCase() === name.toLowerCase()
+        || (normalizedPhone.length >= 9
+          && String(selectedCustomer.phone || '').replace(/\D/g, '') === normalizedPhone)
+      );
+      let cust = findCustomerForOrder(selectedCustomerMatches ? selId : '', name, phone);
       if (!cust) {
         cust = {
           id: generateNextCustomerId(),
@@ -42041,19 +42054,14 @@
         cust.phone = phone;
         if (enteredAddress) cust.address = enteredAddress;
         if (notes !== '-') cust.notes = notes;
-        if (getCustomerCategory(cust) === 'general') cust.category = 'both';
-        else cust.category = 'general_kg';
+        const previousCategory = getCustomerCategory(cust);
+        if (previousCategory === 'general') cust.category = 'both';
+        else if (previousCategory !== 'both') cust.category = 'general_kg';
       }
 
       saveAll();
       renderCustomers();
-      if (typeof selectKgCustomerFromSearch === 'function') {
-        selectKgCustomerFromSearch(cust.id);
-      } else {
-        const sel = document.getElementById('kg-customer-select');
-        if (sel) sel.value = cust.id;
-        onSelectCustomerProfile(cust.id);
-      }
+      selectCustomerFromSearch(cust.id);
       if (!customerApiLoaded) {
         showToast('ยังไม่ได้เชื่อมต่อฐานข้อมูล จึงบันทึกไว้ในเครื่องเท่านั้น', 'warn');
         return false;
