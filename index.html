@@ -54471,7 +54471,7 @@
       }
     }
 
-    function financeDocumentActionButton(recordType, recordId, documentType, label, viewFunction) {
+    function financeDocumentActionButton(recordType, recordId, documentType, label, viewFunction, plainLabel = false) {
       const encodedId = encodeFinanceDocumentArgument(recordId);
       const hasDocument = hasFinanceDocument(recordType, recordId, documentType);
       const canViewLegacyArSlip = recordType === 'ar_order' &&
@@ -54483,7 +54483,9 @@
       const action = hasDocument || canViewLegacyArSlip
         ? viewAction
         : `openFinanceDocumentManager('${recordType}', '${encodedId}')`;
-      return `<button type="button" onclick="${action}" class="rounded-lg ${hasDocument || canViewLegacyArSlip ? 'bg-slate-800 text-cyan-200 hover:bg-cyan-700' : 'bg-slate-800 text-amber-200 hover:bg-amber-700'} px-2 py-1 text-[10px] font-bold">${hasDocument || canViewLegacyArSlip ? 'ดู' : 'แนบ'} ${label}</button>`;
+      const buttonLabel = plainLabel ? label : `${hasDocument || canViewLegacyArSlip ? 'ดู' : 'แนบ'} ${label}`;
+      const icon = documentType === 'invoice' ? '<i class="fas fa-file-invoice mr-1"></i>' : '';
+      return `<button type="button" onclick="${action}" class="rounded-lg ${hasDocument || canViewLegacyArSlip ? 'bg-slate-800 text-cyan-200 hover:bg-cyan-700' : 'bg-slate-800 text-amber-200 hover:bg-amber-700'} px-2 py-1 text-[10px] font-bold">${icon}${buttonLabel}</button>`;
     }
 
     async function viewFinanceDocument(recordType, encodedRecordId, documentType) {
@@ -56275,6 +56277,7 @@
                 </td>
                 <td class="py-2.5 px-3 text-right whitespace-nowrap">
                   <div class="inline-flex items-center gap-1.5 justify-end flex-wrap">
+                    ${financeDocumentActionButton(x.mode, x.id, 'invoice', 'ใบแจ้งหนี้', undefined, true)}
                     <button type="button" onclick="openFinanceDocumentManager('${x.mode}', '${encodeFinanceDocumentArgument(x.id)}')" title="แนบใบแจ้งหนี้และหลักฐานชำระ" class="rounded-lg bg-slate-800 px-2 py-1.5 text-[10px] font-bold text-cyan-200 hover:bg-cyan-700">
                       <i class="fas fa-paperclip"></i> เอกสาร
                     </button>
@@ -56374,7 +56377,7 @@
               : '';
             const invoiceAction = isAr
               ? `<button type="button" onclick="openInvoiceModal('${h.id}')" class="rounded-lg bg-sky-800/70 px-2 py-1 text-[10px] font-bold text-sky-200 hover:bg-sky-700"><i class="fas fa-file-invoice"></i> ใบแจ้งหนี้</button>`
-              : financeDocumentActionButton(h.documentRecordType, h.id, 'invoice', 'ใบแจ้งหนี้');
+              : financeDocumentActionButton(h.documentRecordType, h.id, 'invoice', 'ใบแจ้งหนี้', undefined, true);
             const slipAction = financeDocumentActionButton(
               h.documentRecordType,
               h.id,
