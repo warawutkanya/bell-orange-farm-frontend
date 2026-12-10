@@ -4,6 +4,7 @@ import {
   createCustomerAppStateView,
   prepareCustomerAppStateWrite,
 } from '../src/services/customerAppStateAccess.js'
+import { authorizeChanges } from '../src/services/customerStateAuthorization.js'
 
 function createState() {
   return {
@@ -216,6 +217,40 @@ test('rejects staff attempts to add, remove, or edit hidden POS orders', () => {
       (error) => error.status === 403,
     )
   }
+})
+
+test('allows staff order metrics updates but rejects customer profile edits', () => {
+  const previous = {
+    orders: [],
+    customers: [{
+      id: 'CUS-1',
+      name: 'Existing customer',
+      ordersCount: 2,
+      totalBoxes: 3,
+    }],
+  }
+  const next = {
+    orders: [{
+      id: 'ORD-1',
+      channel: 'general',
+      orderTaker: 'staff',
+      status: 'pending',
+    }],
+    customers: [{
+      ...previous.customers[0],
+      ordersCount: 3,
+      totalBoxes: 4,
+    }],
+  }
+
+  assert.doesNotThrow(() => authorizeChanges('staff', previous, next))
+  assert.throws(
+    () => authorizeChanges('staff', previous, {
+      ...next,
+      customers: [{ ...next.customers[0], name: 'Unauthorized edit' }],
+    }),
+    (error) => error.status === 403 && /ทะเบียนลูกค้า/.test(error.message),
+  )
 })
 
 test('rejects edits to existing visible transfer logs and attempts to append hidden audit records', () => {
