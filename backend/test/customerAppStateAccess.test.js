@@ -253,6 +253,99 @@ test('allows staff order metrics updates but rejects customer profile edits', ()
   )
 })
 
+test('allows staff to save customer details when linked to their changed order', () => {
+  const previous = {
+    orders: [],
+    customers: [{
+      id: 'CUS-1',
+      category: 'general',
+      name: 'Existing customer',
+      phone: '0800000000',
+      address: 'Old address',
+      ordersCount: 2,
+      totalBoxes: 3,
+    }],
+  }
+  const next = {
+    orders: [{
+      id: 'ORD-1',
+      channel: 'general',
+      orderTaker: 'staff',
+      customerId: 'CUS-1',
+    }],
+    customers: [{
+      ...previous.customers[0],
+      phone: '0811111111',
+      address: 'New address',
+      ordersCount: 3,
+      totalBoxes: 4,
+    }],
+  }
+
+  assert.doesNotThrow(() => authorizeChanges('staff', previous, next, { username: 'staff' }))
+
+  const newCustomer = {
+    id: 'CUS-2',
+    category: 'general',
+    name: 'New customer',
+    phone: '0822222222',
+    address: 'New customer address',
+    ordersCount: 1,
+    totalBoxes: 1,
+  }
+  assert.doesNotThrow(() => authorizeChanges('staff', previous, {
+    orders: [...next.orders, {
+      id: 'ORD-2',
+      channel: 'general',
+      orderTaker: 'staff',
+      customerId: 'CUS-2',
+    }],
+    customers: [...next.customers, newCustomer],
+  }, { username: 'staff' }))
+})
+
+test('rejects staff customer profile changes not tied to their order or outside profile fields', () => {
+  const previous = {
+    orders: [],
+    customers: [{
+      id: 'CUS-1',
+      name: 'Existing customer',
+      phone: '0800000000',
+    }],
+  }
+  const unauthorizedChanges = [
+    {
+      orders: [],
+      customers: [{ ...previous.customers[0], phone: '0811111111' }],
+    },
+    {
+      orders: [{
+        id: 'ORD-1',
+        channel: 'general',
+        orderTaker: 'other-staff',
+        customerId: 'CUS-1',
+      }],
+      customers: [{ ...previous.customers[0], phone: '0811111111' }],
+    },
+    {
+      orders: [{
+        id: 'ORD-1',
+        channel: 'general',
+        orderTaker: 'staff',
+        customerId: 'CUS-2',
+      }],
+      customers: [{ ...previous.customers[0], privateFlag: true }],
+    },
+  ]
+
+  for (const next of unauthorizedChanges) {
+    assert.throws(
+      () => authorizeChanges('staff', previous, next, { username: 'staff' }),
+      (error) => error.status === 403,
+    )
+  }
+})
+
 test('rejects edits to existing visible transfer logs and attempts to append hidden audit records', () => {
   const previous = createState()
   const staffView = createCustomerAppStateView(previous, 'staff', dbUsers)

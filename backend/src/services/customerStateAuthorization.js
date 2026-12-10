@@ -5,7 +5,36 @@ export function changedFields(previous, next) {
   )
 }
 
-function staffCustomerChangesAreMetricsOnly(previous, next) {
+const staffCustomerMetricFields = new Set([
+  'ordersCount',
+  'totalKg',
+  'totalBoxes',
+  'basketsHold',
+  'lifetimeOrders',
+  'lifetimeSales',
+  'claimCreditBalance',
+  'priceHistory',
+])
+
+const staffCustomerProfileFields = new Set([
+  'category',
+  'name',
+  'phone',
+  'address',
+  'province',
+  'district',
+  'subdistrict',
+  'zipcode',
+  'addrDetail',
+  'notes',
+])
+
+function isStaffOwnedOrder(order, username) {
+  return Boolean(username) &&
+    [order.orderTaker, order.createdByUsername].some((owner) => String(owner || '') === username)
+}
+
+function staffCustomerChangesAreAuthorized(previous, next, username) {
   const oldCustomers = new Map(
     (Array.isArray(previous?.customers) ? previous.customers : []).map((customer) => [
       customer.id,
@@ -13,34 +42,62 @@ function staffCustomerChangesAreMetricsOnly(previous, next) {
     ]),
   )
   const nextCustomers = Array.isArray(next?.customers) ? next.customers : []
-  if (oldCustomers.size !== nextCustomers.length) return false
-  const metrics = new Set([
-    'ordersCount',
-    'totalKg',
-    'totalBoxes',
-    'basketsHold',
-    'lifetimeOrders',
-    'lifetimeSales',
-    'claimCreditBalance',
-    'priceHistory',
-  ])
+  const nextCustomerIds = nextCustomers.map((customer) => customer.id)
+  if (new Set(nextCustomerIds).size !== nextCustomerIds.length) return false
+  const retainedCustomerIds = nextCustomerIds.filter((id) => oldCustomers.has(id))
+  if (
+    retainedCustomerIds.length !== oldCustomers.size ||
+    [...oldCustomers.keys()].some((id, index) => retainedCustomerIds[index] !== id)
+  ) {
+    return false
+  }
+
+  const previousOrders = new Map(
+    (Array.isArray(previous?.orders) ? previous.orders : []).map((order) => [order.id, order]),
+  )
+  const changedOwnedOrderCustomerIds = new Set(
+    (Array.isArray(next?.orders) ? next.orders : [])
+      .filter((order) => {
+        const oldOrder = previousOrders.get(order.id)
+        return isStaffOwnedOrder(order, username) &&
+          (!oldOrder || JSON.stringify(oldOrder) !== JSON.stringify(order))
+      })
+      .map((order) => String(order.customerId || ''))
+      .filter(Boolean),
+  )
+
   return nextCustomers.every((customer) => {
     const oldCustomer = oldCustomers.get(customer.id)
-    if (!oldCustomer) return false
+    if (!oldCustomer) {
+      return changedOwnedOrderCustomerIds.has(String(customer.id)) &&
+        Object.keys(customer).every((field) =>
+          field === 'id' ||
+          staffCustomerMetricFields.has(field) ||
+          staffCustomerProfileFields.has(field),
+        )
+    }
+
     const fields = new Set([...Object.keys(oldCustomer), ...Object.keys(customer)])
+    let profileChanged = false
     for (const field of fields) {
       if (
-        !metrics.has(field) &&
-        JSON.stringify(oldCustomer[field]) !== JSON.stringify(customer[field])
+        JSON.stringify(oldCustomer[field]) === JSON.stringify(customer[field])
       ) {
-        return false
+        continue
       }
+      if (staffCustomerMetricFields.has(field)) continue
+      if (staffCustomerProfileFields.has(field)) {
+        profileChanged = true
+        continue
+      }
+      return false
     }
-    return true
+    return !profileChanged ||
+      changedOwnedOrderCustomerIds.has(String(customer.id))
   })
 }
 
-export function authorizeChanges(role, previous, next) {
+export function authorizeChanges(role, previous, next, context = {}) {
   if (role === 'admin') return
   if (changedFields(previous, next).includes('usersDatabase')) {
     const error = new Error('จัดการบัญชีผู้ใช้ได้ผ่านหน้า Settings เท่านั้น')
@@ -68,7 +125,7 @@ export function authorizeChanges(role, previous, next) {
   if (
     role === 'staff' &&
     changedFields(previous, next).includes('customers') &&
-    !staffCustomerChangesAreMetricsOnly(previous, next)
+    !staffCustomerChangesAreAuthorized(previous, next, String(context.username || ''))
   ) {
     const error = new Error('พนักงานไม่สามารถแก้ไขข้อมูลทะเบียนลูกค้าได้')
     error.status = 403

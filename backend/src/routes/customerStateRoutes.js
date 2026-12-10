@@ -97,7 +97,7 @@ router.put('/', async (request, response, next) => {
       request.user,
     )
     const previousForAuthorization = rows.length ? prepared.previous : previousData
-    authorizeChanges(request.user.role, previousForAuthorization, prepared.next)
+    authorizeChanges(request.user.role, previousForAuthorization, prepared.next, request.user)
     if (uploads.some((upload) =>
       !Array.isArray(prepared.next.orders) ||
       !prepared.next.orders.some((order) =>

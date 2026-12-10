@@ -35336,7 +35336,7 @@
       // ผูกออเดอร์เข้ากับลูกค้าในสมุดทะเบียนลูกค้าประจำ ทั้งช่องทาง 1.ทั่วไป(กล่อง) และ 2.ทั่วไป(กิโลส่ง)
       let linkedCustomerId = '';
       if (activeChannel === 'general') {
-        const shouldSaveGenCust = currentUser?.role !== 'staff' && Boolean(document.getElementById('gen-save-to-registry')?.checked);
+        const shouldSaveGenCust = Boolean(document.getElementById('gen-save-to-registry')?.checked);
         const selGenCustId = document.getElementById('gen-customer-select')?.value || '';
         let cust = customers.find(c => c.id === selGenCustId) || customers.find(c => (c.name || '').trim().toLowerCase() === customerName.toLowerCase());
         if (!cust && customerName && shouldSaveGenCust) {
@@ -35362,6 +35362,7 @@
         if (cust) {
           linkedCustomerId = cust.id;
           if (shouldSaveGenCust) {
+            if (customerName) cust.name = customerName;
             if (phone && phone !== '-') cust.phone = phone;
             if (address && address !== '-') cust.address = address;
             if (genProvince) cust.province = genProvince;
@@ -35381,7 +35382,7 @@
           }
         }
       } else if (activeChannel === 'general_kg') {
-        const shouldSaveKgCust = currentUser?.role !== 'staff' && Boolean(document.getElementById('kg-save-to-registry')?.checked);
+        const shouldSaveKgCust = Boolean(document.getElementById('kg-save-to-registry')?.checked);
         const selCustId = document.getElementById('kg-customer-select')?.value || '';
         let cust = customers.find(c => c.id === selCustId) || customers.find(c => (c.name || '').trim().toLowerCase() === customerName.toLowerCase());
         if (!cust && customerName && shouldSaveKgCust) {
@@ -35402,6 +35403,7 @@
         if (cust) {
           linkedCustomerId = cust.id;
           if (shouldSaveKgCust) {
+            if (customerName) cust.name = customerName;
             if (phone && phone !== '-') cust.phone = phone;
             if (address && address !== '-') cust.address = address;
             if (notes) cust.notes = notes;
