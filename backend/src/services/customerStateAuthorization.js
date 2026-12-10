@@ -1,4 +1,4 @@
-function changedFields(previous, next) {
+export function changedFields(previous, next) {
   const fields = new Set([...Object.keys(previous || {}), ...Object.keys(next || {})])
   return [...fields].filter(
     (field) => JSON.stringify(previous?.[field]) !== JSON.stringify(next?.[field]),

@@ -11,7 +11,10 @@ import {
   createCustomerAppStateView,
   prepareCustomerAppStateWrite,
 } from '../services/customerAppStateAccess.js'
-import { authorizeChanges } from '../services/customerStateAuthorization.js'
+import {
+  authorizeChanges,
+  changedFields,
+} from '../services/customerStateAuthorization.js'
 import {
   mergeCustomerAppStateProjection,
   projectCustomerAppState,
