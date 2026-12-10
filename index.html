@@ -90,6 +90,17 @@
       #mobile-tv-status-jump-bar {
         display: none !important;
       }
+      body.role-staff-only-mode #nav-group-monitor,
+      body.role-staff-only-mode #nav-group-orders,
+      body.role-staff-only-mode #mob-nav-group-monitor,
+      body.role-staff-only-mode #mob-nav-group-orders,
+      body.role-staff-only-mode #mob-nav-group-products,
+      body.role-staff-only-mode #mob-nav-group-finance,
+      body.role-staff-only-mode #mob-nav-group-system,
+      body.role-staff-only-mode .subnav-tab-btn:not(#btn-tab-stock),
+      body.role-staff-only-mode #subnav-right-tools {
+        display: none !important;
+      }
     }
 
     /* Shared Tablet & Mobile Foundation (< 1280px): Unlock 100vh scroll dead-zones across ALL 18 views */
@@ -360,6 +371,9 @@
       body.role-staff-mode #mobile-bottom-nav {
         grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
       }
+        body.role-staff-only-mode #mobile-bottom-nav {
+          grid-template-columns: minmax(0, 1fr) !important;
+        }
       body.role-staff-mode #mob-nav-group-products,
       body.role-staff-mode #mob-nav-group-finance,
       body.role-staff-mode #mob-nav-group-system {
@@ -30920,7 +30934,9 @@
       startClock();
       window.__appInitDone = true;
       if (typeof switchView === 'function') {
-        const startView = (!isCurrentUserAdmin() && !STAFF_ALLOWED_VIEWS.has(activeViewName)) ? 'tv' : (activeViewName || 'tv');
+        const startView = (!isCurrentUserAdmin() && !STAFF_ALLOWED_VIEWS.has(activeViewName))
+          ? (currentUser?.role === 'staff' ? 'stock' : 'tv')
+          : (activeViewName || 'tv');
         switchView(startView);
       }
 
@@ -30948,6 +30964,7 @@
       if (!currentUser) {
         if (loginOverlay) loginOverlay.classList.remove('hidden');
         document.body.classList.remove('role-staff-mode');
+        document.body.classList.remove('role-staff-only-mode');
         if (currentUserNameEl) currentUserNameEl.textContent = '-';
         if (currentUserRoleEl) currentUserRoleEl.textContent = 'role: -';
         renderAllResponsiblePersonChips();
@@ -30957,6 +30974,7 @@
         const isAdmin = currentUser.role === 'admin';
         if (loginOverlay) loginOverlay.classList.add('hidden');
         document.body.classList.toggle('role-staff-mode', !isAdmin);
+        document.body.classList.toggle('role-staff-only-mode', currentUser.role === 'staff');
 
         if (currentUserNameEl) currentUserNameEl.textContent = getAuthenticatedActorName();
         if (currentUserRoleEl) {
@@ -30998,7 +31016,7 @@
 
         if (window.__appInitDone && typeof switchView === 'function') {
           if (!isAdmin && !STAFF_ALLOWED_VIEWS.has(activeViewName)) {
-            switchView('tv');
+            switchView(currentUser.role === 'staff' ? 'stock' : 'tv');
           } else {
             switchView(activeViewName || 'tv');
           }
@@ -33765,8 +33783,8 @@
       system: 'customers'
     };
 
-    const STAFF_ALLOWED_GROUPS = new Set(['monitor', 'orders', 'warehouse']);
-    const STAFF_ALLOWED_VIEWS = new Set(['tv', 'packing', 'transfer', 'stock', 'receiving', 'outbound', 'audit']);
+    const STAFF_ALLOWED_GROUPS = new Set(['warehouse']);
+    const STAFF_ALLOWED_VIEWS = new Set(['stock']);
     const ORDER_TAKER_ALLOWED_GROUPS = new Set(['orders']);
     const ORDER_TAKER_ALLOWED_VIEWS = new Set(['pos_intake']);
 
