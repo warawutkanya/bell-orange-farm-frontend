@@ -134,6 +134,32 @@ test('allows staff to create an order owned by their account', () => {
   assert.equal(prepared.next.orders.find((order) => order.id === 'ORD-2').orderTaker, 'staff')
 })
 
+test('preserves product and price configuration when staff order intake refreshes the UI', () => {
+  const previous = createState()
+  previous.productCatalog = [{ id: 'PRODUCT-1', name: 'Box orange' }]
+  previous.pricingChannels = [{ id: 'general', items: [{ id: 'PRICE-1', sellPrice: 300 }] }]
+  previous.boxCategories = [{ id: 'BOX-CATEGORY-1', name: 'Standard' }]
+  const staffView = createCustomerAppStateView(previous, 'staff', dbUsers)
+  staffView.orders.push({
+    id: 'ORD-2',
+    channel: 'general',
+    orderTaker: 'staff',
+    status: 'pending',
+  })
+  staffView.productCatalog.push({ id: 'AUTO-SYNCED-PRODUCT' })
+  staffView.pricingChannels[0].items.push({ id: 'AUTO-SYNCED-PRICE' })
+  staffView.boxCategories.push({ id: 'AUTO-SYNCED-CATEGORY' })
+
+  const prepared = prepareCustomerAppStateWrite(previous, staffView, 'staff', dbUsers, {
+    username: 'staff',
+  })
+
+  assert.deepEqual(prepared.next.productCatalog, previous.productCatalog)
+  assert.deepEqual(prepared.next.pricingChannels, previous.pricingChannels)
+  assert.deepEqual(prepared.next.boxCategories, previous.boxCategories)
+  assert.equal(prepared.next.orders.find((order) => order.id === 'ORD-2').orderTaker, 'staff')
+})
+
 test('rejects staff orders created for another user or the POS channel', () => {
   const previous = createState()
   const staffView = createCustomerAppStateView(previous, 'staff', dbUsers)

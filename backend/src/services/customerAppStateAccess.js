@@ -4,6 +4,11 @@ const adminOnlyCollections = [
   'expectedHarvestBatches',
   'receivingSources',
 ]
+const staffReadOnlyCollections = [
+  'productCatalog',
+  'pricingChannels',
+  'boxCategories',
+]
 const operationalSettings = [
   'brandName',
   'autoAllocatePreOrders',
@@ -201,6 +206,16 @@ export function prepareCustomerAppStateWrite(previousData, nextData, role, users
         next[field] = clone(previous[field])
       } else {
         delete next[field]
+      }
+    }
+
+    if (role === 'staff') {
+      for (const collection of staffReadOnlyCollections) {
+        if (Object.hasOwn(previous, collection)) {
+          next[collection] = clone(previous[collection])
+        } else {
+          delete next[collection]
+        }
       }
     }
 
