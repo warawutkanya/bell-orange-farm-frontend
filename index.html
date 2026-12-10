@@ -34479,6 +34479,7 @@
       } else if (tabName === 'pricing') {
         renderPricingPage();
       } else if (tabName === 'archive') {
+        void loadFinanceDocumentMetadata();
         renderOrderArchiveView();
       } else if (tabName === 'claims') {
         if (typeof renderClaimsView === 'function') renderClaimsView();
@@ -49238,6 +49239,12 @@
         const isJustAdded = window._lastCreatedOrUpdatedOrderId && window._lastCreatedOrUpdatedOrderId === o.id;
         const isDoneStatus = (o.status === 'ready' || o.status === 'shipped' || o.status === 'completed');
         const canAdminDelete = isLiveOrder && currentUser && currentUser.role === 'admin';
+        const hasSavedSlip = typeof hasFinanceDocument === 'function' &&
+          hasFinanceDocument('ar_order', o.id, 'payment_slip');
+        const canManageSlip = isLiveOrder && currentUser?.role === 'admin';
+        const slipAction = hasSavedSlip || (isLiveOrder && o.hasPaymentSlip) || canManageSlip
+          ? financeDocumentActionButton('ar_order', o.id, 'payment_slip', 'สลิป', 'viewApArPaymentSlip')
+          : '';
 
         const tr = document.createElement('tr');
         tr.className = isJustAdded
@@ -49285,6 +49292,7 @@
                     : `<button type="button" onclick="openOrderClaimModal('${o.id}')" title="ต้องอัปเดตสถานะเป็น 'จัดส่งแล้ว' ก่อนแจ้งเคลม" class="px-2 py-1 rounded-lg bg-slate-900 text-slate-500 border border-slate-800 text-[10px] font-semibold opacity-75 cursor-not-allowed"><i class="fas fa-lock text-[9px]"></i> รอส่งก่อนเคลม</button>`)
                 : `<button type="button" onclick="switchView('claims')" class="px-2 py-1 rounded-lg bg-rose-950 text-rose-300 border border-rose-500/40 text-[10px] font-bold">🛠️ บิลซ่อม</button>`
               }
+              ${slipAction}
               <button type="button" onclick="openInvoiceModal('${o.id}')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-cyan-600 text-cyan-200 hover:text-white text-[11px] font-bold transition-all shadow-sm">
                 <i class="fas fa-file-invoice"></i> ใบส่งของ
               </button>
@@ -54107,6 +54115,7 @@
           ]),
         );
         if (activeViewName === 'apar') renderApArView();
+        else if (activeViewName === 'archive') renderOrderArchiveView();
       } catch (error) {
         showToast(error instanceof Error ? error.message : 'โหลดรายการเอกสารบัญชีไม่สำเร็จ', 'warn');
       }
@@ -54265,7 +54274,8 @@
         );
         if (input) input.value = '';
         renderFinanceDocumentManager();
-        renderApArView();
+        if (activeViewName === 'archive') renderOrderArchiveView();
+        else renderApArView();
         showToast('บันทึกเอกสารลงฐานข้อมูลแล้ว');
       } catch (error) {
         showToast(error instanceof Error ? error.message : 'บันทึกเอกสารไม่สำเร็จ', 'warn');
