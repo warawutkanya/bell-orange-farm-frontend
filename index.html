@@ -34951,6 +34951,25 @@
       if (typeof updateOrderModalLiveSummary === 'function') updateOrderModalLiveSummary();
     }
 
+    function findCustomerForOrder(customerId, name, phone) {
+      const selectedCustomer = customers.find(customer => customer.id === customerId);
+      if (selectedCustomer) return selectedCustomer;
+
+      const normalizedPhone = String(phone || '').replace(/\D/g, '');
+      if (normalizedPhone.length >= 9) {
+        const phoneMatches = customers.filter(customer =>
+          String(customer.phone || '').replace(/\D/g, '') === normalizedPhone
+        );
+        if (phoneMatches.length === 1) return phoneMatches[0];
+      }
+
+      const normalizedName = String(name || '').trim().toLowerCase();
+      if (!normalizedName) return null;
+      return customers.find(customer =>
+        String(customer.name || '').trim().toLowerCase() === normalizedName
+      ) || null;
+    }
+
     function saveOrder() {
       if (orderPaymentSlipProcessing) {
         showOrderModalValidationFailure('กรุณารอให้เตรียมรูปสลิปเสร็จก่อนบันทึก');
@@ -35338,7 +35357,7 @@
       if (activeChannel === 'general') {
         const shouldSaveGenCust = Boolean(document.getElementById('gen-save-to-registry')?.checked);
         const selGenCustId = document.getElementById('gen-customer-select')?.value || '';
-        let cust = customers.find(c => c.id === selGenCustId) || customers.find(c => (c.name || '').trim().toLowerCase() === customerName.toLowerCase());
+        let cust = findCustomerForOrder(selGenCustId, customerName, phone);
         if (!cust && customerName && shouldSaveGenCust) {
           cust = {
             id: generateNextCustomerId(),
@@ -35363,14 +35382,14 @@
           linkedCustomerId = cust.id;
           if (shouldSaveGenCust) {
             if (customerName) cust.name = customerName;
-            if (phone && phone !== '-') cust.phone = phone;
-            if (address && address !== '-') cust.address = address;
-            if (genProvince) cust.province = genProvince;
-            if (genDistrict) cust.district = genDistrict;
-            if (genSubdistrict) cust.subdistrict = genSubdistrict;
-            if (genZipcode) cust.zipcode = genZipcode;
-            if (genAddrDetail) cust.addrDetail = genAddrDetail;
-            if (notes) cust.notes = notes;
+            cust.phone = phone || '-';
+            cust.address = address || '-';
+            cust.province = genProvince;
+            cust.district = genDistrict;
+            cust.subdistrict = genSubdistrict;
+            cust.zipcode = genZipcode;
+            cust.addrDetail = genAddrDetail;
+            cust.notes = notes || '-';
             const prevCat = getCustomerCategory(cust);
             if (prevCat === 'general_kg') cust.category = 'both';
             else if (!cust.category) cust.category = 'general';
@@ -35384,7 +35403,7 @@
       } else if (activeChannel === 'general_kg') {
         const shouldSaveKgCust = Boolean(document.getElementById('kg-save-to-registry')?.checked);
         const selCustId = document.getElementById('kg-customer-select')?.value || '';
-        let cust = customers.find(c => c.id === selCustId) || customers.find(c => (c.name || '').trim().toLowerCase() === customerName.toLowerCase());
+        let cust = findCustomerForOrder(selCustId, customerName, phone);
         if (!cust && customerName && shouldSaveKgCust) {
           cust = {
             id: generateNextCustomerId(),
@@ -35404,9 +35423,9 @@
           linkedCustomerId = cust.id;
           if (shouldSaveKgCust) {
             if (customerName) cust.name = customerName;
-            if (phone && phone !== '-') cust.phone = phone;
-            if (address && address !== '-') cust.address = address;
-            if (notes) cust.notes = notes;
+            cust.phone = phone || '-';
+            cust.address = address || '-';
+            cust.notes = notes || '-';
             const prevCat = getCustomerCategory(cust);
             if (prevCat === 'general') cust.category = 'both';
             else if (!cust.category) cust.category = 'general_kg';
