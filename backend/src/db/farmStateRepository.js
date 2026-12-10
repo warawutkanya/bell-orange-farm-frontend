@@ -461,7 +461,7 @@ export async function syncFarmStateTables(connection, state) {
         reference_id, operator_user_id, operator_name, quantity,
         quantity_before, quantity_after, reason, reversed_movement_id,
         reversal_reason, reversed_at, occurred_at, movement_date
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (${new Array(21).fill('?').join(', ')})`,
       [
         recordId(movement, 'BM'),
         String(movement.basketId || movement.itemId || ''),

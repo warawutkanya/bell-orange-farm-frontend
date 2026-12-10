@@ -32,3 +32,56 @@ test('projects the saved state into transactional ERP tables', async () => {
   assert.ok(statements.some(({ query }) => query.startsWith('INSERT INTO stock_lots')))
   assert.ok(statements.some(({ query }) => query.startsWith('INSERT INTO system_settings')))
 })
+
+test('persists orchard basket movements and their audit entry with matching SQL values', async () => {
+  const statements = []
+  const connection = {
+    async execute(query, values = []) {
+      statements.push({ query, values })
+      return [{ affectedRows: 1 }]
+    },
+  }
+  const state = createInitialData()
+  const movement = {
+    id: 'BM-20261210-1001',
+    basketId: 'basket_green',
+    basketName: 'ตะกร้าเขียว',
+    type: 'in',
+    category: 'receive_orchard',
+    lotNo: 'LOT-20261210-01',
+    referenceId: 'LOT-20261210-01',
+    operatorUserId: 'admin',
+    operatorName: 'Admin',
+    quantity: 5,
+    quantityBefore: 0,
+    quantityAfter: 5,
+    reason: 'รับตะกร้ามาพร้อมส้ม',
+    timestamp: '2026-12-10T08:00:00.000Z',
+    occurredAt: '2026-12-10T08:00:00.000Z',
+    date: '2026-12-10',
+  }
+  state.basketMovements = [movement]
+  state.auditLogs = [{
+    id: movement.id,
+    type: 'basket_movement',
+    timestamp: movement.timestamp,
+    reason: movement.reason,
+    auditorName: movement.operatorName,
+  }]
+
+  await syncFarmStateTables(connection, state)
+
+  const movementInsert = statements.find(({ query }) =>
+    query.startsWith('INSERT INTO basket_movements'),
+  )
+  const auditInsert = statements.find(({ query }) =>
+    query.startsWith('INSERT IGNORE INTO audit_logs'),
+  )
+  assert.ok(movementInsert)
+  assert.equal((movementInsert.query.match(/\?/g) || []).length, movementInsert.values.length)
+  assert.equal(movementInsert.values.length, 21)
+  assert.equal(movementInsert.values[0], movement.id)
+  assert.ok(auditInsert)
+  assert.equal(auditInsert.values[0], movement.id)
+  assert.equal(auditInsert.values[12], JSON.stringify(state.auditLogs[0]))
+})

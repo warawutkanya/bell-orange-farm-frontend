@@ -151,6 +151,40 @@ test('projects basket movements with lot, reference, operator and reversal metad
   assert.equal(state.basketMovements[0].category, 'receive_orchard')
 })
 
+test('does not treat basket intake history as orange FIFO stock', () => {
+  const state = projectCustomerAppState({
+    customers: [],
+    productCatalog: [],
+    orangeKgStock: [],
+    boxStock: [],
+    basketStock: [{ id: 'basket-green', name: 'Green basket', count: 5 }],
+    stockLots: [
+      {
+        id: 'LOT-BASKET',
+        lotNo: 'LOT-BSK-1',
+        cat: 'basket',
+        receivedDate: '2026-12-10',
+        items: [{ itemId: 'basket-green', qty: 5 }],
+      },
+      {
+        id: 'LOT-ORANGE',
+        lotNo: 'LOT-ORG-1',
+        cat: 'kg',
+        receivedDate: '2026-12-10',
+        items: [{ itemId: 'kg_5', qty: 10 }],
+      },
+    ],
+    orders: [],
+    basketMovements: [],
+    auditLogs: [],
+  })
+
+  assert.deepEqual(state.stockLots.map((lot) => lot.id), ['LOT-ORANGE'])
+  assert.equal(state.receivingRecords.length, 1)
+  assert.equal(state.receivingRecords[0].receivedKg, 10)
+  assert.equal(state.basketInventory[0].quantity, 5)
+})
+
 test('projects UI orange-transfer history into the normalized transfer ledger', () => {
   const state = projectCustomerAppState({
     customers: [],

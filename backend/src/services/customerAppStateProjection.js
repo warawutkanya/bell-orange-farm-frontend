@@ -386,7 +386,9 @@ export function projectCustomerAppState(data, users = []) {
   const catalog = list(data.productCatalog)
   const customers = list(data.customers).map(mapCustomer)
   const products = catalog.map((product) => mapProduct(product, boxRows))
-  const stockLots = list(data.stockLots).map(mapLot)
+  const stockLots = list(data.stockLots)
+    .filter((lot) => !['basket', 'box'].includes(String(lot.cat || '').toLowerCase()))
+    .map(mapLot)
   const orders = list(data.orders).map((order) => mapOrder(order, catalog, boxRows, stockLots))
   for (const lot of stockLots) {
     if (lot.closedManual) {
