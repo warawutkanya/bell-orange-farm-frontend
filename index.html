@@ -514,6 +514,10 @@
       }
     }
     @media print {
+      @page {
+        size: A4 portrait;
+        margin: 8mm;
+      }
       body * {
         visibility: hidden;
       }
@@ -529,6 +533,160 @@
         background: white !important;
         color: black !important;
         padding: 0 !important;
+        box-sizing: border-box !important;
+      }
+      #print-receipt-sheet .print-label-card {
+        width: 100% !important;
+        max-width: none !important;
+        padding: 0 !important;
+        border: 0 !important;
+        border-radius: 0 !important;
+        background: white !important;
+        color: #0f172a !important;
+        font-size: 9pt !important;
+        line-height: 1.2 !important;
+        box-sizing: border-box !important;
+        break-inside: avoid-page;
+        page-break-inside: avoid;
+      }
+      #print-receipt-sheet .print-label-header {
+        gap: 2mm !important;
+        padding-bottom: 2mm !important;
+        margin-bottom: 2mm !important;
+        border-bottom-width: 1px !important;
+      }
+      #print-receipt-sheet .print-label-logo {
+        font-size: 15pt !important;
+      }
+      #print-receipt-sheet .print-label-brand-name {
+        font-size: 9pt !important;
+        line-height: 1.1 !important;
+      }
+      #print-receipt-sheet .print-label-brand-contact,
+      #print-receipt-sheet .print-label-order-date {
+        font-size: 7pt !important;
+        line-height: 1.15 !important;
+      }
+      #print-receipt-sheet .print-label-order-no {
+        font-size: 8pt !important;
+        padding: 1mm 1.5mm !important;
+      }
+      #print-receipt-sheet .print-label-shipping {
+        margin-bottom: 2mm !important;
+        padding: 1mm 1.5mm !important;
+        font-size: 7.5pt !important;
+      }
+      #print-receipt-sheet .print-label-receiver {
+        margin-bottom: 2mm !important;
+        line-height: 1.2 !important;
+      }
+      #print-receipt-sheet .print-label-receiver-heading {
+        font-size: 7pt !important;
+      }
+      #print-receipt-sheet .print-label-receiver-name {
+        font-size: 10pt !important;
+        line-height: 1.15 !important;
+      }
+      #print-receipt-sheet .print-label-receiver-phone,
+      #print-receipt-sheet .print-label-receiver-address {
+        font-size: 8pt !important;
+        line-height: 1.2 !important;
+      }
+      #print-receipt-sheet .print-label-items {
+        padding: 2mm !important;
+        margin-bottom: 2mm !important;
+        border-radius: 2mm !important;
+        background: white !important;
+      }
+      #print-receipt-sheet .print-label-items-heading {
+        font-size: 7.5pt !important;
+      }
+      #print-receipt-sheet .print-label-items-table {
+        width: 100% !important;
+        margin-top: 1mm !important;
+        table-layout: fixed !important;
+        border-collapse: collapse !important;
+        font-size: 7pt !important;
+      }
+      #print-receipt-sheet .print-label-items-table th,
+      #print-receipt-sheet .print-label-items-table td {
+        padding: 1mm 0.8mm !important;
+        line-height: 1.15 !important;
+        overflow-wrap: anywhere;
+      }
+      #print-receipt-sheet .print-label-items-table th:nth-child(1),
+      #print-receipt-sheet .print-label-items-table td:nth-child(1) {
+        width: 7% !important;
+      }
+      #print-receipt-sheet .print-label-items-table th:nth-child(2),
+      #print-receipt-sheet .print-label-items-table td:nth-child(2) {
+        width: 43% !important;
+      }
+      #print-receipt-sheet .print-label-items-table th:nth-child(3),
+      #print-receipt-sheet .print-label-items-table td:nth-child(3) {
+        width: 16% !important;
+      }
+      #print-receipt-sheet .print-label-items-table th:nth-child(4),
+      #print-receipt-sheet .print-label-items-table td:nth-child(4) {
+        width: 15% !important;
+      }
+      #print-receipt-sheet .print-label-items-table th:nth-child(5),
+      #print-receipt-sheet .print-label-items-table td:nth-child(5) {
+        width: 19% !important;
+      }
+      #print-receipt-sheet .print-label-items-table tr {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+      #print-receipt-sheet .print-label-basket-note,
+      #print-receipt-sheet .print-label-notes {
+        font-size: 7pt !important;
+        line-height: 1.15 !important;
+        margin-top: 1mm !important;
+      }
+      #print-receipt-sheet .print-label-warning {
+        padding: 1.5mm !important;
+        border-width: 1px !important;
+        border-radius: 2mm !important;
+      }
+      #print-receipt-sheet .print-label-warning-title {
+        font-size: 8pt !important;
+        line-height: 1.15 !important;
+      }
+      #print-receipt-sheet .print-label-warning-description {
+        font-size: 7pt !important;
+        line-height: 1.15 !important;
+      }
+      #print-receipt-sheet .print-label-dense {
+        font-size: 8pt !important;
+      }
+      #print-receipt-sheet .print-label-dense .print-label-header {
+        padding-bottom: 1mm !important;
+        margin-bottom: 1mm !important;
+      }
+      #print-receipt-sheet .print-label-dense .print-label-items {
+        padding: 1mm !important;
+        margin-bottom: 1mm !important;
+      }
+      #print-receipt-sheet .print-label-dense .print-label-items-table {
+        font-size: 6.5pt !important;
+      }
+      #print-receipt-sheet .print-label-dense .print-label-items-table th,
+      #print-receipt-sheet .print-label-dense .print-label-items-table td {
+        padding: 0.6mm !important;
+      }
+      #print-receipt-sheet .print-label-extra-dense {
+        font-size: 7pt !important;
+      }
+      #print-receipt-sheet .print-label-extra-dense .print-label-receiver {
+        margin-bottom: 1mm !important;
+      }
+      #print-receipt-sheet .print-label-extra-dense .print-label-items-table {
+        font-size: 6pt !important;
+      }
+      #print-receipt-sheet .print-label-extra-dense .print-label-items-table th,
+      #print-receipt-sheet .print-label-extra-dense .print-label-items-table td {
+        padding: 0.4mm !important;
       }
       #print-receipt-sheet .print-label-page {
         break-after: page;
@@ -7273,37 +7431,37 @@
         <i class="fas fa-times"></i>
       </button>
 
-      <div id="printable-card" class="border-2 border-dashed border-slate-400 p-4 rounded-xl bg-amber-50/40 font-sans">
-        <div class="flex items-center justify-between border-b-2 border-slate-800 pb-3 mb-3">
+      <div id="printable-card" class="print-label-card p-4 font-sans">
+        <div class="print-label-header flex items-center justify-between border-b-2 border-slate-800 pb-3 mb-3">
           <div class="flex items-center gap-2">
-            <span class="text-2xl">🍊</span>
+            <span class="print-label-logo text-2xl">🍊</span>
             <div>
-              <div id="label-brand-display" class="font-extrabold text-sm text-orange-950">ไร่ส้มปิยพร • ส้มสดคัดเกรด</div>
-              <div class="text-[10px] text-slate-600">อ.ฝาง จ.เชียงใหม่ • โทร 089-999-8888</div>
+              <div id="label-brand-display" class="print-label-brand-name font-extrabold text-sm text-orange-950">ไร่ส้มปิยพร • ส้มสดคัดเกรด</div>
+              <div class="print-label-brand-contact text-[10px] text-slate-600">อ.ฝาง จ.เชียงใหม่ • โทร 089-999-8888</div>
             </div>
           </div>
           <div class="text-right">
-            <div id="label-order-id" class="text-xs font-mono font-bold bg-slate-900 text-white px-2 py-0.5 rounded">#OR-000</div>
-            <div id="label-order-date" class="text-[10px] text-slate-600 mt-0.5">กำหนดส่ง: -</div>
+            <div id="label-order-id" class="print-label-order-no text-xs font-mono font-bold bg-slate-900 text-white px-2 py-0.5 rounded">#OR-000</div>
+            <div id="label-order-date" class="print-label-order-date text-[10px] text-slate-600 mt-0.5">กำหนดส่ง: -</div>
           </div>
         </div>
 
         <div class="mb-2">
-          <span id="label-shipping-method" class="inline-block px-2 py-0.5 rounded text-[11px] font-bold bg-sky-100 text-sky-900 border border-sky-300">
+          <span id="label-shipping-method" class="print-label-shipping inline-block px-2 py-0.5 rounded text-[11px] font-bold bg-sky-100 text-sky-900 border border-sky-300">
             วิธีจัดส่ง: -
           </span>
         </div>
 
-        <div class="mb-3">
-          <div class="text-[10px] font-bold text-slate-500 uppercase">ผู้รับพัสดุ (Receiver):</div>
-          <div id="label-receiver-name" class="font-bold text-base text-slate-900">-</div>
-          <div id="label-receiver-phone" class="text-xs font-semibold text-slate-700">-</div>
-          <div id="label-receiver-address" class="text-xs text-slate-800 mt-1 leading-relaxed">-</div>
+        <div class="print-label-receiver mb-3">
+          <div class="print-label-receiver-heading text-[10px] font-bold text-slate-500 uppercase">ผู้รับพัสดุ (Receiver):</div>
+          <div id="label-receiver-name" class="print-label-receiver-name font-bold text-base text-slate-900">-</div>
+          <div id="label-receiver-phone" class="print-label-receiver-phone text-xs font-semibold text-slate-700">-</div>
+          <div id="label-receiver-address" class="print-label-receiver-address text-xs text-slate-800 mt-1 leading-relaxed">-</div>
         </div>
 
-        <div class="bg-orange-100/70 border border-orange-300 rounded-lg p-2.5 mb-3">
-          <div class="text-[10px] font-bold text-orange-900 uppercase">รายการส้มที่จัดส่ง:</div>
-          <table class="w-full mt-1 text-[10px] text-left border border-orange-300">
+        <div class="print-label-items bg-orange-100/70 border border-orange-300 rounded-lg p-2.5 mb-3">
+          <div class="print-label-items-heading text-[10px] font-bold text-orange-900 uppercase">รายการส้มที่จัดส่ง:</div>
+          <table class="print-label-items-table w-full mt-1 text-[10px] text-left border border-orange-300">
             <thead class="bg-orange-200/80 text-orange-950 border-b border-orange-300">
               <tr>
                 <th class="py-1 px-1 text-center w-8">ลำดับ</th>
@@ -7315,15 +7473,15 @@
             </thead>
             <tbody id="label-items-table-body" class="divide-y divide-orange-200"></tbody>
           </table>
-          <div id="label-basket-note" class="text-[11px] text-purple-900 mt-1 font-bold"></div>
-          <div id="label-notes" class="text-[10px] text-orange-800 mt-0.5 italic"></div>
+          <div id="label-basket-note" class="print-label-basket-note text-[11px] text-purple-900 mt-1 font-bold"></div>
+          <div id="label-notes" class="print-label-notes text-[10px] text-orange-800 mt-0.5 italic"></div>
         </div>
 
-        <div class="border-2 border-red-500 bg-red-50 p-2 rounded-lg text-center">
-          <div class="text-xs font-black text-red-600 flex items-center justify-center gap-1">
+        <div class="print-label-warning border-2 border-red-500 bg-red-50 p-2 rounded-lg text-center">
+          <div class="print-label-warning-title text-xs font-black text-red-600 flex items-center justify-center gap-1">
             <i class="fas fa-triangle-exclamation"></i> ผลไม้สด ระวังช้ำ ห้ามโยน!
           </div>
-          <div class="text-[10px] text-red-700">ได้รับส้มแล้วกรุณาเปิดผึ่งลมในที่ร่ม</div>
+          <div class="print-label-warning-description text-[10px] text-red-700">ได้รับส้มแล้วกรุณาเปิดผึ่งลมในที่ร่ม</div>
         </div>
       </div>
 
@@ -36652,6 +36810,9 @@
       const itemsBody = card.querySelector('#label-items-table-body');
       itemsBody.innerHTML = '';
       const orderItems = Array.isArray(order.items) ? order.items : [];
+      card.classList.toggle('print-label-dense', orderItems.length > 6);
+      card.classList.toggle('print-label-extra-dense', orderItems.length > 12);
+      card.dataset.itemCount = String(orderItems.length);
       if (orderItems.length === 0) {
         const row = document.createElement('tr');
         row.innerHTML = '<td colspan="5" class="py-2 px-1 text-center font-bold text-orange-950">ส้มสดไร่ปิยพร</td>';
