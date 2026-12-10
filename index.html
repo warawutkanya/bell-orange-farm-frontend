@@ -530,6 +530,14 @@
         color: black !important;
         padding: 0 !important;
       }
+      #print-receipt-sheet .print-label-page {
+        break-after: page;
+        page-break-after: always;
+      }
+      #print-receipt-sheet .print-label-page:last-child {
+        break-after: auto;
+        page-break-after: auto;
+      }
     }
     .no-scrollbar::-webkit-scrollbar {
       display: none;
@@ -36631,20 +36639,19 @@
       window.print();
     }
 
-    function openPrintLabelModal(orderId) {
-      const o = orders.find(x => x.id === orderId);
-      if (!o) return;
+    function populatePrintLabelCard(order, card) {
+      if (!order || !card) return;
 
-      document.getElementById('label-order-id').textContent = `#${o.id} (คิว #${o.queueNo})`;
-      document.getElementById('label-order-date').textContent = `กำหนดส่ง: ${formatThaiDate(o.deliveryDate)}`;
-      document.getElementById('label-shipping-method').textContent = `วิธีจัดส่ง: ${o.shippingMethod || '-'}`;
-      document.getElementById('label-receiver-name').textContent = o.customerName;
-      document.getElementById('label-receiver-phone').textContent = o.phone && o.phone !== '-' ? `โทร: ${o.phone}` : '';
-      document.getElementById('label-receiver-address').textContent = o.address || '-';
+      card.querySelector('#label-order-id').textContent = `#${order.id} (คิว #${order.queueNo})`;
+      card.querySelector('#label-order-date').textContent = `กำหนดส่ง: ${formatThaiDate(order.deliveryDate)}`;
+      card.querySelector('#label-shipping-method').textContent = `วิธีจัดส่ง: ${order.shippingMethod || '-'}`;
+      card.querySelector('#label-receiver-name').textContent = order.customerName || '-';
+      card.querySelector('#label-receiver-phone').textContent = order.phone && order.phone !== '-' ? `โทร: ${order.phone}` : '';
+      card.querySelector('#label-receiver-address').textContent = order.address || '-';
 
-      const itemsBody = document.getElementById('label-items-table-body');
+      const itemsBody = card.querySelector('#label-items-table-body');
       itemsBody.innerHTML = '';
-      const orderItems = Array.isArray(o.items) ? o.items : [];
+      const orderItems = Array.isArray(order.items) ? order.items : [];
       if (orderItems.length === 0) {
         const row = document.createElement('tr');
         row.innerHTML = '<td colspan="5" class="py-2 px-1 text-center font-bold text-orange-950">ส้มสดไร่ปิยพร</td>';
@@ -36654,7 +36661,7 @@
           const quantity = Number(item.qty) || 0;
           const rawUnitPrice = item.unitPrice !== undefined
             ? Number(item.unitPrice)
-            : Number(getDefaultUnitPrice(item.label, o.channel));
+            : Number(getDefaultUnitPrice(item.label, order.channel));
           const unitPrice = Number.isFinite(rawUnitPrice) ? rawUnitPrice : 0;
           const row = document.createElement('tr');
           const cells = [
@@ -36677,15 +36684,23 @@
         });
       }
 
-      const basketNote = document.getElementById('label-basket-note');
-      if (o.basketCount && o.basketCount > 0) {
-        basketNote.textContent = `🧺 ตะกร้าสวนนำส่ง: ${o.basketCount} ใบ ${o.basketTypeName ? '(' + o.basketTypeName + ')' : ''} (ตรวจนับรับคืน)`;
+      const basketNote = card.querySelector('#label-basket-note');
+      if (order.basketCount && order.basketCount > 0) {
+        basketNote.textContent = `🧺 ตะกร้าสวนนำส่ง: ${order.basketCount} ใบ ${order.basketTypeName ? '(' + order.basketTypeName + ')' : ''} (ตรวจนับรับคืน)`;
         basketNote.classList.remove('hidden');
       } else {
         basketNote.classList.add('hidden');
       }
 
-      document.getElementById('label-notes').textContent = o.notes ? `* หมายเหตุ: ${o.notes}` : '';
+      card.querySelector('#label-notes').textContent = order.notes ? `* หมายเหตุ: ${order.notes}` : '';
+    }
+
+    function openPrintLabelModal(orderId) {
+      const order = orders.find(x => x.id === orderId);
+      const card = document.getElementById('printable-card');
+      if (!order || !card) return;
+
+      populatePrintLabelCard(order, card);
       document.getElementById('modal-label').classList.remove('hidden');
     }
 
@@ -36730,38 +36745,16 @@
       }
 
       const sheet = document.getElementById('print-receipt-sheet');
+      const template = document.getElementById('printable-card');
+      if (!sheet || !template) return;
       sheet.innerHTML = '';
 
-      filtered.forEach(o => {
-        const itemsStr = (o.items || []).map(i => i.unit ? `${i.label} (${i.qty} ${i.unit})` : `${i.label} x${i.qty}`).join(', ');
-        const card = document.createElement('div');
-        card.className = 'border-2 border-dashed border-black p-4 mb-6 rounded-lg text-black bg-white page-break-after';
-        card.innerHTML = `
-          <div style="display:flex; justify-content:space-between; border-bottom:2px solid black; padding-bottom:6px; margin-bottom:8px;">
-            <div>
-              <strong style="font-size:16px;">🍊 ${systemSettings.brandName} • ส้มสดคัดเกรด</strong>
-              <div style="font-size:11px;">อ.ฝาง จ.เชียงใหม่ • โทร 089-999-8888</div>
-            </div>
-            <div style="text-align:right; font-family:monospace;">
-              <div style="font-weight:900; font-size:15px; background:#fef3c7; border:1.5px solid #111827; padding:2px 6px; border-radius:4px; display:inline-block;">เลขที่ออเดอร์: ${typeof getOrderDisplayNo === 'function' ? getOrderDisplayNo(o) : (o.orderNo || o.id)}</div>
-              <div style="font-size:11px; font-weight:bold; margin-top:2px;">คิว #${o.queueNo} (#${o.id}) • ส่ง: ${formatThaiDate(o.deliveryDate)}</div>
-            </div>
-          </div>
-          <div style="margin-bottom:8px;">
-            <div style="font-size:10px; font-weight:bold;">ผู้รับ:</div>
-            <div style="font-size:15px; font-weight:bold;">${o.customerName} ${o.phone && o.phone !== '-' ? `(โทร: ${o.phone})` : ''}</div>
-            <div style="font-size:12px;">${o.address || '-'}</div>
-          </div>
-          <div style="background:#f3f4f6; padding:8px; border:1px solid #ccc; border-radius:4px; margin-bottom:6px;">
-            <div style="font-size:10px; font-weight:bold;">รายการส้ม:</div>
-            <div style="font-size:13px; font-weight:bold;">${itemsStr}</div>
-            ${o.basketCount > 0 ? `<div style="font-size:12px; font-weight:bold; color:#6b21a8; margin-top:2px;">🧺 ตะกร้าสวนนำส่ง: ${o.basketCount} ใบ ${o.basketTypeName ? '(' + o.basketTypeName + ')' : ''} (ตรวจนับรับคืน)</div>` : ''}
-            ${o.notes ? `<div style="font-size:11px; font-style:italic;">หมายเหตุ: ${o.notes}</div>` : ''}
-          </div>
-          <div style="border:1px solid red; background:#fef2f2; padding:4px; text-align:center; color:#b91c1c; font-weight:bold; font-size:11px;">
-            ⚠️ ผลไม้สด ระวังช้ำ ห้ามโยน! ได้รับแล้วเปิดผึ่งลมในที่ร่ม
-          </div>
-        `;
+      filtered.forEach(order => {
+        const card = template.cloneNode(true);
+        populatePrintLabelCard(order, card);
+        card.removeAttribute('id');
+        card.querySelectorAll('[id]').forEach(element => element.removeAttribute('id'));
+        card.classList.add('print-label-page');
         sheet.appendChild(card);
       });
 
