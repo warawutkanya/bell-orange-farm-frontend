@@ -23,6 +23,10 @@ import {
   persistOrderPaymentSlips,
   prepareOrderPaymentSlipUploads,
 } from '../services/orderPaymentSlip.js'
+import {
+  mapDatabaseCreditOrders,
+  mergeDatabasePayables,
+} from '../services/customerAppPayables.js'
 
 const router = Router()
 
@@ -38,25 +42,81 @@ router.get('/', async (request, response, next) => {
       `SELECT revision, state_json, updated_by, updated_at
        FROM customer_app_state WHERE state_id = 'main'`,
     )
+    const row = rows[0]
+    let data = row
+      ? typeof row.state_json === 'string'
+        ? JSON.parse(row.state_json)
+        : row.state_json
+      : null
+    let databaseCreditOrders = []
+    let payableRows = []
+    if (request.user.role === 'admin') {
+      const [financeRows] = await pool.execute(
+        `SELECT state_json FROM farm_state WHERE state_id = 'main'`,
+      )
+      const financeState = financeRows.length > 0
+        ? typeof financeRows[0].state_json === 'string'
+          ? JSON.parse(financeRows[0].state_json)
+          : financeRows[0].state_json
+        : {}
+      const [databasePayableRows] = await pool.execute(
+        `SELECT payable_id, payable_type, supplier, description, amount,
+                payable_date, due_date, paid, paid_at
+         FROM payables ORDER BY payable_date, payable_id`,
+      )
+      const payablesById = new Map(
+        (Array.isArray(financeState?.payables) ? financeState.payables : [])
+          .filter((payable) => payable && (payable.id || payable.payable_id))
+          .map((payable) => [String(payable.id || payable.payable_id), payable]),
+      )
+      databasePayableRows.forEach((payable) => {
+        payablesById.set(String(payable.payable_id), payable)
+      })
+      payableRows = [...payablesById.values()]
+      const [databaseOrderRows] = await pool.execute(
+        `SELECT order_id AS id, customer_id AS customerId, customer_name AS customer,
+                customer_phone AS customerPhone, customer_address AS customerAddress,
+                channel, order_date AS date, delivery_date AS deliveryDate,
+                total_amount AS totalAmount, subtotal, discount, delivery_fee AS deliveryFee,
+                payment_method AS paymentMethod, payment_status AS paymentStatus,
+                due_date AS dueDate, status, items,
+                payment_slip_available AS hasPaymentSlip
+         FROM orders
+         WHERE payment_method = 'credit' OR payment_status = 'credit'`,
+      )
+      databaseCreditOrders = mapDatabaseCreditOrders([
+        ...(Array.isArray(financeState?.orders) ? financeState.orders : []),
+        ...databaseOrderRows,
+      ]).filter((order) =>
+        !Array.isArray(data?.orders) ||
+        !data.orders.some((storedOrder) => String(storedOrder?.id || '') === order.id)
+      )
+    }
     if (rows.length === 0) {
+      const data = payableRows.length > 0
+        ? mergeDatabasePayables({}, payableRows)
+        : null
+      const users = data ? await readActiveUsers(pool) : []
       return response.status(200).json({
         revision: 1,
-        data: null,
+        data: data
+          ? createCustomerAppStateView(data, request.user.role, users, request.user)
+          : null,
+        databaseCreditOrders,
+        snapshotExists: false,
         updatedBy: null,
         updatedAt: null,
       })
     }
-    const row = rows[0]
-    let data
-    if (typeof row.state_json === 'string') {
-      data = JSON.parse(row.state_json)
-    } else {
-      data = row.state_json
-    }
     const users = await readActiveUsers(pool)
+    if (request.user.role === 'admin') {
+      data = mergeDatabasePayables(data, payableRows)
+    }
     return response.status(200).json({
       revision: Number(row.revision),
       data: createCustomerAppStateView(data, request.user.role, users, request.user),
+      databaseCreditOrders,
+      snapshotExists: true,
       updatedBy: row.updated_by,
       updatedAt: row.updated_at,
     })

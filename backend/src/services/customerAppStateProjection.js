@@ -352,16 +352,20 @@ function mapCustomer(customer) {
 }
 
 function mapPayable(payable) {
+  const amount = number(payable.amount ?? payable.totalAmount)
+  const paidAmount = number(payable.paidAmount)
+  const paymentHistory = Array.isArray(payable.payments) ? payable.payments : []
+  const lastPayment = paymentHistory[paymentHistory.length - 1]
   return {
     id: String(payable.id),
     type: String(payable.type || 'general'),
-    supplier: String(payable.supplier || ''),
+    supplier: String(payable.supplier || payable.creditorName || ''),
     description: String(payable.description || ''),
-    amount: number(payable.amount),
-    date: dateValue(payable.date, payable.payableDate),
-    dueDate: dateValue(payable.dueDate, payable.date),
-    paid: Boolean(payable.paid),
-    paidAt: payable.paidAt || null,
+    amount,
+    date: dateValue(payable.date, payable.payableDate, payable.createdDate),
+    dueDate: dateValue(payable.dueDate, payable.date, payable.createdDate),
+    paid: Boolean(payable.paid || payable.status === 'paid' || (amount > 0 && paidAmount >= amount)),
+    paidAt: payable.paidAt || payable.lastPaidDate || lastPayment?.paidDate || null,
   }
 }
 

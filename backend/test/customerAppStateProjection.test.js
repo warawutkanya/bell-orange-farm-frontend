@@ -118,6 +118,41 @@ test('projects customer UI mock values into ERP customer, product, inventory, an
   assert.equal(state.users[0].role, 'admin')
 })
 
+test('projects manual AP payment records into database payables with the correct amounts and settlement state', () => {
+  const state = projectCustomerAppState({
+    customers: [],
+    productCatalog: [],
+    orangeKgStock: [],
+    boxStock: [],
+    basketStock: [],
+    stockLots: [],
+    orders: [],
+    apManualRecords: [{
+      id: 'AP-RENT',
+      creditorName: 'Warehouse owner',
+      description: 'December rent',
+      createdDate: '2026-12-01',
+      dueDate: '2026-12-15',
+      totalAmount: 10000,
+      paidAmount: 10000,
+      status: 'paid',
+      payments: [{ amount: 10000, paidDate: '2026-12-10' }],
+    }],
+  })
+
+  assert.deepEqual(state.payables[0], {
+    id: 'AP-RENT',
+    type: 'general',
+    supplier: 'Warehouse owner',
+    description: 'December rent',
+    amount: 10000,
+    date: '2026-12-01',
+    dueDate: '2026-12-15',
+    paid: true,
+    paidAt: '2026-12-10',
+  })
+})
+
 test('projects basket movements with lot, reference, operator and reversal metadata', () => {
   const state = projectCustomerAppState({
     customers: [],

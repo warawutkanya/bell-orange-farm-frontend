@@ -7512,6 +7512,60 @@
     </div>
   </div>
 
+  <div id="modal-finance-document-manager" class="fixed inset-0 z-[75] hidden items-center justify-center bg-black/85 p-3 sm:p-6">
+    <div class="w-full max-w-xl rounded-2xl border border-slate-700 bg-slate-950 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 px-4 py-3">
+        <div>
+          <h3 class="text-sm font-bold text-white">เอกสารเจ้าหนี้ / ลูกหนี้</h3>
+          <p id="finance-document-record-label" class="mt-0.5 text-[11px] text-slate-400"></p>
+        </div>
+        <button type="button" onclick="closeFinanceDocumentManager()" class="px-2 text-lg text-slate-400 hover:text-white" aria-label="ปิด">×</button>
+      </div>
+      <div class="space-y-3 p-4">
+        <div id="finance-document-invoice-row" class="space-y-2 rounded-xl border border-slate-800 bg-slate-900/70 p-3">
+          <div class="flex items-center justify-between gap-2">
+            <label for="finance-document-invoice-input" class="text-xs font-bold text-sky-300">ใบแจ้งหนี้ต้นฉบับ (PDF / รูป)</label>
+            <button type="button" id="finance-document-invoice-view" onclick="viewFinanceDocumentForActiveRecord('invoice')" class="hidden rounded-lg bg-sky-700/40 px-2.5 py-1 text-[10px] font-bold text-sky-200 hover:bg-sky-600">ดูใบแจ้งหนี้</button>
+          </div>
+          <div id="finance-document-invoice-system-note" class="hidden text-[11px] text-slate-300">
+            ใบแจ้งหนี้ลูกหนี้สร้างจากบิลออเดอร์
+            <button type="button" onclick="openInvoiceForActiveFinanceRecord()" class="ml-1 font-bold text-sky-300 underline">เปิดใบแจ้งหนี้</button>
+          </div>
+          <div id="finance-document-invoice-upload" class="flex flex-wrap items-center gap-2">
+            <input id="finance-document-invoice-input" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" class="min-w-0 flex-1 text-[10px] text-slate-300">
+            <button type="button" onclick="uploadFinanceDocument('invoice')" class="rounded-lg bg-sky-700 px-3 py-1.5 text-[10px] font-bold text-white hover:bg-sky-600">บันทึกใบแจ้งหนี้</button>
+          </div>
+          <p id="finance-document-invoice-status" class="text-[10px] text-slate-500">ยังไม่มีไฟล์แนบ</p>
+        </div>
+        <div class="space-y-2 rounded-xl border border-slate-800 bg-slate-900/70 p-3">
+          <div class="flex items-center justify-between gap-2">
+            <label for="finance-document-slip-input" class="text-xs font-bold text-emerald-300">สลิป / หลักฐานการชำระ (รูป)</label>
+            <button type="button" id="finance-document-slip-view" onclick="viewFinanceDocumentForActiveRecord('payment_slip')" class="hidden rounded-lg bg-emerald-700/40 px-2.5 py-1 text-[10px] font-bold text-emerald-200 hover:bg-emerald-600">ดูสลิป</button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="finance-document-slip-input" type="file" accept="image/jpeg,image/png,image/webp" class="min-w-0 flex-1 text-[10px] text-slate-300">
+            <button type="button" onclick="uploadFinanceDocument('payment_slip')" class="rounded-lg bg-emerald-700 px-3 py-1.5 text-[10px] font-bold text-white hover:bg-emerald-600">บันทึกสลิป</button>
+          </div>
+          <p id="finance-document-slip-status" class="text-[10px] text-slate-500">ยังไม่มีไฟล์แนบ</p>
+        </div>
+        <p class="text-[10px] text-slate-500">ไฟล์จะบันทึกในฐานข้อมูล จำกัดขนาด 2 MB ต่อไฟล์</p>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-finance-document-viewer" class="fixed inset-0 z-[80] hidden items-center justify-center bg-black/90 p-3 sm:p-6">
+    <div class="flex h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-700 bg-slate-950 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 px-4 py-3">
+        <h3 id="finance-document-viewer-title" class="text-sm font-bold text-white">เอกสาร</h3>
+        <button type="button" onclick="closeFinanceDocumentViewer()" class="px-2 text-lg text-slate-400 hover:text-white" aria-label="ปิด">×</button>
+      </div>
+      <div class="flex min-h-0 flex-1 items-center justify-center overflow-auto bg-black p-2">
+        <img id="finance-document-viewer-image" alt="เอกสารทางการเงิน" class="hidden max-h-full max-w-full object-contain">
+        <iframe id="finance-document-viewer-frame" title="เอกสารทางการเงิน PDF" class="hidden h-full w-full border-0 bg-white"></iframe>
+      </div>
+    </div>
+  </div>
+
   <!-- ================= MODAL: DELIVERY SLIP & RECEIPT (NO DEPOSIT CHARGE) ================= -->
   <div id="modal-invoice" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-3 sm:p-4 overflow-y-auto py-6">
     <div class="bg-white text-slate-900 rounded-2xl w-full max-w-2xl p-6 shadow-2xl relative my-auto max-h-[92vh] overflow-y-auto">
@@ -9213,6 +9267,15 @@
       }
     }
 
+    function mergeDatabaseCreditOrders(databaseOrders) {
+      if (!Array.isArray(databaseOrders) || !Array.isArray(orders)) return;
+      const currentIds = new Set(orders.map((order) => String(order?.id || '')));
+      const missingOrders = databaseOrders.filter((order) =>
+        order && order.id && !currentIds.has(String(order.id)),
+      );
+      if (missingOrders.length > 0) orders = [...orders, ...missingOrders];
+    }
+
     async function loadCustomerAppStateFromBackend(showLoadedToast = false) {
       try {
         const response = await customerApiFetch('/api/customer-state', { cache: 'no-store' });
@@ -9221,7 +9284,28 @@
           : null;
         if (!response.ok) throw new Error(payload?.error || 'โหลดข้อมูล TiDB ไม่สำเร็จ');
         customerApiRevision = Number(payload.revision || 1);
-        if (applyCustomerAppState(payload.data)) {
+        let appState = payload.data;
+        if (
+          payload.snapshotExists === false &&
+          Array.isArray(appState?.apManualRecords) &&
+          Array.isArray(apManualRecords)
+        ) {
+          const recordsById = new Map(
+            apManualRecords.map((record) => [String(record?.id || ''), record]),
+          );
+          appState = {
+            ...appState,
+            apManualRecords: [
+              ...recordsById.values(),
+              ...appState.apManualRecords.filter((record) =>
+                !recordsById.has(String(record?.id || '')),
+              ),
+            ],
+          };
+        }
+        const applied = applyCustomerAppState(appState);
+        mergeDatabaseCreditOrders(payload.databaseCreditOrders);
+        if (applied) {
           customerApiLoaded = true;
           if (showLoadedToast) showToast('โหลดข้อมูลล่าสุดจาก TiDB สำเร็จ', 'success');
           return true;
@@ -34399,6 +34483,7 @@
       } else if (tabName === 'claims') {
         if (typeof renderClaimsView === 'function') renderClaimsView();
       } else if (tabName === 'apar') {
+        void loadFinanceDocumentMetadata();
         if (typeof renderApArView === 'function') renderApArView();
       } else if (tabName === 'preorder') {
         if (typeof renderPreOrderCenterView === 'function') renderPreOrderCenterView();
@@ -53980,6 +54065,9 @@
     // ================= ACCOUNTS PAYABLE (AP) & ACCOUNTS RECEIVABLE (AR) ENGINE + 8 GUARDRAILS =================
     const STORAGE_AP_MANUAL_KEY = 'piyaporn_ap_manual_v1';
     let apManualRecords = [];
+    let financeDocumentsByKey = new Map();
+    let activeFinanceDocumentRecord = null;
+    let activeFinanceDocumentUrl = '';
     let currentApArSubTab = 'ar';
     let activeApArSettleContext = null; // { mode: 'ar' | 'ap_lot' | 'ap_manual', id: string }
     let activeApArRescheduleContext = null; // { mode: 'ar' | 'ap_lot' | 'ap_manual', id: string }
@@ -53991,6 +54079,288 @@
         if (Array.isArray(_parsedApManualInit)) apManualRecords = _parsedApManualInit;
       }
     } catch (e) {}
+
+    function financeDocumentKey(recordType, recordId, documentType) {
+      return [recordType, recordId, documentType].join('\u0000');
+    }
+
+    function hasFinanceDocument(recordType, recordId, documentType) {
+      return financeDocumentsByKey.has(financeDocumentKey(recordType, recordId, documentType));
+    }
+
+    function encodeFinanceDocumentArgument(value) {
+      return encodeURIComponent(String(value || '')).replace(/'/g, '%27');
+    }
+
+    async function loadFinanceDocumentMetadata() {
+      if (!currentUser || currentUser.role !== 'admin') return;
+      try {
+        const response = await customerApiFetch('/api/finance-documents', { cache: 'no-store' });
+        const payload = response.headers.get('content-type')?.includes('application/json')
+          ? await response.json()
+          : null;
+        if (!response.ok) throw new Error(payload?.error || 'โหลดรายการเอกสารบัญชีไม่สำเร็จ');
+        financeDocumentsByKey = new Map(
+          (Array.isArray(payload?.documents) ? payload.documents : []).map((document) => [
+            financeDocumentKey(document.record_type, document.record_id, document.document_type),
+            document,
+          ]),
+        );
+        if (activeViewName === 'apar') renderApArView();
+      } catch (error) {
+        showToast(error instanceof Error ? error.message : 'โหลดรายการเอกสารบัญชีไม่สำเร็จ', 'warn');
+      }
+    }
+
+    function openFinanceDocumentManager(recordType, encodedRecordId) {
+      const recordId = decodeURIComponent(String(encodedRecordId || ''));
+      activeFinanceDocumentRecord = { recordType, recordId };
+      const invoiceRow = document.getElementById('finance-document-invoice-row');
+      const invoiceUpload = document.getElementById('finance-document-invoice-upload');
+      const invoiceNote = document.getElementById('finance-document-invoice-system-note');
+      const isArOrder = recordType === 'ar_order';
+      if (invoiceUpload) invoiceUpload.classList.toggle('hidden', isArOrder);
+      if (invoiceNote) invoiceNote.classList.toggle('hidden', !isArOrder);
+      if (invoiceRow) invoiceRow.classList.remove('hidden');
+
+      const order = isArOrder ? (orders || []).find((entry) => String(entry.id) === recordId) : null;
+      const record = recordType === 'ap_lot'
+        ? (stockLots || []).find((entry) => String(entry.id) === recordId)
+        : (apManualRecords || []).find((entry) => String(entry.id) === recordId);
+      const label = order
+        ? `${order.customerName || 'ลูกหนี้'} • ${order.orderNo || order.id}`
+        : recordType === 'ap_lot'
+          ? `${record?.sourceName || 'เจ้าหนี้'} • ${record?.lotNo || recordId}`
+          : `${record?.creditorName || 'เจ้าหนี้'} • ${recordId}`;
+      const labelEl = document.getElementById('finance-document-record-label');
+      if (labelEl) labelEl.textContent = label;
+      const invoiceInput = document.getElementById('finance-document-invoice-input');
+      const slipInput = document.getElementById('finance-document-slip-input');
+      if (invoiceInput) invoiceInput.value = '';
+      if (slipInput) slipInput.value = '';
+      renderFinanceDocumentManager();
+      const modal = document.getElementById('modal-finance-document-manager');
+      if (modal) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+    }
+
+    function renderFinanceDocumentManager() {
+      if (!activeFinanceDocumentRecord) return;
+      const { recordType, recordId } = activeFinanceDocumentRecord;
+      const invoice = financeDocumentsByKey.get(financeDocumentKey(recordType, recordId, 'invoice'));
+      const slip = financeDocumentsByKey.get(financeDocumentKey(recordType, recordId, 'payment_slip'));
+      const order = recordType === 'ar_order'
+        ? (orders || []).find((entry) => String(entry.id) === recordId)
+        : null;
+      const invoiceView = document.getElementById('finance-document-invoice-view');
+      const invoiceStatus = document.getElementById('finance-document-invoice-status');
+      const slipView = document.getElementById('finance-document-slip-view');
+      const slipStatus = document.getElementById('finance-document-slip-status');
+      if (invoiceView) invoiceView.classList.toggle('hidden', !invoice);
+      if (invoiceStatus) {
+        invoiceStatus.textContent = invoice
+          ? `ไฟล์: ${invoice.file_name}`
+          : (recordType === 'ar_order' ? 'ใบแจ้งหนี้สร้างจากข้อมูลบิล' : 'ยังไม่มีไฟล์แนบ');
+      }
+      if (slipView) slipView.classList.toggle('hidden', !slip && !order?.hasPaymentSlip);
+      if (slipStatus) {
+        slipStatus.textContent = slip
+          ? `ไฟล์: ${slip.file_name}`
+          : (order?.hasPaymentSlip ? 'มีสลิปที่แนบไว้กับออเดอร์แล้ว' : 'ยังไม่มีไฟล์แนบ');
+      }
+    }
+
+    function closeFinanceDocumentManager() {
+      const modal = document.getElementById('modal-finance-document-manager');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+      activeFinanceDocumentRecord = null;
+    }
+
+    function openInvoiceForActiveFinanceRecord() {
+      if (!activeFinanceDocumentRecord || activeFinanceDocumentRecord.recordType !== 'ar_order') return;
+      const orderId = activeFinanceDocumentRecord.recordId;
+      closeFinanceDocumentManager();
+      openInvoiceModal(orderId);
+    }
+
+    function viewFinanceDocumentForActiveRecord(documentType) {
+      if (!activeFinanceDocumentRecord) return;
+      const { recordType, recordId } = activeFinanceDocumentRecord;
+      if (
+        documentType === 'payment_slip' &&
+        recordType === 'ar_order' &&
+        !hasFinanceDocument(recordType, recordId, documentType)
+      ) {
+        void viewOrderPaymentSlip(recordId);
+        return;
+      }
+      void displayFinanceDocument(recordType, recordId, documentType);
+    }
+
+    async function uploadFinanceDocument(documentType) {
+      if (!activeFinanceDocumentRecord) return;
+      const inputId = documentType === 'invoice'
+        ? 'finance-document-invoice-input'
+        : 'finance-document-slip-input';
+      const input = document.getElementById(inputId);
+      const file = input?.files?.[0];
+      if (!file) {
+        showToast('เลือกไฟล์เอกสารก่อนบันทึก', 'warn');
+        return;
+      }
+      if (file.size > 2_000_000) {
+        showToast('ไฟล์เอกสารต้องมีขนาดไม่เกิน 2 MB', 'warn');
+        return;
+      }
+      const allowedTypes = documentType === 'invoice'
+        ? ['application/pdf', 'image/jpeg', 'image/png', 'image/webp']
+        : ['image/jpeg', 'image/png', 'image/webp'];
+      if (!allowedTypes.includes(file.type)) {
+        showToast(documentType === 'invoice'
+          ? 'ใบแจ้งหนี้รองรับ PDF, JPEG, PNG หรือ WebP'
+          : 'สลิปรองรับ JPEG, PNG หรือ WebP', 'warn');
+        return;
+      }
+
+      try {
+        const dataUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ''));
+          reader.onerror = () => reject(new Error('อ่านไฟล์เอกสารไม่สำเร็จ'));
+          reader.readAsDataURL(file);
+        });
+        const { recordType, recordId } = activeFinanceDocumentRecord;
+        const response = await customerApiFetch(
+          `/api/finance-documents/${encodeURIComponent(recordType)}/${encodeURIComponent(recordId)}/${encodeURIComponent(documentType)}`,
+          {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              fileName: file.name,
+              mimeType: file.type,
+              dataBase64: dataUrl.split(',')[1] || '',
+            }),
+          },
+          30000,
+        );
+        const payload = response.headers.get('content-type')?.includes('application/json')
+          ? await response.json()
+          : null;
+        if (!response.ok) throw new Error(payload?.error || 'บันทึกเอกสารไม่สำเร็จ');
+        financeDocumentsByKey.set(
+          financeDocumentKey(recordType, recordId, documentType),
+          {
+            ...payload,
+            record_type: recordType,
+            record_id: recordId,
+            document_type: documentType,
+            file_name: payload.fileName,
+            mime_type: payload.mimeType,
+          },
+        );
+        if (input) input.value = '';
+        renderFinanceDocumentManager();
+        renderApArView();
+        showToast('บันทึกเอกสารลงฐานข้อมูลแล้ว');
+      } catch (error) {
+        showToast(error instanceof Error ? error.message : 'บันทึกเอกสารไม่สำเร็จ', 'warn');
+      }
+    }
+
+    async function displayFinanceDocument(recordType, recordId, documentType) {
+      try {
+        const response = await customerApiFetch(
+          `/api/finance-documents/${encodeURIComponent(recordType)}/${encodeURIComponent(recordId)}/${encodeURIComponent(documentType)}`,
+          { cache: 'no-store' },
+        );
+        if (!response.ok) {
+          const payload = response.headers.get('content-type')?.includes('application/json')
+            ? await response.json()
+            : null;
+          throw new Error(payload?.error || 'เปิดเอกสารไม่สำเร็จ');
+        }
+        const blob = await response.blob();
+        if (activeFinanceDocumentUrl) URL.revokeObjectURL(activeFinanceDocumentUrl);
+        activeFinanceDocumentUrl = URL.createObjectURL(blob);
+        const image = document.getElementById('finance-document-viewer-image');
+        const frame = document.getElementById('finance-document-viewer-frame');
+        const isPdf = response.headers.get('Content-Type')?.toLowerCase().includes('application/pdf');
+        if (image) {
+          image.classList.toggle('hidden', isPdf);
+          if (!isPdf) image.src = activeFinanceDocumentUrl;
+          else image.removeAttribute('src');
+        }
+        if (frame) {
+          frame.classList.toggle('hidden', !isPdf);
+          if (isPdf) frame.src = activeFinanceDocumentUrl;
+          else frame.removeAttribute('src');
+        }
+        const title = document.getElementById('finance-document-viewer-title');
+        const docLabel = documentType === 'invoice' ? 'ใบแจ้งหนี้' : 'สลิปการชำระ';
+        const contextName = recordType === 'ap_lot'
+          ? (stockLots || []).find((entry) => String(entry.id) === String(recordId))?.lotNo
+          : recordType === 'ap_manual'
+            ? (apManualRecords || []).find((entry) => String(entry.id) === String(recordId))?.creditorName
+            : (orders || []).find((entry) => String(entry.id) === String(recordId))?.customerName;
+        if (title) title.textContent = `${docLabel}${contextName ? ` • ${contextName}` : ''}`;
+        const modal = document.getElementById('modal-finance-document-viewer');
+        if (modal) {
+          modal.classList.remove('hidden');
+          modal.classList.add('flex');
+        }
+      } catch (error) {
+        showToast(error instanceof Error ? error.message : 'เปิดเอกสารไม่สำเร็จ', 'warn');
+      }
+    }
+
+    function closeFinanceDocumentViewer() {
+      const modal = document.getElementById('modal-finance-document-viewer');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+      document.getElementById('finance-document-viewer-image')?.removeAttribute('src');
+      document.getElementById('finance-document-viewer-frame')?.removeAttribute('src');
+      if (activeFinanceDocumentUrl) {
+        URL.revokeObjectURL(activeFinanceDocumentUrl);
+        activeFinanceDocumentUrl = '';
+      }
+    }
+
+    async function viewApArPaymentSlip(encodedRecordId, recordType) {
+      const recordId = decodeURIComponent(String(encodedRecordId || ''));
+      if (hasFinanceDocument(recordType, recordId, 'payment_slip')) {
+        await displayFinanceDocument(recordType, recordId, 'payment_slip');
+        return;
+      }
+      if (recordType === 'ar_order') {
+        await viewOrderPaymentSlip(recordId);
+      }
+    }
+
+    function financeDocumentActionButton(recordType, recordId, documentType, label, viewFunction) {
+      const encodedId = encodeFinanceDocumentArgument(recordId);
+      const hasDocument = hasFinanceDocument(recordType, recordId, documentType);
+      const canViewLegacyArSlip = recordType === 'ar_order' &&
+        documentType === 'payment_slip' &&
+        (orders || []).some((order) => String(order.id) === String(recordId) && order.hasPaymentSlip);
+      const viewAction = viewFunction
+        ? `${viewFunction}('${encodedId}', '${recordType}')`
+        : `viewFinanceDocument('${recordType}', '${encodedId}', '${documentType}')`;
+      const action = hasDocument || canViewLegacyArSlip
+        ? viewAction
+        : `openFinanceDocumentManager('${recordType}', '${encodedId}')`;
+      return `<button type="button" onclick="${action}" class="rounded-lg ${hasDocument || canViewLegacyArSlip ? 'bg-slate-800 text-cyan-200 hover:bg-cyan-700' : 'bg-slate-800 text-amber-200 hover:bg-amber-700'} px-2 py-1 text-[10px] font-bold">${hasDocument || canViewLegacyArSlip ? 'ดู' : 'แนบ'} ${label}</button>`;
+    }
+
+    async function viewFinanceDocument(recordType, encodedRecordId, documentType) {
+      await displayFinanceDocument(recordType, decodeURIComponent(String(encodedRecordId || '')), documentType);
+    }
 
     function getApArAlertDays() {
       const v = systemSettings && systemSettings.apArAlertDays !== undefined
@@ -55679,6 +56049,9 @@
                     <button type="button" onclick="openInvoiceModal('${o.id}')" title="ดู/พิมพ์ใบแจ้งหนี้" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-sky-600 text-sky-300 hover:text-white text-[11px] font-bold">
                       <i class="fas fa-file-invoice"></i> ใบแจ้งหนี้
                     </button>
+                    <button type="button" onclick="openFinanceDocumentManager('ar_order', '${encodeFinanceDocumentArgument(o.id)}')" title="แนบสลิปชำระเงิน" class="rounded-lg bg-slate-800 px-2 py-1.5 text-[10px] font-bold text-emerald-200 hover:bg-emerald-700">
+                      <i class="fas fa-paperclip"></i> เอกสาร
+                    </button>
                     <button type="button" onclick="openArSettleModal('${o.id}')" class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold text-xs shadow-lg flex items-center gap-1.5">
                       <i class="fas fa-check-circle"></i> ชำระแล้ว
                     </button>
@@ -55774,6 +56147,9 @@
                 </td>
                 <td class="py-2.5 px-3 text-right whitespace-nowrap">
                   <div class="inline-flex items-center gap-1.5 justify-end flex-wrap">
+                    <button type="button" onclick="openFinanceDocumentManager('${x.mode}', '${encodeFinanceDocumentArgument(x.id)}')" title="แนบใบแจ้งหนี้และหลักฐานชำระ" class="rounded-lg bg-slate-800 px-2 py-1.5 text-[10px] font-bold text-cyan-200 hover:bg-cyan-700">
+                      <i class="fas fa-paperclip"></i> เอกสาร
+                    </button>
                     <button type="button" onclick="openApSettleModal('${x.mode}', '${x.id}')" class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-rose-600 to-orange-600 hover:from-rose-500 hover:to-orange-500 text-white font-extrabold text-xs shadow flex items-center gap-1.5">
                       <i class="fas fa-money-bill-transfer"></i> โอนเงินคืน
                     </button>
@@ -55807,7 +56183,9 @@
               paidTime: o.paidAtTime || '',
               method: o.paymentMethod || 'รับชำระแล้ว',
               note: o.paymentNote || '',
-              amount: net
+              amount: net,
+              documentRecordType: 'ar_order',
+              order: o
             });
           });
         }
@@ -55823,7 +56201,8 @@
               paidTime: '',
               method: p.method,
               note: p.note,
-              amount: p.amount
+              amount: p.amount,
+              documentRecordType: p.mode
             });
           });
         }
@@ -55865,6 +56244,16 @@
                 ? `<button type="button" onclick="revertArOrderPayment('${h.id}')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-amber-600 text-amber-300 hover:text-white text-[11px] font-bold"><i class="fas fa-rotate-left"></i> ย้อนเป็นค้างชำระ</button>`
                 : `<button type="button" onclick="revertApPaymentRecord('${h.kind}', '${h.id}')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-rose-700 text-rose-300 hover:text-white text-[11px] font-bold"><i class="fas fa-rotate-left"></i> ย้อนสถานะโอน</button>`)
               : '';
+            const invoiceAction = isAr
+              ? `<button type="button" onclick="openInvoiceModal('${h.id}')" class="rounded-lg bg-sky-800/70 px-2 py-1 text-[10px] font-bold text-sky-200 hover:bg-sky-700"><i class="fas fa-file-invoice"></i> ใบแจ้งหนี้</button>`
+              : financeDocumentActionButton(h.documentRecordType, h.id, 'invoice', 'ใบแจ้งหนี้');
+            const slipAction = financeDocumentActionButton(
+              h.documentRecordType,
+              h.id,
+              'payment_slip',
+              'สลิป',
+              'viewApArPaymentSlip',
+            );
 
             return `
               <tr class="hover:bg-slate-800/40 transition-colors">
@@ -55887,6 +56276,8 @@
                 <td class="py-2.5 px-3 text-right whitespace-nowrap">
                   <div class="inline-flex items-center gap-2 justify-end">
                     ${isAr ? '<span class="px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold">📊 รวมในยอดขายแล้ว</span>' : '<span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 text-[10px]">เคลียร์ทุนแล้ว</span>'}
+                    ${invoiceAction}
+                    ${slipAction}
                     ${revertBtn}
                   </div>
                 </td>
@@ -60602,6 +60993,8 @@
           ['modal-add-pricing-channel', 'closeAddPricingChannelModal'],
           ['modal-addon-receiving-source', 'closeAddonReceivingSourceModal'],
           ['modal-customer-history', 'closeCustomerHistoryModal'],
+          ['modal-finance-document-viewer', 'closeFinanceDocumentViewer'],
+          ['modal-finance-document-manager', 'closeFinanceDocumentManager'],
           ['modal-edit-lot', 'closeEditLotModal'],
           ['modal-realtime-hub', 'closeRealtimeSyncModal'],
           ['modal-print-audit', 'closePrintAuditModal'],

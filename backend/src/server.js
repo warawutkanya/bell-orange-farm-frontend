@@ -11,6 +11,7 @@ import usersRoutes from './routes/usersRoutes.js'
 import stateModuleRoutes from './routes/stateModuleRoutes.js'
 import stateRoutes from './routes/stateRoutes.js'
 import customerStateRoutes from './routes/customerStateRoutes.js'
+import financeDocumentsRoutes from './routes/financeDocumentsRoutes.js'
 import pool from './config/database.js'
 import orangeEvents from './events/orangeEvents.js'
 
@@ -157,6 +158,7 @@ app.use('/api/customers', requireAuth(pool), customersRoutes)
 app.use('/api/users', requireAuth(pool), usersRoutes)
 app.use('/api/state', requireAuth(pool), stateRoutes)
 app.use('/api/customer-state', requireAuth(pool), customerStateRoutes)
+app.use('/api/finance-documents', requireAuth(pool), financeDocumentsRoutes)
 app.use('/api', requireAuth(pool), stateModuleRoutes)
 
 app.use((req, res) => {
