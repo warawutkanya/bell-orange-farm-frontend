@@ -2725,7 +2725,7 @@
               </div>
               <div class="flex items-center gap-1.5 flex-wrap w-full sm:w-auto">
                 <select id="page-transfer-basket-type" class="flex-1 min-w-0 max-w-full bg-slate-900 border border-purple-500/60 rounded-lg px-2 py-1 text-xs text-purple-200 font-semibold focus:outline-none"></select>
-                <input type="number" id="page-transfer-basket-count" value="1" min="0" class="w-16 text-center bg-slate-900 border border-purple-500 rounded-lg py-1 font-mono font-bold text-white text-xs shrink-0">
+                <input type="number" id="page-transfer-basket-count" value="1" min="0" max="0" step="1" oninput="clampTransferQuantityInput(this)" class="w-16 text-center bg-slate-900 border border-purple-500 rounded-lg py-1 font-mono font-bold text-white text-xs shrink-0">
                 <span class="text-white font-bold text-xs shrink-0">ใบ</span>
               </div>
             </div>
@@ -7401,7 +7401,7 @@
           </div>
           <div class="flex items-center gap-2">
             <select id="transfer-basket-type" class="bg-slate-900 border border-purple-500/60 rounded-lg px-2 py-1 text-xs text-purple-200 font-semibold focus:outline-none"></select>
-            <input type="number" id="transfer-basket-count" value="1" min="0" class="w-16 text-center bg-slate-900 border border-purple-500 rounded-lg py-1 text-sm text-purple-300 font-bold">
+            <input type="number" id="transfer-basket-count" value="1" min="0" max="0" step="1" oninput="clampTransferQuantityInput(this)" class="w-16 text-center bg-slate-900 border border-purple-500 rounded-lg py-1 text-sm text-purple-300 font-bold">
             <span class="text-white font-bold">ใบ</span>
           </div>
         </div>
@@ -36205,7 +36205,18 @@
 
     function onTransferSourceChange(orderId) {
       const order = orders.find(o => o.id === orderId);
-      if (!order) return;
+      if (!order) {
+        const fromBranchInput = document.getElementById('transfer-from-branch');
+        if (fromBranchInput) fromBranchInput.value = '';
+        renderModalTransferGradesForOrder(null);
+        const basketInput = document.getElementById('transfer-basket-count');
+        if (basketInput) {
+          basketInput.value = '0';
+          basketInput.max = '0';
+          basketInput.dataset.sourceOrderId = '';
+        }
+        return;
+      }
 
       let fromName = order.customerName || '';
       let fromBranch = order.branch;
@@ -36231,7 +36242,11 @@
       const basketInput = document.getElementById('transfer-basket-count');
       if (basketInput) {
         const remModalBsk = Math.max(0, (parseInt(order.basketCount, 10) || 0) - (parseInt(order.basketReturnedCount, 10) || 0));
-        basketInput.value = remModalBsk > 0 ? Math.min(remModalBsk, 2) : 0;
+        const sameSource = basketInput.dataset.sourceOrderId === String(order.id);
+        basketInput.max = String(remModalBsk);
+        basketInput.dataset.sourceOrderId = String(order.id);
+        if (!sameSource) basketInput.value = remModalBsk > 0 ? Math.min(remModalBsk, 2) : 0;
+        clampTransferQuantityInput(basketInput);
       }
     }
 
@@ -36349,6 +36364,7 @@
         operatorName,
         notes
       });
+      if (!result) return;
 
       closeTransferBranchModal();
       showToast(`✅ โยกส้มไปให้ ${result.destCustomerName} สำเร็จ! ออกคิว #${result.newOrderObj.queueNo} และซิงค์ข้อมูลครบทุกหน้าแล้ว`);
@@ -45710,6 +45726,12 @@
       if (!order) {
         if (fromLbl) fromLbl.textContent = '-';
         if (availTxt) availTxt.textContent = 'ไม่มีรายการ';
+        const bskCountIn = document.getElementById('page-transfer-basket-count');
+        if (bskCountIn) {
+          bskCountIn.value = '0';
+          bskCountIn.max = '0';
+          bskCountIn.dataset.sourceOrderId = '';
+        }
         return;
       }
 
@@ -45742,9 +45764,22 @@
 
       const bskCountIn = document.getElementById('page-transfer-basket-count');
       const remOrderBsk = Math.max(0, (parseInt(order.basketCount, 10) || 0) - (parseInt(order.basketReturnedCount, 10) || 0));
-      if (bskCountIn) bskCountIn.value = remOrderBsk > 0 ? Math.min(remOrderBsk, 2) : 0;
+      if (bskCountIn) {
+        const sameSource = bskCountIn.dataset.sourceOrderId === String(order.id);
+        bskCountIn.max = String(remOrderBsk);
+        bskCountIn.dataset.sourceOrderId = String(order.id);
+        if (!sameSource) bskCountIn.value = remOrderBsk > 0 ? Math.min(remOrderBsk, 2) : 0;
+        clampTransferQuantityInput(bskCountIn);
+      }
       const bskTypeSel = document.getElementById('page-transfer-basket-type');
       if (bskTypeSel && order.basketTypeName) bskTypeSel.value = order.basketTypeName;
+
+      const gradeGrid = document.getElementById('page-transfer-all-grades-grid');
+      if (gradeGrid?.dataset.sourceOrderId === String(order.id)) {
+        refreshPageTransferGradeAvailability(order);
+      } else {
+        renderPageTransferGradesForOrder(order);
+      }
 
       if (reRenderTable) {
         renderTransferPageView(orderId);
@@ -45783,14 +45818,51 @@
       };
     }
 
+    function clampTransferQuantityInput(input) {
+      if (!input || input.value === '') return;
+      const value = Number(input.value);
+      const min = Number(input.min) || 0;
+      const max = Number(input.max);
+      if (!Number.isFinite(value) || value < min) {
+        input.value = String(min);
+      } else if (Number.isFinite(max) && value > max) {
+        input.value = String(max);
+      }
+    }
+
+    function refreshPageTransferGradeAvailability(sourceOrder) {
+      (orangeKgStock || []).forEach((grade) => {
+        const available = Number((findOrderKgItemMatchingGrade(sourceOrder, grade)?.qty || 0).toFixed(2));
+        const input = document.getElementById(`page-transfer-grade-kg-${grade.id}`);
+        const availableLabel = document.getElementById(`page-transfer-grade-available-${grade.id}`);
+        if (input) {
+          input.max = String(available);
+          clampTransferQuantityInput(input);
+        }
+        if (availableLabel) {
+          availableLabel.textContent = `มี ${available} กก.`;
+          availableLabel.className = `font-mono ${available > 0 ? 'text-emerald-400 font-bold' : 'text-slate-500'} shrink-0`;
+        }
+      });
+    }
+
     function renderDynamicTransferGradeGrids() {
       const selPageOrdId = document.getElementById('page-transfer-source-order')?.value;
       const pageOrd = selPageOrdId ? (orders || []).find(o => o.id === selPageOrdId) : null;
-      renderPageTransferGradesForOrder(pageOrd, true);
+      const pageGrid = document.getElementById('page-transfer-all-grades-grid');
+      const pageSourceId = String(pageOrd?.id || '');
+      if (pageGrid && pageGrid.dataset.sourceOrderId === pageSourceId) {
+        if (pageOrd) refreshPageTransferGradeAvailability(pageOrd);
+      } else {
+        renderPageTransferGradesForOrder(pageOrd, true);
+      }
 
       const selModalOrdId = document.getElementById('transfer-source-order')?.value;
       const modalOrd = selModalOrdId ? (orders || []).find(o => o.id === selModalOrdId) : null;
-      renderModalTransferGradesForOrder(modalOrd, true);
+      const modalGrid = document.getElementById('modal-transfer-all-grades-grid');
+      if (!modalGrid || modalGrid.dataset.sourceOrderId !== String(modalOrd?.id || '')) {
+        renderModalTransferGradesForOrder(modalOrd, true);
+      }
     }
 
     function getSuggestedTransferDestPrice(sourceItem, gradeObj, destChannel) {
@@ -45809,6 +45881,7 @@
     function renderPageTransferGradesForOrder(sourceOrder = null, preserveTyped = false) {
       const grid = document.getElementById('page-transfer-all-grades-grid');
       if (!grid) return;
+      grid.dataset.sourceOrderId = String(sourceOrder?.id || '');
       const prevVals = {};
       const prevPrices = {};
       if (preserveTyped) {
@@ -45826,9 +45899,12 @@
         const shortLbl = g.name.replace('ส้มสด ', '').split(' (')[0];
         const found = findOrderKgItemMatchingGrade(sourceOrder, g);
         const availQty = found ? (Number(found.qty) || 0) : 0;
-        const val = preserveTyped && prevVals[g.id] !== undefined
-          ? prevVals[g.id]
-          : (availQty > 0 ? Math.min(availQty, 20) : 0);
+        const previousValue = preserveTyped && prevVals[g.id] !== undefined
+          ? Number(prevVals[g.id]) || 0
+          : null;
+        const val = previousValue === null
+          ? (availQty > 0 ? Math.min(availQty, 20) : 0)
+          : Math.min(Math.max(0, previousValue), availQty);
         const defPrice = preserveTyped && prevPrices[g.id] !== undefined
           ? prevPrices[g.id]
           : getSuggestedTransferDestPrice(found, g, destCh);
@@ -45836,12 +45912,12 @@
           <div class="bg-slate-900 p-2 rounded-lg border ${availQty > 0 ? 'border-amber-500/40' : 'border-slate-800'} space-y-1.5">
             <div class="flex items-center justify-between text-[10px] text-slate-300 gap-1">
               <span class="truncate font-bold text-white" title="${g.name}">${shortLbl}</span>
-              <span class="font-mono ${availQty > 0 ? 'text-emerald-400 font-bold' : 'text-slate-500'} shrink-0">มี ${availQty} กก.</span>
+              <span id="page-transfer-grade-available-${g.id}" class="font-mono ${availQty > 0 ? 'text-emerald-400 font-bold' : 'text-slate-500'} shrink-0">มี ${availQty} กก.</span>
             </div>
             <div class="grid grid-cols-2 gap-1">
               <div>
                 <span class="block text-[9px] text-slate-400">โยก (กก.)</span>
-                <input type="number" id="page-transfer-grade-kg-${g.id}" data-transfer-grade-id="${g.id}" value="${val}" min="0" step="0.5" class="w-full bg-slate-950 border border-slate-700 focus:border-amber-400 rounded px-1.5 py-1 text-white font-bold font-mono text-center text-xs">
+                <input type="number" id="page-transfer-grade-kg-${g.id}" data-transfer-grade-id="${g.id}" value="${val}" min="0" max="${availQty}" step="0.01" oninput="clampTransferQuantityInput(this)" class="w-full bg-slate-950 border border-slate-700 focus:border-amber-400 rounded px-1.5 py-1 text-white font-bold font-mono text-center text-xs">
               </div>
               <div>
                 <span class="block text-[9px] text-amber-300">ราคาขาย/กก.</span>
@@ -45856,6 +45932,7 @@
     function renderModalTransferGradesForOrder(sourceOrder = null, preserveTyped = false) {
       const grid = document.getElementById('modal-transfer-all-grades-grid');
       if (!grid) return;
+      grid.dataset.sourceOrderId = String(sourceOrder?.id || '');
       const prevVals = {};
       const prevPrices = {};
       if (preserveTyped) {
@@ -45873,9 +45950,12 @@
         const shortLbl = g.name.replace('ส้มสด ', '').split(' (')[0];
         const found = findOrderKgItemMatchingGrade(sourceOrder, g);
         const availQty = found ? (Number(found.qty) || 0) : 0;
-        const val = preserveTyped && prevVals[g.id] !== undefined
-          ? prevVals[g.id]
-          : (availQty > 0 ? Math.min(availQty, 10) : 0);
+        const previousValue = preserveTyped && prevVals[g.id] !== undefined
+          ? Number(prevVals[g.id]) || 0
+          : null;
+        const val = previousValue === null
+          ? (availQty > 0 ? Math.min(availQty, 10) : 0)
+          : Math.min(Math.max(0, previousValue), availQty);
         const defPrice = preserveTyped && prevPrices[g.id] !== undefined
           ? prevPrices[g.id]
           : getSuggestedTransferDestPrice(found, g, destCh);
@@ -45883,10 +45963,10 @@
           <div class="bg-slate-900 p-2 rounded-lg border ${availQty > 0 ? 'border-amber-500/40' : 'border-slate-800'} space-y-1">
             <div class="flex items-center justify-between text-[10px] text-slate-300 gap-1">
               <span class="truncate font-semibold text-white" title="${g.name}">${shortLbl}</span>
-              <span class="font-mono text-emerald-400 shrink-0">มี ${availQty}</span>
+              <span id="modal-transfer-grade-available-${g.id}" class="font-mono ${availQty > 0 ? 'text-emerald-400' : 'text-slate-500'} shrink-0">มี ${availQty}</span>
             </div>
             <div class="grid grid-cols-2 gap-1">
-              <input type="number" id="modal-transfer-grade-kg-${g.id}" data-modal-transfer-grade-id="${g.id}" value="${val}" min="0" step="0.5" placeholder="กก." class="w-full bg-slate-950 border border-slate-700 rounded px-1.5 py-1 text-white font-bold font-mono text-center text-xs">
+              <input type="number" id="modal-transfer-grade-kg-${g.id}" data-modal-transfer-grade-id="${g.id}" value="${val}" min="0" max="${availQty}" step="0.01" oninput="clampTransferQuantityInput(this)" placeholder="กก." class="w-full bg-slate-950 border border-slate-700 rounded px-1.5 py-1 text-white font-bold font-mono text-center text-xs">
               <input type="number" id="modal-transfer-grade-price-${g.id}" data-modal-transfer-price-id="${g.id}" value="${defPrice}" min="0" step="1" placeholder="บ./กก." class="w-full bg-slate-950 border border-amber-500/40 rounded px-1.5 py-1 text-amber-300 font-bold font-mono text-center text-xs" title="ราคาขายต่อ กก. ที่คิดให้ปลายทาง">
             </div>
           </div>
@@ -45908,6 +45988,58 @@
       const availBsk = Math.max(0, (parseInt(order.basketCount, 10) || 0) - (parseInt(order.basketReturnedCount, 10) || 0));
       if (bskCountIn) bskCountIn.value = availBsk;
       showToast('ดึงยอดส้มและตะกร้าทั้งหมดจากบิลต้นทางเรียบร้อยแล้ว', 'info');
+    }
+
+    function planOrangeTransferFromSource(sourceOrder, transferItems) {
+      const consumedByItem = new Map();
+      const destinationItems = [];
+      for (const transferItem of Array.isArray(transferItems) ? transferItems : []) {
+        const requestedQty = Number(transferItem.qty);
+        const requestedCents = Math.round(requestedQty * 100);
+        const grade = (orangeKgStock || []).find((entry) => entry.id === transferItem.gradeId);
+        if (!Number.isFinite(requestedQty) || requestedQty <= 0 || !grade
+          || Math.abs(requestedQty - requestedCents / 100) > 0.000001) {
+          return { error: 'จำนวนโยกหรือเบอร์ส้มไม่ถูกต้อง' };
+        }
+
+        const matchingRows = getOrderKgItemsMatchingGrade(sourceOrder, grade);
+        let remainingCents = requestedCents;
+        const availableCents = matchingRows.reduce((sum, item) => {
+          const remainingQty = Math.max(0, (Number(item.qty) || 0) - (consumedByItem.get(item) || 0));
+          return sum + Math.floor(remainingQty * 100 + 0.000001);
+        }, 0);
+        if (remainingCents > availableCents) {
+          return {
+            error: `${grade.name}: บิลต้นทางมีส้มคงเหลือ ${(availableCents / 100).toFixed(2)} กก. ไม่สามารถโยก ${requestedQty} กก. ได้`,
+          };
+        }
+        for (const sourceItem of matchingRows) {
+          if (remainingCents <= 0) break;
+          const originalQty = Math.max(0, Number(sourceItem.qty) || 0);
+          const alreadyAllocated = consumedByItem.get(sourceItem) || 0;
+          const availableItemCents = Math.max(0, Math.floor((originalQty - alreadyAllocated) * 100 + 0.000001));
+          if (availableItemCents <= 0) continue;
+
+          const movedCents = Math.min(availableItemCents, remainingCents);
+          const movedQty = movedCents / 100;
+          consumedByItem.set(sourceItem, alreadyAllocated + movedQty);
+          remainingCents -= movedCents;
+          destinationItems.push({
+            gradeId: grade.id,
+            label: matchingRows.length > 1 ? sourceItem.label : transferItem.label,
+            qty: movedQty,
+            unit: 'กก.',
+            unitPrice: Number(transferItem.unitPrice) || 0,
+            lotNo: sourceItem.lotNo || transferItem.lotNo,
+            unitCost: sourceItem.unitCost !== undefined ? sourceItem.unitCost : transferItem.unitCost,
+          });
+        }
+
+        if (remainingCents > 0) return { error: `${grade.name}: ไม่สามารถจัดสรรน้ำหนักจากรายการในบิลต้นทางได้ครบ` };
+      }
+
+      if (destinationItems.length === 0) return { error: 'กรุณาระบุน้ำหนักส้มที่ต้องการโยกอย่างน้อย 1 เบอร์' };
+      return { destinationItems, consumedByItem };
     }
 
     // ฟังก์ชันกลางสำหรับประมวลผลการโยกย้ายส้ม & ตะกร้า ซิงค์ครบทุกหน้า 100% (ใช้ร่วมกันทั้งหน้าโยกส้มและป๊อปอัปโยกส้ม)
@@ -45938,42 +46070,19 @@
         return null;
       }
       carriedBaskets = requestedCarriedBaskets;
+      const transferPlan = planOrangeTransferFromSource(sourceOrder, transferItems);
+      if (transferPlan.error) {
+        showToast(`❌ ${transferPlan.error}`, 'warn');
+        return null;
+      }
+      transferItems = transferPlan.destinationItems;
       const bskMatchedObj = matchBasketRecordForOrder({ basketTypeName: transferBskType || sourceOrder.basketTypeName, channel: sourceOrder.channel });
       const resolvedBskName = transferBskType || sourceOrder.basketTypeName || (bskMatchedObj ? bskMatchedObj.name : 'ตะกร้าหมุนเวียน');
 
       // 1. หักยอดส้มจากบิลต้นทาง (รองรับบิลที่ตัดหลายล็อต Split-Lot FIFO หลายบรรทัดได้อย่างแม่นยำ)
-      const expandedDestItems = [];
-      transferItems.forEach(tItem => {
-        const gObj = (orangeKgStock || []).find(g => g.id === tItem.gradeId) || findMatchingOrangeGrade(tItem.label, tItem.gradeId);
-        const matchingRows = gObj ? getOrderKgItemsMatchingGrade(sourceOrder, gObj) : [];
-        let remToMove = Number(tItem.qty) || 0;
-        const splitPieces = [];
-
-        matchingRows.forEach(existing => {
-          if (remToMove <= 1e-6) return;
-          const oldQty = Number(existing.qty) || 0;
-          if (oldQty <= 0) return;
-          const moveQty = Math.min(oldQty, remToMove);
-          existing.qty = Math.max(0, Number((oldQty - moveQty).toFixed(2)));
-          remToMove = Number((remToMove - moveQty).toFixed(2));
-          splitPieces.push({
-            gradeId: tItem.gradeId || existing.gradeId || (gObj ? gObj.id : undefined),
-            label: matchingRows.length > 1 ? existing.label : tItem.label,
-            qty: Number(moveQty.toFixed(2)),
-            unit: 'กก.',
-            unitPrice: tItem.unitPrice,
-            lotNo: existing.lotNo || tItem.lotNo,
-            unitCost: existing.unitCost !== undefined ? existing.unitCost : tItem.unitCost
-          });
-        });
-
-        if (splitPieces.length > 0) {
-          expandedDestItems.push(...splitPieces);
-        } else {
-          expandedDestItems.push(tItem);
-        }
+      transferPlan.consumedByItem.forEach((movedQty, sourceItem) => {
+        sourceItem.qty = Math.max(0, (Number(sourceItem.qty) || 0) - movedQty);
       });
-      transferItems = expandedDestItems;
 
       sourceOrder.items = (sourceOrder.items || []).filter(it => (Number(it.qty) || 0) > 0);
       sourceOrder.basketCount = Math.max(parseInt(sourceOrder.basketReturnedCount, 10) || 0, (parseInt(sourceOrder.basketCount, 10) || 0) - carriedBaskets);
@@ -46279,6 +46388,7 @@
         operatorName,
         notes
       });
+      if (!result) return;
 
       const notesEl = document.getElementById('page-transfer-notes');
       if (notesEl) notesEl.value = '';
