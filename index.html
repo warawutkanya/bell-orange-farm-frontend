@@ -61843,7 +61843,6 @@
         const beforeLen = customers.length;
         customers = customers.filter(c => {
           if (!c) return false;
-          if (c.id === 'CUST-003') return false;
           if (c.category === 'radna') return false;
           if (isLegacyRadnaUmbrellaCustomerName(c.name)) return false;
           return true;
@@ -61862,7 +61861,7 @@
               o.customerName = `ร้านราดหน้า (ป้าภา) - สาขา${br}`;
               mutated = true;
             }
-          } else if (o.customerId === 'CUST-003') {
+          } else if (isLegacyRadnaUmbrellaCustomerName(o.customerName)) {
             o.customerId = '';
             mutated = true;
           }
