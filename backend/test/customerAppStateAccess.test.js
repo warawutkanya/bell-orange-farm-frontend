@@ -219,7 +219,7 @@ test('rejects staff attempts to add, remove, or edit hidden POS orders', () => {
   }
 })
 
-test('allows staff order metrics updates but rejects customer profile edits', () => {
+test('allows staff customer profile and order metric updates', () => {
   const previous = {
     orders: [],
     customers: [{
@@ -244,16 +244,23 @@ test('allows staff order metrics updates but rejects customer profile edits', ()
   }
 
   assert.doesNotThrow(() => authorizeChanges('staff', previous, next))
-  assert.throws(
+  assert.doesNotThrow(
     () => authorizeChanges('staff', previous, {
       ...next,
-      customers: [{ ...next.customers[0], name: 'Unauthorized edit' }],
+      customers: [{ ...next.customers[0], name: 'Updated customer' }],
     }),
-    (error) => error.status === 403 && /ทะเบียนลูกค้า/.test(error.message),
   )
+  assert.doesNotThrow(() => authorizeChanges('staff', previous, {
+    ...previous,
+    customers: [{
+      ...previous.customers[0],
+      name: 'Updated without an order',
+      phone: '0800000001',
+    }],
+  }))
 })
 
-test('allows staff to save customer details when linked to their changed order', () => {
+test('allows staff to save new customer profiles without an order', () => {
   const previous = {
     orders: [],
     customers: [{
@@ -282,7 +289,7 @@ test('allows staff to save customer details when linked to their changed order',
     }],
   }
 
-  assert.doesNotThrow(() => authorizeChanges('staff', previous, next, { username: 'staff' }))
+  assert.doesNotThrow(() => authorizeChanges('staff', previous, next))
 
   const newCustomer = {
     id: 'CUS-2',
@@ -294,17 +301,12 @@ test('allows staff to save customer details when linked to their changed order',
     totalBoxes: 1,
   }
   assert.doesNotThrow(() => authorizeChanges('staff', previous, {
-    orders: [...next.orders, {
-      id: 'ORD-2',
-      channel: 'general',
-      orderTaker: 'staff',
-      customerId: 'CUS-2',
-    }],
-    customers: [...next.customers, newCustomer],
-  }, { username: 'staff' }))
+    orders: previous.orders,
+    customers: [...previous.customers, newCustomer],
+  }))
 })
 
-test('rejects staff customer profile changes not tied to their order or outside profile fields', () => {
+test('rejects staff attempts to delete customers or change unsupported profile fields', () => {
   const previous = {
     orders: [],
     customers: [{
@@ -316,31 +318,23 @@ test('rejects staff customer profile changes not tied to their order or outside 
   const unauthorizedChanges = [
     {
       orders: [],
-      customers: [{ ...previous.customers[0], phone: '0811111111' }],
-    },
-    {
-      orders: [{
-        id: 'ORD-1',
-        channel: 'general',
-        orderTaker: 'other-staff',
-        customerId: 'CUS-1',
-      }],
-      customers: [{ ...previous.customers[0], phone: '0811111111' }],
-    },
-    {
-      orders: [{
-        id: 'ORD-1',
-        channel: 'general',
-        orderTaker: 'staff',
-        customerId: 'CUS-2',
-      }],
       customers: [{ ...previous.customers[0], privateFlag: true }],
+    },
+    { orders: [], customers: [] },
+    {
+      orders: [],
+      customers: [{
+        id: 'CUS-2',
+        name: 'New customer',
+        phone: '0822222222',
+        privateFlag: true,
+      }],
     },
   ]
 
   for (const next of unauthorizedChanges) {
     assert.throws(
-      () => authorizeChanges('staff', previous, next, { username: 'staff' }),
+      () => authorizeChanges('staff', previous, next),
       (error) => error.status === 403,
     )
   }

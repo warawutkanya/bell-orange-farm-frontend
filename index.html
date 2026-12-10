@@ -5987,8 +5987,8 @@
 
                 <div class="pt-1.5 border-t border-slate-800/80 flex items-center justify-between flex-wrap gap-1.5">
                   <label class="inline-flex items-center gap-1.5 cursor-pointer select-none text-[10px] text-slate-300">
-                    <input type="checkbox" id="gen-save-to-registry" class="accent-orange-500 w-3.5 h-3.5 rounded">
-                    <span>อัปเดตเข้าสมุดลูกค้าอัตโนมัติเมื่อเปิดบิล</span>
+                    <input type="checkbox" id="gen-save-to-registry" onchange="onGenSaveToRegistryToggle(this)" class="accent-orange-500 w-3.5 h-3.5 rounded">
+                    <span>บันทึกเข้าสมุดทันทีเมื่อกดติ๊ก (อัปเดตอีกครั้งเมื่อเปิดบิล)</span>
                   </label>
                   <button type="button" onclick="saveCurrentGenCustomerOnly()" class="px-2 py-0.5 rounded-md bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/40 text-[10px] font-bold flex items-center gap-1 transition-colors">
                     <i class="fas fa-floppy-disk"></i> บันทึกเข้าสมุดทันที
@@ -6286,8 +6286,8 @@
                 </div>
                 <div class="pt-1.5 border-t border-slate-800/80 flex items-center justify-between flex-wrap gap-1.5">
                   <label class="inline-flex items-center gap-1.5 cursor-pointer select-none text-[10px] text-slate-300">
-                    <input type="checkbox" id="kg-save-to-registry" class="accent-cyan-500 w-3.5 h-3.5 rounded">
-                    <span>อัปเดตเข้าสมุดลูกค้าอัตโนมัติเมื่อเปิดบิล</span>
+                    <input type="checkbox" id="kg-save-to-registry" onchange="onKgSaveToRegistryToggle(this)" class="accent-cyan-500 w-3.5 h-3.5 rounded">
+                    <span>บันทึกเข้าสมุดทันทีเมื่อกดติ๊ก (อัปเดตอีกครั้งเมื่อเปิดบิล)</span>
                   </label>
                   <button type="button" onclick="saveCurrentKgCustomerOnly()" class="px-2 py-0.5 rounded-md bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/40 text-[10px] font-bold flex items-center gap-1 transition-colors">
                     <i class="fas fa-floppy-disk"></i> บันทึกเข้าสมุดทันที
@@ -41827,13 +41827,25 @@
       showToast(`เพิ่ม "${rawName}" เข้าสมุดลูกค้าประจำ (หมวด: ทั่วไปกล่อง) ทันที!`);
     }
 
-    function saveCurrentGenCustomerOnly() {
-      const name = (document.getElementById('gen-customer-name')?.value || '').trim();
-      if (!name) {
-        showToast('กรุณากรอกชื่อลูกค้าก่อนกดบันทึกเข้าสมุดลูกค้าประจำ', 'warn');
-        return;
+    async function onGenSaveToRegistryToggle(checkbox) {
+      if (checkbox.checked && !(await saveCurrentGenCustomerOnly())) {
+        checkbox.checked = false;
       }
-      const phone = (document.getElementById('gen-customer-phone')?.value || '').trim() || '-';
+    }
+
+    async function onKgSaveToRegistryToggle(checkbox) {
+      if (checkbox.checked && !(await saveCurrentKgCustomerOnly())) {
+        checkbox.checked = false;
+      }
+    }
+
+    async function saveCurrentGenCustomerOnly() {
+      const name = (document.getElementById('gen-customer-name')?.value || '').trim();
+      const phone = (document.getElementById('gen-customer-phone')?.value || '').trim();
+      if (!name || !phone || phone === '-') {
+        showToast('กรุณากรอกชื่อลูกค้าและเบอร์โทรศัพท์ก่อนบันทึกเข้าสมุดลูกค้าประจำ', 'warn');
+        return false;
+      }
       const p = document.getElementById('gen-addr-province')?.value || '';
       const d = document.getElementById('gen-addr-district')?.value || '';
       let sub = document.getElementById('gen-addr-subdistrict')?.value || '';
@@ -41849,7 +41861,7 @@
       const notes = (document.getElementById('gen-notes')?.value || '').trim() || '-';
 
       const selId = document.getElementById('gen-customer-select')?.value || '';
-      let cust = customers.find(c => c.id === selId) || customers.find(c => (c.name || '').trim().toLowerCase() === name.toLowerCase());
+      let cust = findCustomerForOrder(selId, name, phone);
       if (!cust) {
         cust = {
           id: generateNextCustomerId(),
@@ -41871,7 +41883,7 @@
         customers.push(cust);
       } else {
         cust.name = name;
-        if (phone !== '-') cust.phone = phone;
+        cust.phone = phone;
         if (fullAddr !== '-') cust.address = fullAddr;
         if (p) cust.province = p;
         if (d) cust.district = d;
@@ -41886,21 +41898,28 @@
       saveAll();
       renderCustomers();
       selectGenCustomerFromSearch(cust.id);
+      if (!customerApiLoaded) {
+        showToast('ยังไม่ได้เชื่อมต่อฐานข้อมูล จึงบันทึกไว้ในเครื่องเท่านั้น', 'warn');
+        return false;
+      }
+      if (!(await flushCustomerAppStateSave())) return false;
       showToast(`บันทึก "${name}" ลงสมุดลูกค้าประจำ (หมวด: ทั่วไปกล่อง) เรียบร้อยแล้ว!`);
+      return true;
     }
 
-    function saveCurrentKgCustomerOnly() {
+    async function saveCurrentKgCustomerOnly() {
       const name = (document.getElementById('kg-customer-name')?.value || '').trim();
-      if (!name) {
-        showToast('กรุณากรอกชื่อลูกค้าก่อนกดบันทึกเข้าสมุดลูกค้าประจำ', 'warn');
-        return;
+      const phone = (document.getElementById('kg-customer-phone')?.value || '').trim();
+      if (!name || !phone || phone === '-') {
+        showToast('กรุณากรอกชื่อลูกค้าและเบอร์โทรศัพท์ก่อนบันทึกเข้าสมุดลูกค้าประจำ', 'warn');
+        return false;
       }
-      const phone = (document.getElementById('kg-customer-phone')?.value || '').trim() || '-';
-      const address = (document.getElementById('kg-customer-address')?.value || '').trim() || 'นัดรับที่สวน';
+      const enteredAddress = (document.getElementById('kg-customer-address')?.value || '').trim();
+      const address = enteredAddress || 'นัดรับที่สวน';
       const notes = (document.getElementById('kg-notes')?.value || '').trim() || '-';
 
       const selId = document.getElementById('kg-customer-select')?.value || '';
-      let cust = customers.find(c => c.id === selId) || customers.find(c => (c.name || '').trim().toLowerCase() === name.toLowerCase());
+      let cust = findCustomerForOrder(selId, name, phone);
       if (!cust) {
         cust = {
           id: generateNextCustomerId(),
@@ -41917,8 +41936,8 @@
         customers.push(cust);
       } else {
         cust.name = name;
-        if (phone !== '-') cust.phone = phone;
-        if (address !== '-') cust.address = address;
+        cust.phone = phone;
+        if (enteredAddress) cust.address = enteredAddress;
         if (notes !== '-') cust.notes = notes;
         if (getCustomerCategory(cust) === 'general') cust.category = 'both';
         else cust.category = 'general_kg';
@@ -41933,7 +41952,13 @@
         if (sel) sel.value = cust.id;
         onSelectCustomerProfile(cust.id);
       }
+      if (!customerApiLoaded) {
+        showToast('ยังไม่ได้เชื่อมต่อฐานข้อมูล จึงบันทึกไว้ในเครื่องเท่านั้น', 'warn');
+        return false;
+      }
+      if (!(await flushCustomerAppStateSave())) return false;
       showToast(`บันทึก "${name}" ลงสมุดลูกค้าประจำ (หมวด: ทั่วไป กก.) เรียบร้อยแล้ว!`);
+      return true;
     }
 
     // ================= SEARCHABLE CUSTOMER PICKER IN TAB 2 (ทั่วไป กก./ตะกร้า) =================
