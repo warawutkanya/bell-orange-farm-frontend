@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { addDaysToDateKey, getTodayDateKey } from '../../context/orangeFarmState.js'
 import { useOrangeFarm } from '../../context/useOrangeFarm.js'
 import {
@@ -39,7 +39,9 @@ function PosIntakeView() {
     orangeKgStock,
     boxStock,
   } = useOrangeFarm()
+  const customerSearchRef = useRef(null)
   const [customerSearch, setCustomerSearch] = useState('')
+  const [showCustomerMatches, setShowCustomerMatches] = useState(false)
   const [selectedCustomerId, setSelectedCustomerId] = useState('')
   const [showNewCustomer, setShowNewCustomer] = useState(false)
   const [newCustomer, setNewCustomer] = useState({ name: '', phone: '', address: '' })
@@ -54,6 +56,17 @@ function PosIntakeView() {
   const [deposit, setDeposit] = useState(0)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+
+  useEffect(() => {
+    function closeCustomerMatches(event) {
+      if (!customerSearchRef.current?.contains(event.target)) {
+        setShowCustomerMatches(false)
+      }
+    }
+
+    document.addEventListener('pointerdown', closeCustomerMatches)
+    return () => document.removeEventListener('pointerdown', closeCustomerMatches)
+  }, [])
 
   const selectedCustomer = customers.find((customer) => customer.id === selectedCustomerId)
   const activeChannel = salesChannels.includes(channel) ? channel : salesChannels[0] || ''
@@ -92,6 +105,7 @@ function PosIntakeView() {
   function chooseCustomer(customer) {
     setSelectedCustomerId(customer.id)
     setCustomerSearch(customer.name)
+    setShowCustomerMatches(false)
     setShowNewCustomer(false)
   }
 
@@ -287,22 +301,31 @@ function PosIntakeView() {
             </div>
           </div>
           <div className="orders-form-grid">
-            <div className="orders-field orders-field-wide">
+            <div className="orders-field orders-field-wide" ref={customerSearchRef}>
               <label htmlFor="customer-search">ค้นหาลูกค้า (ชื่อหรือเบอร์โทร)</label>
               <input
                 id="customer-search"
                 className="orders-input"
                 type="search"
                 value={customerSearch}
+                aria-expanded={showCustomerMatches && matches.length > 0}
+                aria-controls="customer-search-results"
+                onFocus={() => setShowCustomerMatches(true)}
                 onChange={(event) => {
                   setCustomerSearch(event.target.value)
                   setSelectedCustomerId('')
+                  setShowCustomerMatches(true)
                 }}
                 autoComplete="off"
                 placeholder="พิมพ์ชื่อลูกค้าหรือเบอร์โทร"
               />
-              {matches.length > 0 && (
-                <div className="customer-matches" role="listbox" aria-label="ผลการค้นหาลูกค้า">
+              {showCustomerMatches && matches.length > 0 && (
+                <div
+                  id="customer-search-results"
+                  className="customer-matches"
+                  role="listbox"
+                  aria-label="ผลการค้นหาลูกค้า"
+                >
                   {matches.map((customer) => (
                     <button
                       key={customer.id}
