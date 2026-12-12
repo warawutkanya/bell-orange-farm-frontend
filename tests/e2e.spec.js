@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 
 const roles = {
   admin: 'role: admin',
+  bank: 'role: admin',
   warawut: 'role: admin',
   order_taker: 'role: order_taker',
   staff: 'role: staff',
@@ -9,6 +10,7 @@ const roles = {
 
 const roleByUsername = {
   admin: 'admin',
+  bank: 'admin',
   warawut: 'admin',
   order_taker: 'order_taker',
   staff: 'staff',
@@ -16,6 +18,7 @@ const roleByUsername = {
 
 const displayNames = {
   admin: 'Admin Display',
+  bank: 'Bank Owner Display',
   warawut: 'วราวุธ เจ้าของ',
   order_taker: 'Order Taker Display',
   staff: 'Staff Display',
@@ -26,6 +29,7 @@ async function mockBackend(page, { delaySession = false, customerState = {}, use
   const updatedUsers = []
   const users = [
     { id: 'USR-admin', username: 'admin', displayName: 'Admin Display', role: 'admin', active: true },
+    { id: 'USR-bank', username: 'bank', displayName: 'Bank Owner Display', role: 'admin', active: true },
     { id: 'USR-order', username: 'order_taker', displayName: 'Order Taker Display', role: 'order_taker', active: true },
     { id: 'USR-staff', username: 'staff', displayName: 'Staff Display', role: 'staff', active: true },
   ]
@@ -213,6 +217,27 @@ test.describe('Orange Farm active HTML app E2E', () => {
     await expect(page.locator('#current-user-name')).toHaveText('admin')
     await expect(page.locator('#current-user-role')).toContainText('role: admin')
     await expect(page.locator('#audit-operator-input')).toHaveValue('admin')
+  })
+
+  test('restricts the system reset to the bank admin account', async ({ page }) => {
+    await mockBackend(page)
+    await page.goto('/')
+    await login(page, 'admin')
+    await page.evaluate(() => window.switchView('settings'))
+
+    const resetButton = page.locator('#btn-reset-all-data')
+    const confirmModal = page.locator('#modal-confirm')
+    await expect(resetButton).toBeHidden()
+    await resetButton.evaluate((button) => button.click())
+    await expect(confirmModal).toBeHidden()
+
+    await logout(page)
+    await login(page, 'bank')
+    await page.evaluate(() => window.switchView('settings'))
+    await expect(resetButton).toBeVisible()
+    await resetButton.click()
+    await expect(confirmModal).toBeVisible()
+    await confirmModal.getByRole('button', { name: 'ยกเลิก' }).click()
   })
 
   test('receives basket stock without basket cost or a payable option', async ({ page }) => {

@@ -4565,7 +4565,7 @@
           </h2>
           <p class="text-xs text-slate-400">จัดการชื่อไร่ส้ม, บัญชีผู้ใช้งานระบบ, เพิ่ม/ลบสเปกกล่อง, สาขาร้านราดหน้า และประเภทตะกร้า</p>
         </div>
-        <button type="button" onclick="promptResetAllDataToZero()" class="px-3 py-1.5 bg-rose-950/60 hover:bg-rose-900 text-rose-300 border border-rose-500/40 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors">
+        <button id="btn-reset-all-data" type="button" onclick="promptResetAllDataToZero()" class="hidden px-3 py-1.5 bg-rose-950/60 hover:bg-rose-900 text-rose-300 border border-rose-500/40 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors">
           <i class="fas fa-rotate-left"></i> ล้างข้อมูลเริ่มต้นใหม่ (เซ็ต 0 ทั้งระบบ)
         </button>
       </div>
@@ -8897,6 +8897,13 @@
 
     function getAuthenticatedActorRole() {
       return String(currentUser?.role || '').trim();
+    }
+
+    function canResetAllData() {
+      return (
+        currentUser?.role === 'admin' &&
+        String(currentUser.username || '').trim().toLowerCase() === 'bank'
+      );
     }
 
     function syncAuthenticatedAttribution() {
@@ -31424,6 +31431,10 @@
       const brandSubEl = document.getElementById('top-brand-subtitle');
       const ordNavLblEl = document.getElementById('lbl-nav-group-orders');
       const whNavLblEl = document.getElementById('lbl-nav-group-warehouse');
+      const resetAllDataButton = document.getElementById('btn-reset-all-data');
+      if (resetAllDataButton) {
+        resetAllDataButton.classList.toggle('hidden', !canResetAllData());
+      }
 
       if (!currentUser) {
         if (loginOverlay) loginOverlay.classList.remove('hidden');
@@ -41828,11 +41839,15 @@
     }
 
     function promptResetAllDataToZero() {
-      if (!currentUser || currentUser.role !== 'admin') {
-        showToast('เฉพาะ Admin เท่านั้นที่ล้างระบบได้', 'warn');
+      if (!canResetAllData()) {
+        showToast('เฉพาะเจ้าของระบบ (บัญชี bank) เท่านั้นที่ล้างระบบได้', 'warn');
         return;
       }
       openConfirmModal('ยืนยันล้างข้อมูลเป็น 0 ทั้งระบบ', 'ระบบจะเคลียร์ออเดอร์ทั้งหมดเป็น 0, ล้างสมุดทะเบียนลูกค้า, ล้างประวัติ Audit และรีเซ็ตยอดสต็อกส้ม/กล่อง/ตะกร้าทั้งหมดเป็น 0 เพื่อเริ่มใช้งานจริง ยืนยันหรือไม่?', true, () => {
+        if (!canResetAllData()) {
+          showToast('เฉพาะเจ้าของระบบ (บัญชี bank) เท่านั้นที่ล้างระบบได้', 'warn');
+          return;
+        }
         orders = [];
         customers = [];
         auditLogs = [];
