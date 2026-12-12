@@ -5,7 +5,11 @@ import {
   ORANGE_FARM_STORAGE_KEY,
   saveFarmData,
 } from './orangeFarmPersistence.js'
-import { applyOrderBroadcast, isOrderBroadcast } from './orderSync.js'
+import {
+  applyOrderBroadcast,
+  isOrderBroadcast,
+  rebasePendingOrderStatuses,
+} from './orderSync.js'
 import { applyOrderTotalsDelta } from './customerOrderTotals.js'
 import { createInitialData } from './orangeFarmInitialData.js'
 import { fetchWithTimeout } from '../api/fetchWithTimeout.js'
@@ -13,6 +17,8 @@ import { fetchWithTimeout } from '../api/fetchWithTimeout.js'
 export function OrangeFarmProvider({ children }) {
   const broadcastChannelRef = useRef(null)
   const skipPersistenceRef = useRef(new Set())
+  const pendingOrderStatusesRef = useRef(new Map())
+  const pendingRemoteRefreshRef = useRef(false)
   const apiRevisionRef = useRef(null)
   const serverSnapshotRef = useRef(null)
   const pendingSnapshotRef = useRef(null)
@@ -147,8 +153,18 @@ export function OrangeFarmProvider({ children }) {
             }
             apiRevisionRef.current = latestPayload.revision
             serverSnapshotRef.current = latestPayload.data
-            setData(latestPayload.data)
-            setApiSyncError('มีการแก้ไขข้อมูลจากเครื่องอื่น รายการล่าสุดถูกโหลดแล้ว กรุณาตรวจสอบและทำรายการอีกครั้ง')
+            const hadPendingStatuses = pendingOrderStatusesRef.current.size > 0
+            const rebased = rebasePendingOrderStatuses(
+              latestPayload.data,
+              pendingOrderStatusesRef.current,
+            )
+            setData(rebased.data)
+            setApiSyncError(
+              rebased.hasPendingStatuses ||
+                (hadPendingStatuses && !rebased.supersededStatuses)
+                ? ''
+                : 'มีการแก้ไขข้อมูลจากเครื่องอื่น รายการล่าสุดถูกโหลดแล้ว กรุณาตรวจสอบและทำรายการอีกครั้ง',
+            )
             setApiSyncStatus('ready')
             pendingSnapshotRef.current = null
             break
@@ -164,6 +180,12 @@ export function OrangeFarmProvider({ children }) {
 
           apiRevisionRef.current = payload.revision
           serverSnapshotRef.current = payload.data
+          for (const [orderId, pending] of pendingOrderStatusesRef.current) {
+            const savedOrder = snapshot.orders.find((order) => order.id === orderId)
+            if (savedOrder?.status === pending.status) {
+              pendingOrderStatusesRef.current.delete(orderId)
+            }
+          }
           setApiSyncError('')
           setApiSyncStatus('ready')
         }
@@ -173,11 +195,22 @@ export function OrangeFarmProvider({ children }) {
         pendingSnapshotRef.current = JSON.parse(JSON.stringify(data))
       } finally {
         syncRunningRef.current = false
+        if (
+          pendingRemoteRefreshRef.current &&
+          pendingSnapshotRef.current === null &&
+          pendingOrderStatusesRef.current.size === 0
+        ) {
+          pendingRemoteRefreshRef.current = false
+          refreshRemoteState().catch((error) => {
+            console.error('[Orange Farm Sync] Failed to load a deferred realtime update.', error)
+            setApiSyncError(error.message)
+          })
+        }
       }
     }
 
     flushPendingSnapshot()
-  }, [apiStateLoaded, data, syncRetry])
+  }, [apiStateLoaded, data, syncRetry, refreshRemoteState])
 
   const applyOrderMessage = useCallback((message, skipPersistence = false) => {
     setData((currentData) => {
@@ -218,6 +251,17 @@ export function OrangeFarmProvider({ children }) {
       : null
     if (!response.ok || !Number.isSafeInteger(payload?.revision) || !payload?.data) {
       throw new Error(payload?.error || `โหลดข้อมูลเรียลไทม์ไม่สำเร็จ (HTTP ${response.status})`)
+    }
+    if (payload.revision < apiRevisionRef.current) {
+      return
+    }
+    if (
+      syncRunningRef.current ||
+      pendingSnapshotRef.current ||
+      pendingOrderStatusesRef.current.size > 0
+    ) {
+      pendingRemoteRefreshRef.current = true
+      return
     }
     apiRevisionRef.current = payload.revision
     serverSnapshotRef.current = payload.data
@@ -530,6 +574,11 @@ export function OrangeFarmProvider({ children }) {
       if (!currentOrder) {
         return
       }
+      const existingPending = pendingOrderStatusesRef.current.get(orderId)
+      pendingOrderStatusesRef.current.set(orderId, {
+        previousStatus: existingPending?.previousStatus || currentOrder.status,
+        status,
+      })
       setOrders((currentOrders) =>
         currentOrders.map((order) =>
           order.id === orderId ? { ...order, status } : order,

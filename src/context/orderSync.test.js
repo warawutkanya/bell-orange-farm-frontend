@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { applyOrderBroadcast } from './orderSync.js'
+import {
+  applyOrderBroadcast,
+  rebasePendingOrderStatuses,
+} from './orderSync.js'
 
 test('applies created, status-changed and cancelled order broadcasts idempotently', () => {
   const initialOrders = [{ id: 'ORD-1', status: 'packing' }]
@@ -30,4 +33,46 @@ test('ignores malformed and unrelated broadcasts', () => {
 
   assert.equal(applyOrderBroadcast(orders, { type: 'UNKNOWN' }), orders)
   assert.equal(applyOrderBroadcast(orders, { type: 'ORDER_CREATED', order: {} }), orders)
+})
+
+test('reapplies a pending status after another device updates unrelated state', () => {
+  const latestData = {
+    orders: [{ id: 'ORD-1', status: 'ready' }],
+    products: [{ id: 'PRODUCT-2' }],
+  }
+  const pendingStatuses = new Map([
+    ['ORD-1', { previousStatus: 'ready', status: 'sent' }],
+  ])
+
+  const result = rebasePendingOrderStatuses(latestData, pendingStatuses)
+
+  assert.equal(result.data.orders[0].status, 'sent')
+  assert.deepEqual(result.data.products, latestData.products)
+  assert.equal(result.hasPendingStatuses, true)
+})
+
+test('does not overwrite a status that was changed remotely', () => {
+  const latestData = { orders: [{ id: 'ORD-1', status: 'packing' }] }
+  const pendingStatuses = new Map([
+    ['ORD-1', { previousStatus: 'ready', status: 'sent' }],
+  ])
+
+  const result = rebasePendingOrderStatuses(latestData, pendingStatuses)
+
+  assert.equal(result.data, latestData)
+  assert.equal(result.hasPendingStatuses, false)
+  assert.equal(pendingStatuses.size, 0)
+})
+
+test('clears a pending status when the order was removed remotely', () => {
+  const latestData = { orders: [] }
+  const pendingStatuses = new Map([
+    ['ORD-1', { previousStatus: 'ready', status: 'sent' }],
+  ])
+
+  const result = rebasePendingOrderStatuses(latestData, pendingStatuses)
+
+  assert.equal(result.data, latestData)
+  assert.equal(result.hasPendingStatuses, false)
+  assert.equal(result.supersededStatuses, true)
 })
