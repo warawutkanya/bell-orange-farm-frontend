@@ -24,9 +24,20 @@ const displayNames = {
   staff: 'Staff Display',
 }
 
-async function mockBackend(page, { delaySession = false, customerState = {}, userDisplayNames = displayNames } = {}) {
+async function mockBackend(page, {
+  delaySession = false,
+  delayCustomerStateSaveMs = 0,
+  customerState = {},
+  customerStateAfterConflict = null,
+  keepWebSocketOpen = false,
+  userDisplayNames = displayNames,
+} = {}) {
   const savedSnapshots = []
   const updatedUsers = []
+  let currentCustomerState = customerState
+  let conflictReturned = false
+  let realtimeSocket = null
+  let customerStateSaveStarted = false
   const users = [
     { id: 'USR-admin', username: 'admin', displayName: 'Admin Display', role: 'admin', active: true },
     { id: 'USR-bank', username: 'bank', displayName: 'Bank Owner Display', role: 'admin', active: true },
@@ -41,7 +52,11 @@ async function mockBackend(page, { delaySession = false, customerState = {}, use
   })
 
   await page.context().routeWebSocket('ws://127.0.0.1:4173/api/events', (socket) => {
-    socket.close()
+    if (keepWebSocketOpen) {
+      realtimeSocket = socket
+    } else {
+      socket.close()
+    }
   })
 
   await page.route('**/api/auth/session', async (route) => {
@@ -133,13 +148,30 @@ async function mockBackend(page, { delaySession = false, customerState = {}, use
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ revision, data: customerState }),
+        body: JSON.stringify({ revision, data: currentCustomerState }),
       })
       return
     }
 
     const payload = route.request().postDataJSON()
+    customerStateSaveStarted = true
+    if (delayCustomerStateSaveMs > 0) {
+      await new Promise((resolve) => setTimeout(resolve, delayCustomerStateSaveMs))
+    }
+    if (customerStateAfterConflict && !conflictReturned) {
+      conflictReturned = true
+      currentCustomerState = customerStateAfterConflict
+      revision += 1
+      await route.fulfill({
+        status: 409,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'ข้อมูลถูกแก้ไขจากเครื่องอื่นแล้ว' }),
+      })
+      return
+    }
+
     savedSnapshots.push(payload.data)
+    currentCustomerState = payload.data
     revision += 1
     await route.fulfill({
       status: 200,
@@ -148,7 +180,18 @@ async function mockBackend(page, { delaySession = false, customerState = {}, use
     })
   })
 
-  return { savedSnapshots, updatedUsers }
+  return {
+    savedSnapshots,
+    updatedUsers,
+    publishStateUpdate(data, nextRevision) {
+      currentCustomerState = data
+      revision = nextRevision
+      if (!realtimeSocket) throw new Error('Realtime WebSocket is not connected')
+      realtimeSocket.send(JSON.stringify({ type: 'STATE_UPDATED', revision }))
+    },
+    isRealtimeConnected: () => Boolean(realtimeSocket),
+    isCustomerStateSaveStarted: () => customerStateSaveStarted,
+  }
 }
 
 async function login(page, username) {
@@ -371,6 +414,94 @@ test.describe('Orange Farm active HTML app E2E', () => {
     await expect(auditBody).toContainText('ย้อนสถานะจัดส่งแล้วกลับเป็นจัดเสร็จรอส่ง')
     await expect(auditBody).toContainText('ดึงออเดอร์กลับไปกำลังจัด')
     await expect(auditBody).not.toContainText('Audit ตรวจนับ')
+  })
+
+  test('retries a status change after a concurrent device update without losing either change', async ({ page }) => {
+    const order = {
+      id: 'E2E-CONCURRENT-STATUS',
+      orderNo: 'ORD-E2E-CONCURRENT-STATUS',
+      queueNo: 1,
+      channel: 'general',
+      orderTaker: 'admin',
+      customerName: 'Concurrent Status Order',
+      deliveryDate: new Date().toISOString().slice(0, 10),
+      items: [],
+      status: 'packing',
+    }
+    const { savedSnapshots } = await mockBackend(page, {
+      customerState: { orders: [order], auditLogs: [] },
+      customerStateAfterConflict: {
+        orders: [{ ...order, customerAddress: 'Updated on another device' }],
+        auditLogs: [],
+      },
+    })
+    await page.goto('/')
+    await login(page, 'admin')
+
+    await page.evaluate(() => window.updateOrderStatus('E2E-CONCURRENT-STATUS', 'ready'))
+    await expect.poll(() => savedSnapshots.length).toBe(1)
+    expect(savedSnapshots[0].orders[0].status).toBe('ready')
+    expect(savedSnapshots[0].orders[0].customerAddress).toBe('Updated on another device')
+    expect(savedSnapshots[0].auditLogs.some((entry) => entry.itemId === order.id)).toBe(true)
+  })
+
+  test('queues a second status change while the first save is in flight', async ({ page }) => {
+    const order = {
+      id: 'E2E-QUEUED-STATUS',
+      orderNo: 'ORD-E2E-QUEUED-STATUS',
+      queueNo: 1,
+      channel: 'general',
+      orderTaker: 'admin',
+      customerName: 'Queued Status Order',
+      deliveryDate: new Date().toISOString().slice(0, 10),
+      items: [],
+      status: 'packing',
+    }
+    const { savedSnapshots, isCustomerStateSaveStarted } = await mockBackend(page, {
+      customerState: { orders: [order], auditLogs: [] },
+      delayCustomerStateSaveMs: 800,
+    })
+    await page.goto('/')
+    await login(page, 'admin')
+
+    await page.evaluate(() => window.updateOrderStatus('E2E-QUEUED-STATUS', 'ready'))
+    await expect.poll(isCustomerStateSaveStarted).toBe(true)
+    await page.evaluate(() => window.updateOrderStatus('E2E-QUEUED-STATUS', 'shipped'))
+
+    await expect.poll(() => savedSnapshots.length).toBe(2)
+    expect(savedSnapshots.map((snapshot) => snapshot.orders[0].status)).toEqual(['ready', 'shipped'])
+  })
+
+  test('refreshes order status immediately when the backend emits a realtime update', async ({ page }) => {
+    const deliveryDate = new Date().toISOString().slice(0, 10)
+    const order = {
+      id: 'E2E-REALTIME-STATUS',
+      orderNo: 'ORD-E2E-REALTIME-STATUS',
+      queueNo: 1,
+      channel: 'general',
+      orderTaker: 'admin',
+      customerName: 'Realtime Status Order',
+      deliveryDate,
+      items: [],
+      status: 'packing',
+    }
+    const realtime = await mockBackend(page, {
+      customerState: { orders: [order], auditLogs: [] },
+      keepWebSocketOpen: true,
+    })
+    await page.goto('/')
+    await login(page, 'admin')
+    await expect.poll(realtime.isRealtimeConnected).toBe(true)
+    await page.evaluate(() => window.switchView('admin'))
+    await page.locator('#admin-upcoming-date-tabs [data-order-date-tab="all"]').click()
+
+    const orderRow = page.locator('#admin-orders-table-body tr').filter({ hasText: order.orderNo })
+    await expect(orderRow).toContainText('กำลังจัด')
+    realtime.publishStateUpdate({
+      orders: [{ ...order, status: 'shipped' }],
+      auditLogs: [],
+    }, 2)
+    await expect(orderRow).toContainText('จัดส่งแล้ว')
   })
 
   test('keeps dense monitor queues readable and scrollable without auto-zoom', async ({ page }) => {

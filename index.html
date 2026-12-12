@@ -8882,8 +8882,16 @@
     let customerApiRevision = 1;
     let customerApiLoaded = false;
     let customerApiSaving = false;
+    let customerApiSaveQueued = false;
     let customerApiSaveTimer = null;
     let customerApiPollingTimer = null;
+    let customerApiLocalChangeVersion = 0;
+    let customerApiSavedChangeVersion = 0;
+    let customerApiPendingRevision = 0;
+    let customerApiRealtimeSocket = null;
+    let customerApiRealtimeReconnectTimer = null;
+    let customerApiRealtimeRetryDelay = 1000;
+    let pendingOrderStatusChanges = new Map();
 
     function getAuthenticatedActorName() {
       if (!currentUser) return '';
@@ -9230,6 +9238,126 @@
       }
     }
 
+    function rememberPendingOrderStatusChange(order, previousStatus) {
+      const orderId = String(order?.id || '');
+      if (!orderId) return;
+
+      const existing = pendingOrderStatusChanges.get(orderId);
+      const statusMetadataFields = [
+        'completedAtDate',
+        'completedAtTime',
+        'completedAtTimestamp',
+        'shippedAtDate',
+        'shippedAtTime',
+        'shippedAtTimestamp',
+      ];
+      const statusFields = {};
+      const deletedStatusFields = [];
+      statusMetadataFields.forEach((field) => {
+        if (Object.prototype.hasOwnProperty.call(order, field)) {
+          statusFields[field] = order[field];
+        } else {
+          deletedStatusFields.push(field);
+        }
+      });
+
+      const auditEntries = [...(existing?.auditEntries || [])];
+      const latestAudit = auditLogs?.[0];
+      if (
+        latestAudit?.type === 'order_edit' &&
+        String(latestAudit.itemId || '') === orderId &&
+        !auditEntries.some((entry) => entry.id === latestAudit.id)
+      ) {
+        auditEntries.push(latestAudit);
+      }
+
+      pendingOrderStatusChanges.set(orderId, {
+        previousStatus: existing?.previousStatus || previousStatus,
+        status: order.status,
+        statusFields,
+        deletedStatusFields,
+        auditEntries,
+      });
+    }
+
+    function rebasePendingOrderStatusChanges(data) {
+      if (!data || !Array.isArray(data.orders)) {
+        return { data, changed: false, reapplied: false, superseded: false };
+      }
+
+      let changed = false;
+      let reapplied = false;
+      let superseded = false;
+      const acceptedIntents = [];
+      const orderIds = new Set(data.orders.map((order) => String(order.id)));
+      const orders = data.orders.map((order) => {
+        const orderId = String(order.id);
+        const pending = pendingOrderStatusChanges.get(orderId);
+        if (!pending) return order;
+
+        if (order.status !== pending.previousStatus && order.status !== pending.status) {
+          pendingOrderStatusChanges.delete(orderId);
+          superseded = true;
+          return order;
+        }
+
+        acceptedIntents.push(pending);
+        if (order.status === pending.status) {
+          pendingOrderStatusChanges.delete(orderId);
+          return order;
+        }
+
+        const rebasedOrder = { ...order, status: pending.status, ...pending.statusFields };
+        pending.deletedStatusFields.forEach((field) => delete rebasedOrder[field]);
+        changed = true;
+        reapplied = true;
+        return rebasedOrder;
+      });
+
+      for (const orderId of pendingOrderStatusChanges.keys()) {
+        if (!orderIds.has(orderId)) {
+          pendingOrderStatusChanges.delete(orderId);
+          superseded = true;
+        }
+      }
+
+      const auditLogsById = new Set(
+        (Array.isArray(data.auditLogs) ? data.auditLogs : []).map((entry) => String(entry.id)),
+      );
+      const missingAuditEntries = acceptedIntents
+        .flatMap((pending) => pending.auditEntries)
+        .filter((entry) => !auditLogsById.has(String(entry.id)));
+      if (missingAuditEntries.length > 0) changed = true;
+
+      return {
+        data: changed
+          ? {
+              ...data,
+              orders,
+              auditLogs: [
+                ...missingAuditEntries,
+                ...(Array.isArray(data.auditLogs) ? data.auditLogs : []),
+              ],
+            }
+          : data,
+        changed,
+        reapplied,
+        superseded,
+      };
+    }
+
+    function clearSavedOrderStatusChanges(snapshot) {
+      const savedOrders = new Map(
+        (Array.isArray(snapshot.orders) ? snapshot.orders : [])
+          .map((order) => [String(order.id), order]),
+      );
+      for (const [orderId, pending] of pendingOrderStatusChanges) {
+        if (savedOrders.get(orderId)?.status === pending.status) {
+          pendingOrderStatusChanges.delete(orderId);
+        }
+      }
+    }
+
     function collectCustomerAppState() {
       const snapshot = {};
       const values = {
@@ -9284,14 +9412,28 @@
       if (missingOrders.length > 0) orders = [...orders, ...missingOrders];
     }
 
-    async function loadCustomerAppStateFromBackend(showLoadedToast = false) {
+    async function loadCustomerAppStateFromBackend(showLoadedToast = false, { forceApply = false } = {}) {
       try {
         const response = await customerApiFetch('/api/customer-state', { cache: 'no-store' });
         const payload = response.headers.get('content-type')?.includes('application/json')
           ? await response.json()
           : null;
         if (!response.ok) throw new Error(payload?.error || 'โหลดข้อมูล TiDB ไม่สำเร็จ');
-        customerApiRevision = Number(payload.revision || 1);
+        const incomingRevision = Number(payload.revision || 1);
+        if (!Number.isSafeInteger(incomingRevision) || incomingRevision < 1) {
+          throw new Error('revision ของข้อมูลระบบไม่ถูกต้อง');
+        }
+        if (customerApiLoaded && incomingRevision <= customerApiRevision) return false;
+        if (
+          !forceApply &&
+          (customerApiSaving ||
+            customerApiSaveTimer ||
+            customerApiLocalChangeVersion > customerApiSavedChangeVersion)
+        ) {
+          customerApiPendingRevision = Math.max(customerApiPendingRevision, incomingRevision);
+          return false;
+        }
+
         let appState = payload.data;
         if (
           payload.snapshotExists === false &&
@@ -9311,14 +9453,27 @@
             ],
           };
         }
+        const rebased = forceApply
+          ? rebasePendingOrderStatusChanges(appState)
+          : { data: appState, changed: false, reapplied: false, superseded: false };
+        appState = rebased.data;
         const applied = applyCustomerAppState(appState);
         mergeDatabaseCreditOrders(payload.databaseCreditOrders);
+        customerApiRevision = incomingRevision;
         if (applied) {
           customerApiLoaded = true;
+          if (forceApply) {
+            customerApiSavedChangeVersion = customerApiLocalChangeVersion;
+          }
+          if (forceApply && rebased.changed) scheduleCustomerAppStateSave();
           if (showLoadedToast) showToast('โหลดข้อมูลล่าสุดจาก TiDB สำเร็จ', 'success');
           return true;
         }
         customerApiLoaded = true;
+        if (forceApply) {
+          customerApiSavedChangeVersion = customerApiLocalChangeVersion;
+          if (rebased.changed) scheduleCustomerAppStateSave();
+        }
         return false;
       } catch (error) {
         showToast(error instanceof Error ? error.message : 'เชื่อมต่อ TiDB ไม่สำเร็จ', 'warn');
@@ -9327,49 +9482,174 @@
     }
 
     async function saveCustomerAppStateToBackend() {
-      if (!customerApiLoaded || customerApiSaving) return false;
+      if (!customerApiLoaded) return false;
+      if (customerApiSaving) {
+        customerApiSaveQueued = true;
+        return false;
+      }
+
       customerApiSaving = true;
       try {
-        const snapshot = collectCustomerAppState();
-        const response = await customerApiFetch('/api/customer-state', {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            revision: customerApiRevision,
-            data: snapshot
-          })
-        }, 30000);
-        const payload = response.headers.get('content-type')?.includes('application/json')
-          ? await response.json()
-          : null;
-        if (response.status === 409) {
-          const loadedFromBackend = await loadCustomerAppStateFromBackend(false);
-          if (!loadedFromBackend) scheduleCustomerAppStateSave();
-          showToast('ข้อมูลถูกแก้ไขจากเครื่องอื่น โหลดข้อมูลล่าสุดแล้ว กรุณาทำรายการอีกครั้ง', 'warn');
-          return false;
-        }
-        if (!response.ok) throw new Error(payload?.error || 'บันทึก TiDB ไม่สำเร็จ');
-        customerApiRevision = Number(payload.revision);
-        const uploadedSlipOrderIds = Array.isArray(payload.paymentSlipUploadedOrderIds)
-          ? payload.paymentSlipUploadedOrderIds
-          : [];
-        if (uploadedSlipOrderIds.length > 0) {
-          const uploadedIds = new Set(uploadedSlipOrderIds.map(String));
-          orders.forEach((order) => {
-            if (uploadedIds.has(String(order.id)) && order.paymentSlipUpload) {
-              delete order.paymentSlipUpload;
-              order.hasPaymentSlip = true;
+        let saved = false;
+        do {
+          customerApiSaveQueued = false;
+          const snapshot = collectCustomerAppState();
+          const snapshotChangeVersion = customerApiLocalChangeVersion;
+          const response = await customerApiFetch('/api/customer-state', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              revision: customerApiRevision,
+              data: snapshot
+            })
+          }, 30000);
+          const payload = response.headers.get('content-type')?.includes('application/json')
+            ? await response.json()
+            : null;
+          if (response.status === 409) {
+            const loadedFromBackend = await loadCustomerAppStateFromBackend(false, {
+              forceApply: true,
+            });
+            if (!loadedFromBackend) {
+              showToast('โหลดข้อมูลล่าสุดหลังเกิดรายการชนกันไม่สำเร็จ กรุณาลองบันทึกอีกครั้ง', 'warn');
+              return false;
             }
-          });
-          try { localStorage.setItem(STORAGE_ORDERS, JSON.stringify(orders)); } catch (error) {}
-          if (typeof renderAdminTable === 'function') renderAdminTable();
-        }
-        return true;
+            if (customerApiSaveQueued) continue;
+            showToast('มีการแก้ไขข้อมูลจากเครื่องอื่น สถานะล่าสุดถูกโหลดแล้ว กรุณาตรวจสอบข้อมูล', 'warn');
+            return false;
+          }
+          if (!response.ok) throw new Error(payload?.error || 'บันทึก TiDB ไม่สำเร็จ');
+          if (!Number.isSafeInteger(payload?.revision)) {
+            throw new Error('คำตอบ revision จาก TiDB ไม่ถูกต้อง');
+          }
+
+          customerApiRevision = Number(payload.revision);
+          customerApiSavedChangeVersion = Math.max(
+            customerApiSavedChangeVersion,
+            snapshotChangeVersion,
+          );
+          clearSavedOrderStatusChanges(snapshot);
+          const uploadedSlipOrderIds = Array.isArray(payload.paymentSlipUploadedOrderIds)
+            ? payload.paymentSlipUploadedOrderIds
+            : [];
+          if (uploadedSlipOrderIds.length > 0) {
+            const uploadedIds = new Set(uploadedSlipOrderIds.map(String));
+            orders.forEach((order) => {
+              if (uploadedIds.has(String(order.id)) && order.paymentSlipUpload) {
+                delete order.paymentSlipUpload;
+                order.hasPaymentSlip = true;
+              }
+            });
+            try { localStorage.setItem(STORAGE_ORDERS, JSON.stringify(orders)); } catch (error) {}
+            if (typeof renderAdminTable === 'function') renderAdminTable();
+          }
+          saved = true;
+        } while (customerApiSaveQueued);
+
+        return saved;
       } catch (error) {
         showToast(error instanceof Error ? error.message : 'บันทึก TiDB ไม่สำเร็จ', 'warn');
         return false;
       } finally {
         customerApiSaving = false;
+        refreshPendingCustomerAppState();
+      }
+    }
+
+    function refreshPendingCustomerAppState() {
+      if (customerApiPendingRevision <= customerApiRevision) {
+        customerApiPendingRevision = 0;
+        return;
+      }
+      if (
+        !currentUser ||
+        customerApiSaving ||
+        customerApiSaveTimer ||
+        customerApiLocalChangeVersion > customerApiSavedChangeVersion
+      ) {
+        return;
+      }
+
+      customerApiPendingRevision = 0;
+      loadCustomerAppStateFromBackend(false).then((applied) => {
+        if (applied) renderAll();
+      });
+    }
+
+    function connectCustomerApiRealtime() {
+      if (!currentUser || typeof WebSocket === 'undefined') return;
+      if (
+        customerApiRealtimeSocket &&
+        (customerApiRealtimeSocket.readyState === WebSocket.CONNECTING ||
+          customerApiRealtimeSocket.readyState === WebSocket.OPEN)
+      ) {
+        return;
+      }
+
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const socket = new WebSocket(`${protocol}//${window.location.host}/api/events`);
+      customerApiRealtimeSocket = socket;
+      socket.onopen = () => {
+        customerApiRealtimeRetryDelay = 1000;
+        loadCustomerAppStateFromBackend(false).then((applied) => {
+          if (applied) renderAll();
+        });
+      };
+      socket.onmessage = (event) => {
+        let message;
+        try {
+          message = JSON.parse(event.data);
+        } catch (error) {
+          console.error('[Orange Farm Sync] Received an invalid backend realtime message.', error);
+          return;
+        }
+        if (message?.type !== 'STATE_UPDATED' || !Number.isSafeInteger(message.revision)) return;
+        customerApiPendingRevision = Math.max(customerApiPendingRevision, message.revision);
+        refreshPendingCustomerAppState();
+      };
+      socket.onerror = () => socket.close();
+      socket.onclose = () => {
+        if (customerApiRealtimeSocket === socket) customerApiRealtimeSocket = null;
+        if (!currentUser) return;
+        customerApiRealtimeReconnectTimer = setTimeout(
+          connectCustomerApiRealtime,
+          customerApiRealtimeRetryDelay,
+        );
+        customerApiRealtimeRetryDelay = Math.min(customerApiRealtimeRetryDelay * 2, 30000);
+      };
+    }
+
+    function startCustomerAppStatePolling() {
+      if (customerApiPollingTimer) clearInterval(customerApiPollingTimer);
+      if (!currentUser) return;
+
+      customerApiPollingTimer = setInterval(() => {
+        if (
+          document.hidden ||
+          !currentUser ||
+          customerApiSaving ||
+          customerApiSaveTimer ||
+          customerApiLocalChangeVersion > customerApiSavedChangeVersion ||
+          (typeof WebSocket !== 'undefined' &&
+            customerApiRealtimeSocket?.readyState === WebSocket.OPEN)
+        ) {
+          return;
+        }
+        loadCustomerAppStateFromBackend(false).then((applied) => {
+          if (applied) renderAll();
+        });
+      }, 5000);
+    }
+
+    function closeCustomerApiRealtime() {
+      if (customerApiRealtimeReconnectTimer) {
+        clearTimeout(customerApiRealtimeReconnectTimer);
+        customerApiRealtimeReconnectTimer = null;
+      }
+      if (customerApiRealtimeSocket) {
+        customerApiRealtimeSocket.onclose = null;
+        customerApiRealtimeSocket.close();
+        customerApiRealtimeSocket = null;
       }
     }
 
@@ -9388,8 +9668,16 @@
 
     function scheduleCustomerAppStateSave() {
       if (!customerApiLoaded) return;
+      customerApiLocalChangeVersion += 1;
+      if (customerApiSaving) {
+        customerApiSaveQueued = true;
+        return;
+      }
       if (customerApiSaveTimer) clearTimeout(customerApiSaveTimer);
-      customerApiSaveTimer = setTimeout(saveCustomerAppStateToBackend, 600);
+      customerApiSaveTimer = setTimeout(() => {
+        customerApiSaveTimer = null;
+        saveCustomerAppStateToBackend();
+      }, 600);
     }
 
     let realtimeConfig = {
@@ -31366,14 +31654,8 @@
       if (currentUser) {
         const loadedFromBackend = await loadCustomerAppStateFromBackend(false);
         if (!loadedFromBackend) scheduleCustomerAppStateSave();
-        if (customerApiPollingTimer) clearInterval(customerApiPollingTimer);
-        customerApiPollingTimer = setInterval(async () => {
-          if (document.hidden || !currentUser || customerApiSaving) return;
-          try {
-            await loadCustomerAppStateFromBackend(false);
-            renderAll();
-          } catch (error) {}
-        }, 5000);
+        connectCustomerApiRealtime();
+        startCustomerAppStatePolling();
       }
 
       // ผูก customerId และซิงค์รายการสินค้าจากออเดอร์เข้าแคตตาล็อกเสมอ (ทำงานได้ 100% แม้เบราว์เซอร์บล็อก localStorage)
@@ -31526,6 +31808,8 @@
         };
         try { localStorage.setItem(STORAGE_AUTH_USER, JSON.stringify(currentUser)); } catch(e) {}
         await loadCustomerAppStateFromBackend(false);
+        connectCustomerApiRealtime();
+        startCustomerAppStatePolling();
         syncAuthenticatedAttribution();
         if (errorMsg) errorMsg.classList.add('hidden');
         if (role === 'order_taker') {
@@ -31588,6 +31872,12 @@
         await customerApiFetch('/api/auth/logout', { method: 'POST' });
       } catch (error) {}
       currentUser = null;
+      closeCustomerApiRealtime();
+      if (customerApiPollingTimer) {
+        clearInterval(customerApiPollingTimer);
+        customerApiPollingTimer = null;
+      }
+      customerApiLoaded = false;
       try { localStorage.removeItem(STORAGE_AUTH_USER); } catch (e) {}
       const uIn = document.getElementById('login-username');
       const pIn = document.getElementById('login-password');
@@ -32224,6 +32514,7 @@
         `คุณต้องการปรับสถานะออเดอร์ช่องทาง "${chName}" ทั้งหมด ${matching.length} คิว ให้เป็น "จัดเสร็จแล้ว" พร้อมกันใช่หรือไม่?`,
         false,
         () => {
+          const previousStatuses = new Map(matching.map((order) => [String(order.id), order.status || 'pending']));
           const now = new Date();
           const todayDone = formatLocalDateISO(now);
           const nowTime = now.toTimeString().slice(0, 5);
@@ -32257,6 +32548,9 @@
               syncedAt: nowTime
             });
           }
+          matching.forEach((order) => {
+            rememberPendingOrderStatusChange(order, previousStatuses.get(String(order.id)));
+          });
           if (matching.length > 0) {
             window._lastCreatedOrUpdatedOrderId = matching[matching.length - 1].id;
             const archCh = document.getElementById('archive-filter-channel');
@@ -32358,6 +32652,7 @@
         `คุณต้องการปรับสถานะบิลที่จัดเสร็จแล้วทั้งหมด ${matching.length} คิว ให้เป็น "🚚 จัดส่งแล้ว" พร้อมกันใช่หรือไม่?`,
         false,
         () => {
+          const previousStatuses = new Map(matching.map((order) => [String(order.id), order.status || 'pending']));
           const now = new Date();
           const shipDate = formatLocalDateISO(now);
           const shipTime = now.toTimeString().slice(0, 5);
@@ -32394,6 +32689,9 @@
               syncedAt: shipTime
             });
           }
+          matching.forEach((order) => {
+            rememberPendingOrderStatusChange(order, previousStatuses.get(String(order.id)));
+          });
           window._lastCreatedOrUpdatedOrderId = matching[matching.length - 1].id;
           saveAll();
           playBeep();
@@ -34660,9 +34958,13 @@
       );
       if (adminPasswordChanged) {
         currentUser = null;
+        closeCustomerApiRealtime();
         customerApiLoaded = false;
         try { localStorage.removeItem(STORAGE_AUTH_USER); } catch (error) {}
-        if (customerApiPollingTimer) clearInterval(customerApiPollingTimer);
+        if (customerApiPollingTimer) {
+          clearInterval(customerApiPollingTimer);
+          customerApiPollingTimer = null;
+        }
         checkAuthGate();
         showToast(
           `เปลี่ยนรหัสผ่าน ${changedAccounts.join(', ')} แล้ว กรุณาเข้าสู่ระบบใหม่ด้วยรหัสผ่าน Admin ใหม่`,
@@ -36463,6 +36765,7 @@
             delete o.shippedAtTime;
             delete o.shippedAtTimestamp;
             recordOrderStatusEdit(o, prevStatus, 'ready', 'ย้อนสถานะจัดส่งแล้วกลับเป็นจัดเสร็จรอส่ง');
+            rememberPendingOrderStatusChange(o, prevStatus);
             saveAll();
             playBeep();
             renderAll();
@@ -36487,6 +36790,7 @@
             delete o.shippedAtTime;
             delete o.shippedAtTimestamp;
             recordOrderStatusEdit(o, prevStatus, newStatus, 'ดึงออเดอร์กลับไปกำลังจัด');
+            rememberPendingOrderStatusChange(o, prevStatus);
             saveAll();
             playBeep();
             renderAll();
@@ -36570,6 +36874,7 @@
         }
       }
 
+      rememberPendingOrderStatusChange(o, prevStatus);
       saveAll();
       playBeep();
       renderAll();
@@ -41589,6 +41894,7 @@
         actionType: actionType,
         updatedAt: Date.now(),
         updatedBy: getAuthenticatedActorUsername() || 'System',
+        customerApiRevision: customerApiRevision,
         orders: orders,
         orangeKgStock: orangeKgStock,
         boxStock: boxStock,
@@ -41633,31 +41939,40 @@
 
     function handleRemoteRealtimeUpdate(incomingData, forceApply = false) {
       if (!incomingData || (!forceApply && incomingData.senderId === localClientId)) return;
+      if (
+        Number.isSafeInteger(incomingData.customerApiRevision) &&
+        incomingData.customerApiRevision < customerApiRevision
+      ) {
+        return;
+      }
 
       isRemoteUpdateInProgress = true;
       try {
         const previousPendingCount = orders.filter(o => o.status === 'pending').length;
+        const rebased = rebasePendingOrderStatusChanges(incomingData);
+        const remoteData = rebased.data;
 
-        if (Array.isArray(incomingData.orders)) orders = incomingData.orders;
-        if (Array.isArray(incomingData.orangeKgStock)) orangeKgStock = incomingData.orangeKgStock;
-        if (Array.isArray(incomingData.boxStock)) boxStock = incomingData.boxStock;
-        if (Array.isArray(incomingData.basketStock)) basketStock = incomingData.basketStock;
-        if (Array.isArray(incomingData.customers)) customers = incomingData.customers;
-        if (Array.isArray(incomingData.auditLogs)) auditLogs = incomingData.auditLogs;
-        if (incomingData.systemSettings) systemSettings = Object.assign(systemSettings, incomingData.systemSettings);
-        if (Array.isArray(incomingData.radnaBranches)) radnaBranches = incomingData.radnaBranches;
-        if (Array.isArray(incomingData.stockLots)) stockLots = incomingData.stockLots;
-        if (Array.isArray(incomingData.outboundLogs)) outboundLogs = incomingData.outboundLogs;
-        if (typeof pricingChannels !== 'undefined' && Array.isArray(incomingData.pricingChannels)) pricingChannels = incomingData.pricingChannels;
-        if (typeof receivingSources !== 'undefined' && Array.isArray(incomingData.receivingSources)) receivingSources = incomingData.receivingSources;
-        if (typeof boxCategories !== 'undefined' && Array.isArray(incomingData.boxCategories) && incomingData.boxCategories.length > 0) { boxCategories = incomingData.boxCategories; ensureDefaultBoxCategoriesPresent(); }
-        if (typeof productCatalog !== 'undefined' && Array.isArray(incomingData.productCatalog)) { productCatalog = incomingData.productCatalog; }
-        if (typeof claimsRegistry !== 'undefined' && Array.isArray(incomingData.claimsRegistry)) { claimsRegistry = incomingData.claimsRegistry; }
-      if (typeof apManualRecords !== 'undefined' && Array.isArray(incomingData.apManualRecords)) { apManualRecords = incomingData.apManualRecords; }
-      if (typeof expectedHarvestBatches !== 'undefined' && Array.isArray(incomingData.expectedHarvestBatches)) { expectedHarvestBatches = incomingData.expectedHarvestBatches; }
+        if (Array.isArray(remoteData.orders)) orders = remoteData.orders;
+        if (Array.isArray(remoteData.orangeKgStock)) orangeKgStock = remoteData.orangeKgStock;
+        if (Array.isArray(remoteData.boxStock)) boxStock = remoteData.boxStock;
+        if (Array.isArray(remoteData.basketStock)) basketStock = remoteData.basketStock;
+        if (Array.isArray(remoteData.customers)) customers = remoteData.customers;
+        if (Array.isArray(remoteData.auditLogs)) auditLogs = remoteData.auditLogs;
+        if (remoteData.systemSettings) systemSettings = Object.assign(systemSettings, remoteData.systemSettings);
+        if (Array.isArray(remoteData.radnaBranches)) radnaBranches = remoteData.radnaBranches;
+        if (Array.isArray(remoteData.stockLots)) stockLots = remoteData.stockLots;
+        if (Array.isArray(remoteData.outboundLogs)) outboundLogs = remoteData.outboundLogs;
+        if (typeof pricingChannels !== 'undefined' && Array.isArray(remoteData.pricingChannels)) pricingChannels = remoteData.pricingChannels;
+        if (typeof receivingSources !== 'undefined' && Array.isArray(remoteData.receivingSources)) receivingSources = remoteData.receivingSources;
+        if (typeof boxCategories !== 'undefined' && Array.isArray(remoteData.boxCategories) && remoteData.boxCategories.length > 0) { boxCategories = remoteData.boxCategories; ensureDefaultBoxCategoriesPresent(); }
+        if (typeof productCatalog !== 'undefined' && Array.isArray(remoteData.productCatalog)) { productCatalog = remoteData.productCatalog; }
+        if (typeof claimsRegistry !== 'undefined' && Array.isArray(remoteData.claimsRegistry)) { claimsRegistry = remoteData.claimsRegistry; }
+        if (typeof apManualRecords !== 'undefined' && Array.isArray(remoteData.apManualRecords)) { apManualRecords = remoteData.apManualRecords; }
+        if (typeof expectedHarvestBatches !== 'undefined' && Array.isArray(remoteData.expectedHarvestBatches)) { expectedHarvestBatches = remoteData.expectedHarvestBatches; }
         if (typeof syncAllProductCatalogToPricingChannels === 'function') syncAllProductCatalogToPricingChannels();
 
         saveAll(true);
+        if (customerApiLoaded && rebased.changed) scheduleCustomerAppStateSave();
         renderAll();
 
         const newPendingCount = orders.filter(o => o.status === 'pending').length;
