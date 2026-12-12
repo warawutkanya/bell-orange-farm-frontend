@@ -452,6 +452,39 @@ test.describe('Orange Farm active HTML app E2E', () => {
     expect(savedSnapshots).toHaveLength(0)
   })
 
+  test('closes customer search results on outside click and still allows selecting a customer', async ({ page }) => {
+    await mockBackend(page, {
+      customerState: {
+        customers: [{
+          id: 'E2E-CUSTOMER',
+          category: 'general',
+          name: 'E2E Dropdown Customer',
+          phone: '081-234-5678',
+          address: 'E2E test address',
+          ordersCount: 0,
+          totalBoxes: 0,
+        }],
+      },
+    })
+    await page.goto('/')
+    await login(page, 'admin')
+    await page.evaluate(() => window.openAddOrderModal('general'))
+
+    const searchInput = page.locator('#gen-customer-search-input')
+    const results = page.locator('#gen-customer-search-results')
+    await searchInput.fill('Dropdown')
+    await expect(results).toBeVisible()
+
+    await page.locator('#gen-customer-name').click()
+    await expect(results).toBeHidden()
+
+    await searchInput.fill('Dropdown')
+    await expect(results).toBeVisible()
+    await results.getByText('E2E Dropdown Customer', { exact: true }).click()
+    await expect(results).toBeHidden()
+    await expect(searchInput).toHaveValue('E2E Dropdown Customer (081-234-5678)')
+  })
+
   test('saves a normal order with the exact selected quantity to the mocked API', async ({ page }) => {
     const { savedSnapshots } = await mockBackend(page)
     await page.goto('/')

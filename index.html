@@ -41936,6 +41936,40 @@
       }
     }
 
+    function closeCustomerSearchResultsOnOutsidePointer(event) {
+      const searchPickers = [
+        {
+          inputId: 'gen-customer-search-input',
+          clearButtonId: 'btn-clear-gen-cust-search',
+          resultsId: 'gen-customer-search-results',
+        },
+        {
+          inputId: 'kg-customer-search-input',
+          clearButtonId: 'btn-clear-kg-cust-search',
+          resultsId: 'kg-customer-search-results',
+        },
+      ];
+
+      searchPickers.forEach(({ inputId, clearButtonId, resultsId }) => {
+        const resultsBox = document.getElementById(resultsId);
+        if (!resultsBox || resultsBox.classList.contains('hidden')) return;
+
+        const searchInput = document.getElementById(inputId);
+        const clearButton = document.getElementById(clearButtonId);
+        if (
+          searchInput?.contains(event.target) ||
+          clearButton?.contains(event.target) ||
+          resultsBox.contains(event.target)
+        ) {
+          return;
+        }
+
+        resultsBox.classList.add('hidden');
+      });
+    }
+
+    document.addEventListener('pointerdown', closeCustomerSearchResultsOnOutsidePointer);
+
     function onGenCustomerSearchInput(rawQuery, isFocusEvent = false) {
       const q = (rawQuery || '').trim();
       const qLower = q.toLowerCase();
