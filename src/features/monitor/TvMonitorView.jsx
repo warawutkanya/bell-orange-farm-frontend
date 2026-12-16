@@ -138,11 +138,6 @@ function TvMonitorView() {
                 <ul className="monitor-order-list">
                   {columnOrders.map((order) => {
                     const nextStatus = getNextStatus(column.status)
-                    const deliveryMethod =
-                      order.deliveryMethod ||
-                      order.shippingMethod ||
-                      order.deliveryType ||
-                      'ไม่ระบุ'
                     return (
                       <li className="monitor-order-card" key={order.id}>
                         <div className="monitor-order-topline">
@@ -152,11 +147,7 @@ function TvMonitorView() {
                           </span>
                         </div>
                         <p>{order.customer}</p>
-                        <div className="monitor-order-delivery">
-                          <span>🚚 วิธีจัดส่ง</span>
-                          <strong>{deliveryMethod}</strong>
-                        </div>
-                        <dl className="monitor-order-summary">
+                        <dl>
                           <div>
                             <dt>ช่องทาง</dt>
                             <dd>{order.channel}</dd>
@@ -174,25 +165,6 @@ function TvMonitorView() {
                             <dd>{order.boxes} ใบ</dd>
                           </div>
                         </dl>
-                        <div className="monitor-order-items">
-                          <strong>รายการสินค้า</strong>
-                          {order.items?.length ? (
-                            <ul>
-                              {order.items.map((item, index) => (
-                                <li key={item.id || `${item.name}-${index}`}>
-                                  <span>{item.name}</span>
-                                  <strong>
-                                    {item.quantity} {item.unit}
-                                  </strong>
-                                </li>
-                              ))}
-                            </ul>
-                          ) : (
-                            <p>
-                              {order.orangeKg || 0} กก. · {order.boxes || 0} กล่อง
-                            </p>
-                          )}
-                        </div>
                         <button
                           className="primary-button monitor-status-button"
                           type="button"
