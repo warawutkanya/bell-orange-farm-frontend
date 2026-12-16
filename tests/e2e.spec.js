@@ -394,6 +394,54 @@ test.describe('Orange Farm active HTML app E2E', () => {
     await expect(printedOrderLabels).toHaveCount(2)
   })
 
+  test('prints the fixed payment account above order notes on customer invoices', async ({ page }) => {
+    await mockBackend(page, {
+      customerState: {
+        orders: [{
+          id: 'E2E-PAYMENT-ACCOUNT',
+          orderNo: 'ORD-E2E-PAYMENT-ACCOUNT',
+          queueNo: 1,
+          channel: 'general',
+          orderTaker: 'admin',
+          customerName: 'Invoice Test Customer',
+          phone: '0812345678',
+          address: 'E2E invoice address',
+          deliveryDate: new Date().toISOString().slice(0, 10),
+          items: [],
+          notes: 'หมายเหตุทดสอบ',
+          status: 'packing',
+        }],
+      },
+    })
+    await page.goto('/')
+    await login(page, 'admin')
+    await page.evaluate(() => {
+      window.print = () => {}
+      window.openInvoiceModal('E2E-PAYMENT-ACCOUNT')
+    })
+
+    const bankInfo = page.locator('#modal-invoice #inv-payment-bank-box')
+    await expect(bankInfo).toBeVisible()
+    await expect(bankInfo).toContainText('ธนาคารกสิกรไทย • 242-8-86918-9')
+    await expect(bankInfo).toContainText('ชื่อบัญชี: กัลยกร อาวรณ์')
+    await expect(bankInfo).toContainText('โอนเงินเข้าบัญชีนี้เท่านั้น')
+    await expect(page.locator('#inv-order-notes')).toHaveText('หมายเหตุทดสอบ')
+
+    await page.evaluate(() => window.executePrintInvoice())
+    await expect(page.locator('#print-receipt-sheet #inv-payment-bank-box')).toContainText('242-8-86918-9')
+
+    await page.evaluate(() => window.openInvoiceModal({
+      id: 'E2E-AP-INVOICE',
+      orderNo: 'AP-E2E',
+      isApInvoice: true,
+      customerName: 'E2E Supplier',
+      items: [],
+      discountAmount: 0,
+      shippingCost: 0,
+    }))
+    await expect(bankInfo).toBeHidden()
+  })
+
   test('tracks packing, shipping, and reverted statuses as red edit audit entries with the operator', async ({ page }) => {
     const today = new Date()
     const deliveryDate = [
