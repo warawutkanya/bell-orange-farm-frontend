@@ -5815,7 +5815,6 @@
             <div id="pos-intake-mode-bar" class="inline-flex items-center gap-0.5 bg-slate-900/95 p-0.5 rounded-xl border border-slate-800 text-[10px]">
               <button type="button" id="btn-pos-mode-normal" onclick="setPosIntakeOrderMode('normal')" class="px-2 py-1 rounded-lg font-extrabold bg-gradient-to-r from-orange-600 to-amber-600 text-white shadow transition-all whitespace-nowrap">🍊 ปกติ</button>
               <button type="button" id="btn-pos-mode-credit" onclick="setPosIntakeOrderMode('credit')" class="px-2 py-1 rounded-lg font-semibold text-amber-300 hover:bg-slate-800 transition-all whitespace-nowrap">💳 ลูกหนี้</button>
-              <button type="button" id="btn-pos-mode-preorder" onclick="setPosIntakeOrderMode('preorder')" class="px-2 py-1 rounded-lg font-semibold text-violet-300 hover:bg-slate-800 transition-all whitespace-nowrap">🗓️ จอง</button>
             </div>
 
             <!-- Logged-in username is the immutable creator identity for this order. -->
@@ -64859,7 +64858,6 @@
 
       const bNorm = document.getElementById('btn-pos-mode-normal');
       const bCred = document.getElementById('btn-pos-mode-credit');
-      const bPre = document.getElementById('btn-pos-mode-preorder');
 
       if (bNorm) {
         bNorm.className = currentPosIntakeMode === 'normal'
@@ -64870,11 +64868,6 @@
         bCred.className = currentPosIntakeMode === 'credit'
           ? 'px-2 py-1 rounded-lg font-extrabold bg-amber-500 text-slate-950 shadow transition-all whitespace-nowrap'
           : 'px-2 py-1 rounded-lg font-semibold text-amber-300 hover:bg-slate-800 transition-all whitespace-nowrap';
-      }
-      if (bPre) {
-        bPre.className = currentPosIntakeMode === 'preorder'
-          ? 'px-2 py-1 rounded-lg font-extrabold bg-violet-600 text-white shadow transition-all whitespace-nowrap'
-          : 'px-2 py-1 rounded-lg font-semibold text-violet-300 hover:bg-slate-800 transition-all whitespace-nowrap';
       }
     }
 
