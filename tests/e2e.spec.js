@@ -343,6 +343,57 @@ test.describe('Orange Farm active HTML app E2E', () => {
     await expect(rows.nth(2)).toContainText('ORD-E2E-1')
   })
 
+  test('prints only selected order labels from the active daily filters', async ({ page }) => {
+    const today = new Date()
+    const deliveryDate = [
+      today.getFullYear(),
+      String(today.getMonth() + 1).padStart(2, '0'),
+      String(today.getDate()).padStart(2, '0'),
+    ].join('-')
+
+    await mockBackend(page, {
+      customerState: {
+        orders: [1, 2].map((queueNo) => ({
+          id: `E2E-LABEL-${queueNo}`,
+          orderNo: `ORD-E2E-LABEL-${queueNo}`,
+          queueNo,
+          channel: 'general',
+          orderTaker: 'admin',
+          customerName: `Label Customer ${queueNo}`,
+          phone: '0812345678',
+          address: 'E2E label address',
+          shippingMethod: 'มารับเอง',
+          deliveryDate,
+          items: [],
+          status: 'packing',
+        })),
+      },
+    })
+    await page.goto('/')
+    await login(page, 'admin')
+    await page.evaluate(() => {
+      window.print = () => {}
+      window.switchView('admin')
+    })
+
+    await page.locator('#btn-select-print-labels').click()
+    const selectionModal = page.locator('#modal-select-print-labels')
+    await expect(selectionModal).toBeVisible()
+    const orderCheckboxes = selectionModal.locator('input[data-print-order-id]')
+    await expect(orderCheckboxes).toHaveCount(2)
+    await orderCheckboxes.nth(1).check()
+    await expect(page.locator('#selected-print-label-count')).toHaveText('1')
+    await selectionModal.locator('#btn-print-selected-order-labels').click()
+
+    await expect(selectionModal).toBeHidden()
+    const printedOrderLabels = page.locator('#print-receipt-sheet .print-label-page .print-label-order-no')
+    await expect(printedOrderLabels).toHaveCount(1)
+    await expect(printedOrderLabels).toHaveText('#E2E-LABEL-2 (คิว #2)')
+
+    await page.locator('#btn-print-all-order-labels').click()
+    await expect(printedOrderLabels).toHaveCount(2)
+  })
+
   test('tracks packing, shipping, and reverted statuses as red edit audit entries with the operator', async ({ page }) => {
     const today = new Date()
     const deliveryDate = [
