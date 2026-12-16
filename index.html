@@ -65446,11 +65446,14 @@
 
       const _prevCloseAddModal = closeAddOrderModal;
       closeAddOrderModal = function() {
+        const wasEditingOrder = Boolean(editingOrderId);
         const res = _prevCloseAddModal.apply(this, arguments);
         if (activeViewName === 'pos_intake') {
           dockOrderWorkbenchTo('pos_view');
           resetDockedPosOrderForm();
           renderPosStationKpisAndRecent();
+        } else if (wasEditingOrder) {
+          resetDockedPosOrderForm();
         }
         return res;
       };

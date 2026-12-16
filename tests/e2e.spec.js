@@ -583,6 +583,40 @@ test.describe('Orange Farm active HTML app E2E', () => {
     expect(savedSnapshots).toHaveLength(0)
   })
 
+  test('discards an unsaved edit before returning to order intake', async ({ page }) => {
+    await mockBackend(page, {
+      customerState: {
+        orders: [{
+          id: 'E2E-CANCEL-EDIT',
+          orderNo: 'ORD-E2E-CANCEL-EDIT',
+          queueNo: 1,
+          channel: 'general',
+          orderTaker: 'admin',
+          customerName: 'Cancelled Edit Order',
+          phone: '0812345678',
+          address: 'E2E test address',
+          deliveryDate: new Date().toISOString().slice(0, 10),
+          items: [],
+          status: 'pending',
+        }],
+      },
+    })
+    await page.goto('/')
+    await login(page, 'admin')
+    await page.evaluate(() => window.switchView('admin'))
+    await page.evaluate(() => window.openEditOrderModal('E2E-CANCEL-EDIT'))
+
+    const quantity = page.locator('#gen-addon-boxes-grid input[data-role="qty"]').first()
+    await quantity.fill('75')
+    await page.locator('#btn-close-order-modal-x').click()
+    await page.evaluate(() => window.switchView('pos_intake'))
+
+    await expect(page.locator('#view-pos_intake')).toBeVisible()
+    await expect(quantity).toHaveValue('0')
+    await expect(page.locator('#order-modal-live-summary')).toContainText('ยังไม่ได้ระบุจำนวนสินค้า')
+    await expect(page.locator('#order-modal-inline-error')).toBeHidden()
+  })
+
   test('closes customer search results on outside click and still allows selecting a customer', async ({ page }) => {
     await mockBackend(page, {
       customerState: {
