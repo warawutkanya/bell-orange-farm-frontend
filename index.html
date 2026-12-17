@@ -8968,17 +8968,28 @@
     let isCloudSyncActive = false;
     let isRemoteUpdateInProgress = false;
     let customerApiRevision = 1;
+    let customerApiFarmRevision = 0;
+    let customerApiSnapshotExists = false;
     let customerApiLoaded = false;
     let customerApiSaving = false;
     let customerApiSaveQueued = false;
     let customerApiSaveTimer = null;
     let customerApiPollingTimer = null;
+    let customerApiPollingScheduledDelay = 0;
+    let customerApiPollingDelay = 5000;
+    let customerApiPollingFailures = 0;
     let customerApiLocalChangeVersion = 0;
     let customerApiSavedChangeVersion = 0;
     let customerApiPendingRevision = 0;
+    let customerApiPendingRefresh = false;
+    let customerApiRefreshPromise = null;
+    let customerApiRefreshRequested = false;
+    let customerApiForceRefreshRequested = false;
+    let customerApiLastRefreshFailed = false;
     let customerApiRealtimeSocket = null;
     let customerApiRealtimeReconnectTimer = null;
     let customerApiRealtimeRetryDelay = 1000;
+    let customerApiVisibilityHandler = null;
     let pendingOrderStatusChanges = new Map();
 
     function getAuthenticatedActorName() {
@@ -9500,73 +9511,175 @@
       if (missingOrders.length > 0) orders = [...orders, ...missingOrders];
     }
 
-    async function loadCustomerAppStateFromBackend(showLoadedToast = false, { forceApply = false } = {}) {
-      try {
-        const response = await customerApiFetch('/api/customer-state', { cache: 'no-store' });
-        const payload = response.headers.get('content-type')?.includes('application/json')
-          ? await response.json()
-          : null;
-        if (!response.ok) throw new Error(payload?.error || 'โหลดข้อมูล TiDB ไม่สำเร็จ');
-        const incomingRevision = Number(payload.revision || 1);
-        if (!Number.isSafeInteger(incomingRevision) || incomingRevision < 1) {
-          throw new Error('revision ของข้อมูลระบบไม่ถูกต้อง');
-        }
-        if (customerApiLoaded && incomingRevision <= customerApiRevision) return false;
-        if (
-          !forceApply &&
-          (customerApiSaving ||
-            customerApiSaveTimer ||
-            customerApiLocalChangeVersion > customerApiSavedChangeVersion)
-        ) {
-          customerApiPendingRevision = Math.max(customerApiPendingRevision, incomingRevision);
-          return false;
-        }
-
-        let appState = payload.data;
-        if (
-          payload.snapshotExists === false &&
-          Array.isArray(appState?.apManualRecords) &&
-          Array.isArray(apManualRecords)
-        ) {
-          const recordsById = new Map(
-            apManualRecords.map((record) => [String(record?.id || ''), record]),
-          );
-          appState = {
-            ...appState,
-            apManualRecords: [
-              ...recordsById.values(),
-              ...appState.apManualRecords.filter((record) =>
-                !recordsById.has(String(record?.id || '')),
-              ),
-            ],
-          };
-        }
-        const rebased = forceApply
-          ? rebasePendingOrderStatusChanges(appState)
-          : { data: appState, changed: false, reapplied: false, superseded: false };
-        appState = rebased.data;
-        const applied = applyCustomerAppState(appState);
-        mergeDatabaseCreditOrders(payload.databaseCreditOrders);
-        customerApiRevision = incomingRevision;
-        if (applied) {
-          customerApiLoaded = true;
-          if (forceApply) {
-            customerApiSavedChangeVersion = customerApiLocalChangeVersion;
-          }
-          if (forceApply && rebased.changed) scheduleCustomerAppStateSave();
-          if (showLoadedToast) showToast('โหลดข้อมูลล่าสุดจาก TiDB สำเร็จ', 'success');
-          return true;
-        }
-        customerApiLoaded = true;
-        if (forceApply) {
-          customerApiSavedChangeVersion = customerApiLocalChangeVersion;
-          if (rebased.changed) scheduleCustomerAppStateSave();
-        }
-        return false;
-      } catch (error) {
-        showToast(error instanceof Error ? error.message : 'เชื่อมต่อ TiDB ไม่สำเร็จ', 'warn');
-        return false;
+    async function loadCustomerAppStateFromBackend(
+      showLoadedToast = false,
+      { forceApply = false, silent = false } = {},
+    ) {
+      if (customerApiRefreshPromise) {
+        customerApiRefreshRequested = true;
+        customerApiForceRefreshRequested ||= forceApply;
+        return customerApiRefreshPromise;
       }
+
+      customerApiForceRefreshRequested = forceApply;
+      customerApiRefreshPromise = (async () => {
+        let anyApplied = false;
+        do {
+          customerApiRefreshRequested = false;
+          const applyLatest = customerApiForceRefreshRequested;
+          customerApiForceRefreshRequested = false;
+          customerApiLastRefreshFailed = false;
+
+          try {
+            let observedRevision = null;
+            let observedFarmRevision = null;
+            let observedSnapshotExists = null;
+            if (customerApiLoaded && !applyLatest) {
+              const revisionResponse = await customerApiFetch(
+                '/api/customer-state/revision',
+                { cache: 'no-store' },
+              );
+              const revisionPayload = revisionResponse.headers
+                .get('content-type')
+                ?.includes('application/json')
+                ? await revisionResponse.json()
+                : null;
+              if (!revisionResponse.ok) {
+                throw new Error(revisionPayload?.error || 'ตรวจสอบ revision จาก TiDB ไม่สำเร็จ');
+              }
+              observedRevision = Number(revisionPayload?.revision);
+              observedFarmRevision = Number(revisionPayload?.farmRevision);
+              observedSnapshotExists = revisionPayload?.snapshotExists === true;
+              if (
+                !Number.isSafeInteger(observedRevision) ||
+                observedRevision < 1 ||
+                !Number.isSafeInteger(observedFarmRevision) ||
+                observedFarmRevision < 1
+              ) {
+                throw new Error('revision ของข้อมูลระบบไม่ถูกต้อง');
+              }
+              if (
+                observedRevision <= customerApiRevision &&
+                observedFarmRevision <= customerApiFarmRevision &&
+                observedSnapshotExists === customerApiSnapshotExists
+              ) {
+                customerApiPendingRefresh = false;
+                customerApiPendingRevision = 0;
+                continue;
+              }
+            }
+            if (
+              !applyLatest &&
+              (customerApiSaving ||
+                customerApiSaveTimer ||
+                customerApiLocalChangeVersion > customerApiSavedChangeVersion)
+            ) {
+              customerApiPendingRevision = Math.max(
+                customerApiPendingRevision,
+                observedRevision ?? customerApiRevision,
+              );
+              customerApiPendingRefresh = true;
+              continue;
+            }
+
+            const response = await customerApiFetch(
+              '/api/customer-state',
+              { cache: 'no-store' },
+            );
+            const payload = response.headers.get('content-type')?.includes('application/json')
+              ? await response.json()
+              : null;
+            if (!response.ok) throw new Error(payload?.error || 'โหลดข้อมูล TiDB ไม่สำเร็จ');
+            const incomingRevision = Number(payload.revision || 1);
+            const incomingFarmRevision = payload.farmRevision === undefined
+              ? customerApiFarmRevision
+              : Number(payload.farmRevision);
+            const incomingSnapshotExists = payload.snapshotExists !== false;
+            if (
+              !Number.isSafeInteger(incomingRevision) ||
+              incomingRevision < 1 ||
+              !Number.isSafeInteger(incomingFarmRevision) ||
+              incomingFarmRevision < 1
+            ) {
+              throw new Error('revision ของข้อมูลระบบไม่ถูกต้อง');
+            }
+            if (
+              observedSnapshotExists === true &&
+              (!incomingSnapshotExists ||
+                incomingRevision < observedRevision ||
+                incomingFarmRevision < observedFarmRevision)
+            ) {
+              throw new Error('Snapshot ที่โหลดได้เก่ากว่า revision ล่าสุด');
+            }
+            if (
+              customerApiLoaded &&
+              !applyLatest &&
+              incomingRevision <= customerApiRevision &&
+              incomingFarmRevision <= customerApiFarmRevision &&
+              incomingSnapshotExists === customerApiSnapshotExists
+            ) {
+              continue;
+            }
+
+            let appState = payload.data;
+            if (
+              payload.snapshotExists === false &&
+              Array.isArray(appState?.apManualRecords) &&
+              Array.isArray(apManualRecords)
+            ) {
+              const recordsById = new Map(
+                apManualRecords.map((record) => [String(record?.id || ''), record]),
+              );
+              appState = {
+                ...appState,
+                apManualRecords: [
+                  ...recordsById.values(),
+                  ...appState.apManualRecords.filter((record) =>
+                    !recordsById.has(String(record?.id || '')),
+                  ),
+                ],
+              };
+            }
+            const rebased = applyLatest
+              ? rebasePendingOrderStatusChanges(appState)
+              : { data: appState, changed: false, reapplied: false, superseded: false };
+            appState = rebased.data;
+            const applied = applyCustomerAppState(appState);
+            mergeDatabaseCreditOrders(payload.databaseCreditOrders);
+            customerApiRevision = incomingRevision;
+            customerApiFarmRevision = incomingFarmRevision;
+            customerApiSnapshotExists = incomingSnapshotExists;
+            customerApiPendingRefresh = false;
+            customerApiPendingRevision = 0;
+            customerApiLoaded = true;
+            anyApplied ||= applied;
+            if (applyLatest) {
+              customerApiSavedChangeVersion = customerApiLocalChangeVersion;
+              if (rebased.changed) scheduleCustomerAppStateSave();
+            }
+            if (showLoadedToast && applied) {
+              showToast('โหลดข้อมูลล่าสุดจาก TiDB สำเร็จ', 'success');
+            }
+          } catch (error) {
+            customerApiLastRefreshFailed = true;
+            if (!silent) {
+              showToast(
+                error instanceof Error ? error.message : 'เชื่อมต่อ TiDB ไม่สำเร็จ',
+                'warn',
+              );
+            }
+            break;
+          }
+        } while (customerApiRefreshRequested);
+
+        return anyApplied;
+      })().finally(() => {
+        customerApiRefreshPromise = null;
+        if (customerApiRefreshRequested && currentUser) {
+          loadCustomerAppStateFromBackend(false, { silent: true });
+        }
+      });
+      return customerApiRefreshPromise;
     }
 
     async function saveCustomerAppStateToBackend() {
@@ -9612,6 +9725,10 @@
           }
 
           customerApiRevision = Number(payload.revision);
+          if (Number.isSafeInteger(Number(payload.farmRevision))) {
+            customerApiFarmRevision = Number(payload.farmRevision);
+          }
+          customerApiSnapshotExists = true;
           customerApiSavedChangeVersion = Math.max(
             customerApiSavedChangeVersion,
             snapshotChangeVersion,
@@ -9645,7 +9762,7 @@
     }
 
     function refreshPendingCustomerAppState() {
-      if (customerApiPendingRevision <= customerApiRevision) {
+      if (!customerApiPendingRefresh && customerApiPendingRevision <= customerApiRevision) {
         customerApiPendingRevision = 0;
         return;
       }
@@ -9658,8 +9775,7 @@
         return;
       }
 
-      customerApiPendingRevision = 0;
-      loadCustomerAppStateFromBackend(false).then((applied) => {
+      loadCustomerAppStateFromBackend(false, { silent: true }).then((applied) => {
         if (applied) renderAll();
       });
     }
@@ -9679,7 +9795,8 @@
       customerApiRealtimeSocket = socket;
       socket.onopen = () => {
         customerApiRealtimeRetryDelay = 1000;
-        loadCustomerAppStateFromBackend(false).then((applied) => {
+        scheduleCustomerAppStatePolling();
+        loadCustomerAppStateFromBackend(false, { silent: true }).then((applied) => {
           if (applied) renderAll();
         });
       };
@@ -9693,6 +9810,7 @@
         }
         if (message?.type !== 'STATE_UPDATED' || !Number.isSafeInteger(message.revision)) return;
         customerApiPendingRevision = Math.max(customerApiPendingRevision, message.revision);
+        customerApiPendingRefresh = true;
         refreshPendingCustomerAppState();
       };
       socket.onerror = () => socket.close();
@@ -9704,29 +9822,76 @@
           customerApiRealtimeRetryDelay,
         );
         customerApiRealtimeRetryDelay = Math.min(customerApiRealtimeRetryDelay * 2, 30000);
+        scheduleCustomerAppStatePolling();
       };
     }
 
-    function startCustomerAppStatePolling() {
-      if (customerApiPollingTimer) clearInterval(customerApiPollingTimer);
-      if (!currentUser) return;
+    function scheduleCustomerAppStatePolling() {
+      if (!currentUser || document.hidden) {
+        if (customerApiPollingTimer) clearTimeout(customerApiPollingTimer);
+        customerApiPollingTimer = null;
+        customerApiPollingScheduledDelay = 0;
+        return;
+      }
 
-      customerApiPollingTimer = setInterval(() => {
+      const socketConnected = typeof WebSocket !== 'undefined' &&
+        customerApiRealtimeSocket?.readyState === WebSocket.OPEN;
+      const delay = socketConnected ? 30000 : customerApiPollingDelay;
+      if (customerApiPollingTimer && customerApiPollingScheduledDelay <= delay) return;
+      if (customerApiPollingTimer) clearTimeout(customerApiPollingTimer);
+      customerApiPollingScheduledDelay = delay;
+      customerApiPollingTimer = setTimeout(async () => {
+        customerApiPollingTimer = null;
+        customerApiPollingScheduledDelay = 0;
+        if (!currentUser || document.hidden) return;
         if (
-          document.hidden ||
-          !currentUser ||
           customerApiSaving ||
           customerApiSaveTimer ||
           customerApiLocalChangeVersion > customerApiSavedChangeVersion ||
           (typeof WebSocket !== 'undefined' &&
             customerApiRealtimeSocket?.readyState === WebSocket.OPEN)
         ) {
+          scheduleCustomerAppStatePolling();
           return;
         }
-        loadCustomerAppStateFromBackend(false).then((applied) => {
+
+        const applied = await loadCustomerAppStateFromBackend(false, { silent: true });
+        if (applied) renderAll();
+        if (customerApiLastRefreshFailed) {
+          customerApiPollingFailures += 1;
+          customerApiPollingDelay = Math.min(5000 * (2 ** customerApiPollingFailures), 30000);
+        } else {
+          customerApiPollingFailures = 0;
+          customerApiPollingDelay = 5000;
+        }
+        scheduleCustomerAppStatePolling();
+      }, delay);
+    }
+
+    function startCustomerAppStatePolling() {
+      if (customerApiPollingTimer) clearTimeout(customerApiPollingTimer);
+      customerApiPollingTimer = null;
+      customerApiPollingScheduledDelay = 0;
+      if (customerApiVisibilityHandler) {
+        document.removeEventListener('visibilitychange', customerApiVisibilityHandler);
+      }
+      if (!currentUser) return;
+
+      customerApiVisibilityHandler = () => {
+        if (document.hidden) {
+          if (customerApiPollingTimer) clearTimeout(customerApiPollingTimer);
+          customerApiPollingTimer = null;
+          return;
+        }
+        loadCustomerAppStateFromBackend(false, { silent: true }).then((applied) => {
           if (applied) renderAll();
+          scheduleCustomerAppStatePolling();
         });
-      }, 5000);
+      };
+      document.addEventListener('visibilitychange', customerApiVisibilityHandler);
+      customerApiPollingDelay = 5000;
+      customerApiPollingFailures = 0;
+      scheduleCustomerAppStatePolling();
     }
 
     function closeCustomerApiRealtime() {
@@ -9738,6 +9903,14 @@
         customerApiRealtimeSocket.onclose = null;
         customerApiRealtimeSocket.close();
         customerApiRealtimeSocket = null;
+      }
+      if (customerApiPollingTimer) {
+        clearTimeout(customerApiPollingTimer);
+        customerApiPollingTimer = null;
+      }
+      if (customerApiVisibilityHandler) {
+        document.removeEventListener('visibilitychange', customerApiVisibilityHandler);
+        customerApiVisibilityHandler = null;
       }
     }
 
@@ -31962,7 +32135,7 @@
       currentUser = null;
       closeCustomerApiRealtime();
       if (customerApiPollingTimer) {
-        clearInterval(customerApiPollingTimer);
+        clearTimeout(customerApiPollingTimer);
         customerApiPollingTimer = null;
       }
       customerApiLoaded = false;
@@ -35059,7 +35232,7 @@
         customerApiLoaded = false;
         try { localStorage.removeItem(STORAGE_AUTH_USER); } catch (error) {}
         if (customerApiPollingTimer) {
-          clearInterval(customerApiPollingTimer);
+          clearTimeout(customerApiPollingTimer);
           customerApiPollingTimer = null;
         }
         checkAuthGate();

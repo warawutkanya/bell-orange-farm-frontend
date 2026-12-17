@@ -37,7 +37,11 @@ async function mockBackend(page, {
   let currentCustomerState = customerState
   let conflictReturned = false
   let realtimeSocket = null
+  let realtimeConnections = 0
   let customerStateSaveStarted = false
+  let fullCustomerStateReads = 0
+  let customerStateRevisionChecks = 0
+  let customerSnapshotExists = true
   const users = [
     { id: 'USR-admin', username: 'admin', displayName: 'Admin Display', role: 'admin', active: true },
     { id: 'USR-bank', username: 'bank', displayName: 'Bank Owner Display', role: 'admin', active: true },
@@ -45,6 +49,7 @@ async function mockBackend(page, {
     { id: 'USR-staff', username: 'staff', displayName: 'Staff Display', role: 'staff', active: true },
   ]
   let revision = 1
+  let farmRevision = 1
 
   await page.addInitScript(() => {
     localStorage.clear()
@@ -52,6 +57,7 @@ async function mockBackend(page, {
   })
 
   await page.context().routeWebSocket('ws://127.0.0.1:4173/api/events', (socket) => {
+    realtimeConnections += 1
     if (keepWebSocketOpen) {
       realtimeSocket = socket
     } else {
@@ -143,12 +149,31 @@ async function mockBackend(page, {
     })
   })
 
+  await page.route('**/api/customer-state/revision', async (route) => {
+    customerStateRevisionChecks += 1
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        revision,
+        farmRevision,
+        snapshotExists: customerSnapshotExists,
+      }),
+    })
+  })
+
   await page.route('**/api/customer-state', async (route) => {
     if (route.request().method() === 'GET') {
+      fullCustomerStateReads += 1
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ revision, data: currentCustomerState }),
+        body: JSON.stringify({
+          revision,
+          farmRevision,
+          data: currentCustomerState,
+          snapshotExists: customerSnapshotExists,
+        }),
       })
       return
     }
@@ -162,6 +187,7 @@ async function mockBackend(page, {
       conflictReturned = true
       currentCustomerState = customerStateAfterConflict
       revision += 1
+      farmRevision += 1
       await route.fulfill({
         status: 409,
         contentType: 'application/json',
@@ -173,21 +199,37 @@ async function mockBackend(page, {
     savedSnapshots.push(payload.data)
     currentCustomerState = payload.data
     revision += 1
+    farmRevision += 1
+    customerSnapshotExists = true
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ revision, data: payload.data }),
+      body: JSON.stringify({ revision, farmRevision, data: payload.data }),
     })
   })
 
   return {
     savedSnapshots,
     updatedUsers,
+    fullCustomerStateReads: () => fullCustomerStateReads,
+    customerStateRevisionChecks: () => customerStateRevisionChecks,
+    customerRevision: () => revision,
+    realtimeConnections: () => realtimeConnections,
+    disconnectRealtime() {
+      if (!realtimeSocket) throw new Error('Realtime WebSocket is not connected')
+      realtimeSocket.close()
+    },
     publishStateUpdate(data, nextRevision) {
       currentCustomerState = data
       revision = nextRevision
+      farmRevision = Math.max(farmRevision + 1, nextRevision)
       if (!realtimeSocket) throw new Error('Realtime WebSocket is not connected')
       realtimeSocket.send(JSON.stringify({ type: 'STATE_UPDATED', revision }))
+    },
+    publishFarmStateUpdate() {
+      farmRevision += 1
+      if (!realtimeSocket) throw new Error('Realtime WebSocket is not connected')
+      realtimeSocket.send(JSON.stringify({ type: 'STATE_UPDATED', revision: farmRevision }))
     },
     isRealtimeConnected: () => Boolean(realtimeSocket),
     isCustomerStateSaveStarted: () => customerStateSaveStarted,
@@ -591,6 +633,8 @@ test.describe('Orange Farm active HTML app E2E', () => {
     await page.goto('/')
     await login(page, 'admin')
     await expect.poll(realtime.isRealtimeConnected).toBe(true)
+    await expect.poll(realtime.fullCustomerStateReads).toBe(1)
+    await expect.poll(realtime.customerStateRevisionChecks).toBeGreaterThan(0)
     await page.evaluate(() => window.switchView('admin'))
     await page.locator('#admin-upcoming-date-tabs [data-order-date-tab="all"]').click()
 
@@ -601,6 +645,91 @@ test.describe('Orange Farm active HTML app E2E', () => {
       auditLogs: [],
     }, 2)
     await expect(orderRow).toContainText('จัดส่งแล้ว')
+    await expect.poll(realtime.fullCustomerStateReads).toBe(2)
+  })
+
+  test('uses revision checks instead of reloading an unchanged snapshot during fallback polling', async ({ page }) => {
+    const realtime = await mockBackend(page, {
+      customerState: { orders: [], auditLogs: [] },
+    })
+    await page.goto('/')
+    await login(page, 'admin')
+
+    await expect.poll(realtime.fullCustomerStateReads).toBe(1)
+    await expect.poll(realtime.customerStateRevisionChecks, { timeout: 8000 }).toBeGreaterThan(0)
+    expect(realtime.fullCustomerStateReads()).toBe(1)
+  })
+
+  test('pauses fallback polling while hidden and checks revisions when visible again', async ({ page }) => {
+    const realtime = await mockBackend(page, {
+      customerState: { orders: [], auditLogs: [] },
+    })
+    await page.goto('/')
+    await login(page, 'admin')
+    await expect.poll(realtime.customerStateRevisionChecks, { timeout: 8000 }).toBeGreaterThan(0)
+
+    const checksBeforeHide = realtime.customerStateRevisionChecks()
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, value: true })
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    await page.waitForTimeout(6000)
+    expect(realtime.customerStateRevisionChecks()).toBe(checksBeforeHide)
+
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, value: false })
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    await expect.poll(realtime.customerStateRevisionChecks).toBeGreaterThan(checksBeforeHide)
+    expect(realtime.fullCustomerStateReads()).toBe(1)
+  })
+
+  test('reconnects the WebSocket and continues syncing updates', async ({ page }) => {
+    const order = {
+      id: 'E2E-RECONNECT-STATUS',
+      orderNo: 'ORD-E2E-RECONNECT-STATUS',
+      queueNo: 1,
+      channel: 'general',
+      orderTaker: 'admin',
+      customerName: 'Reconnect Status Order',
+      deliveryDate: new Date().toISOString().slice(0, 10),
+      items: [],
+      status: 'packing',
+    }
+    const realtime = await mockBackend(page, {
+      customerState: { orders: [order], auditLogs: [] },
+      keepWebSocketOpen: true,
+    })
+    await page.goto('/')
+    await login(page, 'admin')
+    await expect.poll(realtime.isRealtimeConnected).toBe(true)
+    await expect.poll(realtime.fullCustomerStateReads).toBe(1)
+
+    const previousConnections = realtime.realtimeConnections()
+    realtime.disconnectRealtime()
+    await expect.poll(realtime.realtimeConnections, { timeout: 8000 }).toBeGreaterThan(previousConnections)
+    realtime.publishStateUpdate({
+      orders: [{ ...order, status: 'shipped' }],
+      auditLogs: [],
+    }, 2)
+
+    await expect.poll(realtime.fullCustomerStateReads).toBe(2)
+  })
+
+  test('refreshes customer state when the ERP revision changes independently', async ({ page }) => {
+    const realtime = await mockBackend(page, {
+      customerState: { orders: [], auditLogs: [] },
+      keepWebSocketOpen: true,
+    })
+    await page.goto('/')
+    await login(page, 'admin')
+    await expect.poll(realtime.isRealtimeConnected).toBe(true)
+    await expect.poll(realtime.fullCustomerStateReads).toBe(1)
+
+    realtime.publishFarmStateUpdate()
+
+    await expect.poll(realtime.fullCustomerStateReads).toBe(2)
+    expect(realtime.customerRevision()).toBe(1)
   })
 
   test('keeps dense monitor queues readable and scrollable without auto-zoom', async ({ page }) => {

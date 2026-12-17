@@ -595,7 +595,7 @@ export function createFarmStateController(pool, events) {
            WHERE state_id = ?`,
           [updatedRevision, JSON.stringify(updatedState), request.user.id, 'main'],
         )
-        await syncFarmStateTables(connection, updatedState)
+        await syncFarmStateTables(connection, updatedState, currentState)
         if (changedCollections.length > 0) {
           await connection.execute(
             `INSERT INTO audit_logs (

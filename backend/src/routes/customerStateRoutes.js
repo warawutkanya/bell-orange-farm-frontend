@@ -27,6 +27,7 @@ import {
   mapDatabaseCreditOrders,
   mergeDatabasePayables,
 } from '../services/customerAppPayables.js'
+import { getCustomerAppStateRevision } from '../services/customerAppStateRevision.js'
 
 const router = Router()
 
@@ -35,6 +36,16 @@ function badRequest(message) {
   error.status = 400
   return error
 }
+
+router.get('/revision', async (request, response, next) => {
+  try {
+    const revision = await getCustomerAppStateRevision(pool)
+    response.setHeader('Cache-Control', 'private, no-store')
+    return response.status(200).json(revision)
+  } catch (error) {
+    return next(error)
+  }
+})
 
 router.get('/', async (request, response, next) => {
   try {
@@ -50,11 +61,14 @@ router.get('/', async (request, response, next) => {
       : null
     let databaseCreditOrders = []
     let payableRows = []
+    let farmRevision
+    let financeState = {}
     if (request.user.role === 'admin') {
       const [financeRows] = await pool.execute(
-        `SELECT state_json FROM farm_state WHERE state_id = 'main'`,
+        `SELECT revision, state_json FROM farm_state WHERE state_id = 'main'`,
       )
-      const financeState = financeRows.length > 0
+      farmRevision = Number(financeRows[0]?.revision)
+      financeState = financeRows.length > 0
         ? typeof financeRows[0].state_json === 'string'
           ? JSON.parse(financeRows[0].state_json)
           : financeRows[0].state_json
@@ -91,6 +105,15 @@ router.get('/', async (request, response, next) => {
         !Array.isArray(data?.orders) ||
         !data.orders.some((storedOrder) => String(storedOrder?.id || '') === order.id)
       )
+    } else {
+      const [farmRevisionRows] = await pool.execute(
+        'SELECT revision FROM farm_state WHERE state_id = ?',
+        ['main'],
+      )
+      farmRevision = Number(farmRevisionRows[0]?.revision)
+    }
+    if (!Number.isSafeInteger(farmRevision) || farmRevision < 1) {
+      throw new Error('revision ของ Snapshot ERP ไม่ถูกต้อง')
     }
     if (rows.length === 0) {
       const data = payableRows.length > 0
@@ -99,6 +122,7 @@ router.get('/', async (request, response, next) => {
       const users = data ? await readActiveUsers(pool) : []
       return response.status(200).json({
         revision: 1,
+        farmRevision,
         data: data
           ? createCustomerAppStateView(data, request.user.role, users, request.user)
           : null,
@@ -114,6 +138,7 @@ router.get('/', async (request, response, next) => {
     }
     return response.status(200).json({
       revision: Number(row.revision),
+      farmRevision,
       data: createCustomerAppStateView(data, request.user.role, users, request.user),
       databaseCreditOrders,
       snapshotExists: true,
@@ -177,7 +202,7 @@ router.put('/', async (request, response, next) => {
          VALUES ('main', 1, ?, ?)`,
         [JSON.stringify(prepared.next), request.user.id],
       )
-      await writeFarmState(connection, state, previousState, request.user)
+      const farmRevision = await writeFarmState(connection, state, previousState, request.user)
       await persistOrderPaymentSlips(connection, uploads, request.user.id)
       await connection.execute(
         `INSERT INTO audit_logs
@@ -197,6 +222,7 @@ router.put('/', async (request, response, next) => {
       orangeEvents.emit('state-updated', { type: 'STATE_UPDATED', revision: 1 })
       return response.status(200).json({
         revision: 1,
+        farmRevision,
         data: createCustomerAppStateView(prepared.next, request.user.role, users, request.user),
         paymentSlipUploadedOrderIds: uploads.map((upload) => upload.orderId),
       })
@@ -227,7 +253,7 @@ router.put('/', async (request, response, next) => {
        WHERE state_id = 'main'`,
       [nextRevision, JSON.stringify(prepared.next), request.user.id],
     )
-    await writeFarmState(connection, state, previousState, request.user)
+    const farmRevision = await writeFarmState(connection, state, previousState, request.user)
     await persistOrderPaymentSlips(connection, uploads, request.user.id)
     await connection.execute(
       `INSERT INTO audit_logs
@@ -248,6 +274,7 @@ router.put('/', async (request, response, next) => {
     orangeEvents.emit('state-updated', { type: 'STATE_UPDATED', revision: nextRevision })
     return response.status(200).json({
       revision: nextRevision,
+      farmRevision,
       data: createCustomerAppStateView(prepared.next, request.user.role, users, request.user),
       paymentSlipUploadedOrderIds: uploads.map((upload) => upload.orderId),
     })
@@ -330,7 +357,8 @@ async function writeFarmState(connection, state, previousState, user) {
      WHERE state_id = 'main'`,
     [revision, JSON.stringify(mergedState), user.id],
   )
-  await syncFarmStateTables(connection, mergedState)
+  await syncFarmStateTables(connection, mergedState, currentState)
+  return revision
 }
 
 export default router

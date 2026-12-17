@@ -40,7 +40,351 @@ function recordId(record, prefix) {
   return String(record.id || `${prefix}-${randomUUID()}`)
 }
 
-export async function syncFarmStateTables(connection, state) {
+const primaryKeysByTable = {
+  customers: ['customer_id'],
+  products: ['product_id'],
+  channel_pricing: ['product_id', 'channel'],
+  stock_lots: ['lot_id'],
+  orange_kg_stock: ['grade'],
+  inventory_boxes: ['box_type'],
+  box_stock: ['box_type'],
+  basket_inventory: ['basket_type'],
+  baskets: ['basket_id'],
+  payables: ['payable_id'],
+  orders: ['order_id'],
+  order_items: ['order_id', 'item_index'],
+  claims: ['claim_id'],
+  transfers: ['transfer_id'],
+  refund_history: ['refund_id'],
+  receiving_records: ['receiving_id'],
+  outbound_records: ['outbound_id'],
+  harvest_forecasts: ['forecast_id'],
+  basket_movements: ['movement_id'],
+  audit_logs: ['audit_id'],
+  system_settings: ['setting_key'],
+}
+
+const appendOnlyTables = new Set(['audit_logs'])
+const uniqueColumnsByTable = {
+  customers: ['phone'],
+  baskets: ['customer_id'],
+  receiving_records: ['lot_id'],
+}
+const tableDeleteOrder = [
+  'order_items',
+  'stock_reservations',
+  'claims',
+  'transfers',
+  'refund_history',
+  'receiving_records',
+  'outbound_records',
+  'basket_movements',
+  'channel_pricing',
+  'orders',
+  'baskets',
+  'customers',
+  'products',
+  'stock_lots',
+  'inventory_boxes',
+  'basket_inventory',
+  'orange_kg_stock',
+  'box_stock',
+  'payables',
+  'harvest_forecasts',
+]
+
+function hasStableRecordIds(state) {
+  const collections = [
+    'customers',
+    'products',
+    'stockLots',
+    'baskets',
+    'payables',
+    'orders',
+    'claims',
+    'transfers',
+    'refundHistory',
+    'receivingRecords',
+    'outboundRecords',
+    'harvestForecasts',
+    'basketMovements',
+    'auditLogs',
+  ]
+  return collections.every((collection) =>
+    (state[collection] || []).every((record) => record?.id),
+  ) && (state.basketInventory || []).every((record) => record?.id)
+}
+
+function parseInsert(statement) {
+  const match = statement.query.match(
+    /^INSERT(\s+IGNORE)?\s+INTO\s+([a-z0-9_]+)\s*\(([^)]+)\)\s+VALUES\s*(\([^)]*\))([\s\S]*)$/i,
+  )
+  if (!match) return null
+
+  const columns = match[3].split(',').map((column) => column.trim().replace(/`/g, ''))
+  if (columns.length !== statement.values.length) {
+    throw new Error(`ไม่สามารถจับคู่คอลัมน์ SQL สำหรับ ${match[2]} ได้`)
+  }
+  return {
+    table: match[2].toLowerCase(),
+    columns,
+    values: statement.values,
+    ignore: Boolean(match[1]),
+    suffix: match[5],
+  }
+}
+
+async function collectFarmStateStatements(state) {
+  const statements = []
+  await writeFarmStateTableSnapshot({
+    async execute(query, values = []) {
+      statements.push({ query, values })
+      return [{ affectedRows: 1 }]
+    },
+  }, state)
+  return statements
+}
+
+function rowsByTable(statements) {
+  const tables = new Map()
+  let duplicateKeys = false
+  for (const statement of statements) {
+    if (!statement.query.startsWith('INSERT')) continue
+    if (statement.query.startsWith('INSERT INTO stock_reservations')) continue
+    const row = parseInsert(statement)
+    if (!row) {
+      throw new Error('ไม่สามารถวิเคราะห์คำสั่ง INSERT สำหรับ differential sync ได้')
+    }
+    if (row.table === 'stock_reservations') continue
+    const keyColumns = primaryKeysByTable[row.table]
+    if (!keyColumns) {
+      throw new Error(`ไม่พบ Primary Key สำหรับ differential sync: ${row.table}`)
+    }
+    const keyValues = keyColumns.map((column) => row.values[row.columns.indexOf(column)])
+    if (keyValues.some((value) => value === undefined)) {
+      throw new Error(`คำสั่ง INSERT ของ ${row.table} ไม่มี Primary Key ครบ`)
+    }
+    const key = JSON.stringify(keyValues)
+    if (!tables.has(row.table)) tables.set(row.table, new Map())
+    const rows = tables.get(row.table)
+    if (rows.has(key)) {
+      if (!appendOnlyTables.has(row.table)) duplicateKeys = true
+      continue
+    }
+    rows.set(key, { ...row, key, keyValues })
+  }
+  return { tables, duplicateKeys }
+}
+
+function areSqlValuesEqual(left, right) {
+  return JSON.stringify(left) === JSON.stringify(right)
+}
+
+function stockReservationSignature(order) {
+  if (
+    !order ||
+    order.status === 'cancelled' ||
+    order.transferOrder ||
+    (order.preOrder && !order.allocated)
+  ) {
+    return null
+  }
+  const lotAllocations = order.stockReservation?.lotAllocations || []
+  const boxAllocations = order.stockReservation?.boxAllocations || []
+  return lotAllocations.length > 0 || boxAllocations.length > 0
+    ? { lotAllocations, boxAllocations }
+    : null
+}
+
+function changedOrderIds(previousState, nextState) {
+  const previous = new Map((previousState.orders || []).map((order) => [String(order.id), order]))
+  const next = new Map((nextState.orders || []).map((order) => [String(order.id), order]))
+  const ids = new Set([...previous.keys(), ...next.keys()])
+  return [...ids].filter((id) => {
+    return !areSqlValuesEqual(
+      stockReservationSignature(previous.get(id)),
+      stockReservationSignature(next.get(id)),
+    )
+  })
+}
+
+function makeUpdate(row, nextRow) {
+  const keyColumns = primaryKeysByTable[row.table]
+  const keySet = new Set(keyColumns)
+  const changedColumns = row.columns.filter((column, index) =>
+    !keySet.has(column) && !areSqlValuesEqual(row.values[index], nextRow.values[index]),
+  )
+  if (changedColumns.length === 0) return null
+
+  const values = changedColumns.map((column) =>
+    nextRow.values[nextRow.columns.indexOf(column)],
+  )
+  const keyValues = keyColumns.map((column) =>
+    nextRow.values[nextRow.columns.indexOf(column)],
+  )
+  return {
+    table: row.table,
+    key: row.key,
+    keyValues,
+    changedColumns,
+    nextRow,
+    query: `UPDATE ${row.table} SET ${changedColumns.map((column) => `${column} = ?`).join(', ')} WHERE ${keyColumns.map((column) => `${column} = ?`).join(' AND ')}`,
+    values: [...values, ...keyValues],
+  }
+}
+
+function uniqueUpdatesRequiringStaging(updates, previousRows) {
+  const updatesByKey = new Map(
+    updates.map((update) => [`${update.table}:${update.key}`, update]),
+  )
+  const staged = new Map()
+  for (const [table, columns] of Object.entries(uniqueColumnsByTable)) {
+    const oldRows = previousRows.tables.get(table) || new Map()
+    for (const update of updates.filter((entry) => entry.table === table)) {
+      for (const column of columns) {
+        if (!update.changedColumns.includes(column)) continue
+        const columnIndex = update.nextRow.columns.indexOf(column)
+        const nextValue = update.nextRow.values[columnIndex]
+        const owner = [...oldRows.values()].find((row) =>
+          row.key !== update.key &&
+          areSqlValuesEqual(row.values[row.columns.indexOf(column)], nextValue),
+        )
+        if (!owner) continue
+        const ownerUpdate = updatesByKey.get(`${table}:${owner.key}`)
+        if (!ownerUpdate?.changedColumns.includes(column)) continue
+        staged.set(`${table}:${owner.key}:${column}`, {
+          table,
+          keyValues: owner.keyValues,
+          column,
+        })
+        staged.set(`${table}:${update.key}:${column}`, {
+          table,
+          keyValues: update.keyValues,
+          column,
+        })
+      }
+    }
+  }
+  return [...staged.values()]
+}
+
+async function executeInsertBatches(connection, inserts) {
+  const groups = new Map()
+  for (const row of inserts) {
+    const prefix = `INSERT${row.ignore ? ' IGNORE' : ''} INTO ${row.table} (${row.columns.join(', ')}) VALUES `
+    const rowTemplate = `(${row.columns.map(() => '?').join(', ')})`
+    const groupKey = `${prefix}\n${rowTemplate}\n${row.suffix}`
+    if (!groups.has(groupKey)) groups.set(groupKey, { prefix, rowTemplate, suffix: row.suffix, rows: [] })
+    groups.get(groupKey).rows.push(row.values)
+  }
+
+  for (const group of groups.values()) {
+    for (let offset = 0; offset < group.rows.length; offset += 50) {
+      const batch = group.rows.slice(offset, offset + 50)
+      const query = `${group.prefix}${batch.map(() => group.rowTemplate).join(', ')}${group.suffix}`
+      await connection.execute(query, batch.flat())
+    }
+  }
+}
+
+async function syncStockReservations(connection, statements, orderIds) {
+  if (orderIds.length === 0) return
+  const insertsByOrder = new Map()
+  for (const statement of statements) {
+    if (!statement.query.startsWith('INSERT INTO stock_reservations')) continue
+    const orderId = String(statement.values[1])
+    if (!insertsByOrder.has(orderId)) insertsByOrder.set(orderId, [])
+    insertsByOrder.get(orderId).push(statement)
+  }
+
+  for (const orderId of orderIds) {
+    await connection.execute(
+      'DELETE FROM stock_reservations WHERE order_id = ?',
+      [orderId],
+    )
+    for (const statement of insertsByOrder.get(orderId) || []) {
+      await connection.execute(statement.query, statement.values)
+    }
+  }
+}
+
+export async function syncFarmStateTables(connection, state, previousState) {
+  if (!previousState || !hasStableRecordIds(previousState) || !hasStableRecordIds(state)) {
+    return writeFarmStateTableSnapshot(connection, state)
+  }
+
+  const [previousStatements, nextStatements] = await Promise.all([
+    collectFarmStateStatements(previousState),
+    collectFarmStateStatements(state),
+  ])
+  const previousRows = rowsByTable(previousStatements)
+  const nextRows = rowsByTable(nextStatements)
+  if (previousRows.duplicateKeys || nextRows.duplicateKeys) {
+    return writeFarmStateTableSnapshot(connection, state)
+  }
+
+  const deletes = new Map()
+  const updates = []
+  const inserts = []
+  for (const [table, rows] of previousRows.tables) {
+    const nextTableRows = nextRows.tables.get(table) || new Map()
+    for (const [key, row] of rows) {
+      if (!nextTableRows.has(key) && !appendOnlyTables.has(table)) {
+        if (!deletes.has(table)) deletes.set(table, [])
+        deletes.get(table).push(row)
+      }
+    }
+  }
+  for (const [table, rows] of nextRows.tables) {
+    const previousTableRows = previousRows.tables.get(table) || new Map()
+    for (const [key, row] of rows) {
+      const previousRow = previousTableRows.get(key)
+      if (!previousRow) {
+        inserts.push(row)
+      } else if (table !== 'audit_logs' && !areSqlValuesEqual(row.values, previousRow.values)) {
+        const update = makeUpdate(previousRow, row)
+        if (update) updates.push(update)
+      }
+    }
+  }
+
+  for (const table of tableDeleteOrder) {
+    const keyColumns = primaryKeysByTable[table]
+    for (const row of deletes.get(table) || []) {
+      await connection.execute(
+        `DELETE FROM ${table} WHERE ${keyColumns.map((column) => `${column} = ?`).join(' AND ')}`,
+        row.keyValues,
+      )
+    }
+  }
+
+  const removedOrderIds = (deletes.get('orders') || [])
+    .map((row) => String(row.keyValues[0]))
+  for (const orderId of removedOrderIds) {
+    await connection.execute(
+      'DELETE FROM order_payment_slips WHERE order_id = ?',
+      [orderId],
+    )
+  }
+  await syncStockReservations(
+    connection,
+    nextStatements,
+    changedOrderIds(previousState, state),
+  )
+
+  for (const update of uniqueUpdatesRequiringStaging(updates, previousRows)) {
+    await connection.execute(
+      `UPDATE ${update.table} SET ${update.column} = ? WHERE ${primaryKeysByTable[update.table].map((column) => `${column} = ?`).join(' AND ')}`,
+      [`__ru_sync_${randomUUID().replace(/-/g, '')}`, ...update.keyValues],
+    )
+  }
+  for (const update of updates) {
+    await connection.execute(update.query, update.values)
+  }
+  await executeInsertBatches(connection, inserts)
+}
+
+async function writeFarmStateTableSnapshot(connection, state) {
   for (const table of [
     'order_items',
     'stock_reservations',

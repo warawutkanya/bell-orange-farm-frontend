@@ -7,6 +7,16 @@ import {
 } from '../erpValidation.js'
 import { orderEventTypes } from '../events/orangeEvents.js'
 
+const orderSelectColumns = `
+  order_id, customer_id, customer_name, customer_phone, customer_address,
+  channel, created_by_username, order_date, delivery_date, boxes, basket_count,
+  orange_kg, total_amount, cost_of_goods, box_cost_of_goods, subtotal, discount,
+  delivery_fee, payment_method, payment_status, deposit, remaining_due, due_date,
+  pre_order, allocated, status, items, payment_slip_available,
+  stock_reservation_ledger, transfer_order, transferred_in_kg,
+  transferred_out_kg, refund_due, refund_status, refunded_at, cancelled_at
+`
+
 function httpError(status, message) {
   const error = new Error(message)
   error.status = status
@@ -228,7 +238,8 @@ export function createErpController(pool, events) {
         }
         if (request.user.role === 'order_taker') {
           const [rows] = await pool.execute(
-            `SELECT * FROM orders
+            `SELECT ${orderSelectColumns}
+             FROM orders
              WHERE LOWER(channel) = 'pos' AND created_by_username = ?
              ORDER BY order_date DESC, created_at DESC`,
             [request.user.username],
@@ -236,7 +247,8 @@ export function createErpController(pool, events) {
           return response.status(200).json(rows.map(mapOrderRow))
         }
         const [rows] = await pool.execute(
-          `SELECT * FROM orders
+          `SELECT ${orderSelectColumns}
+           FROM orders
            WHERE LOWER(channel) <> 'pos'
            ORDER BY order_date DESC, created_at DESC`,
         )
@@ -393,7 +405,7 @@ export function createErpController(pool, events) {
           }
 
           const [rows] = await connection.execute(
-            'SELECT * FROM orders WHERE order_id = ?',
+            `SELECT ${orderSelectColumns} FROM orders WHERE order_id = ?`,
             [order.id],
           )
           return mapOrderRow(rows[0])
@@ -414,7 +426,7 @@ export function createErpController(pool, events) {
       try {
         const order = await withTransaction(pool, async (connection) => {
           const [rows] = await connection.execute(
-            'SELECT * FROM orders WHERE order_id = ? FOR UPDATE',
+            `SELECT ${orderSelectColumns} FROM orders WHERE order_id = ? FOR UPDATE`,
             [request.params.id],
           )
           if (rows.length === 0) {
@@ -473,7 +485,7 @@ export function createErpController(pool, events) {
       try {
         const order = await withTransaction(pool, async (connection) => {
           const [rows] = await connection.execute(
-            'SELECT * FROM orders WHERE order_id = ? FOR UPDATE',
+            `SELECT ${orderSelectColumns} FROM orders WHERE order_id = ? FOR UPDATE`,
             [request.params.id],
           )
           if (rows.length === 0) {
@@ -586,7 +598,9 @@ export function createErpController(pool, events) {
     getInventory: async (_request, response, next) => {
       try {
         const [lotRows] = await pool.execute(
-          'SELECT * FROM stock_lots ORDER BY received_at, expires_at, lot_id',
+          `SELECT lot_id, source, received_at, expires_at, received_kg, remaining_kg,
+                  remaining_kg_by_grade, cost_per_kg, cost_by_grade, basket_count
+           FROM stock_lots ORDER BY received_at, expires_at, lot_id`,
         )
         const [boxRows] = await pool.execute(
           'SELECT box_type, quantity, unit_cost FROM inventory_boxes ORDER BY box_type',
@@ -724,7 +738,9 @@ export function createErpController(pool, events) {
     getCustomers: async (_request, response, next) => {
       try {
         const [rows] = await pool.execute(
-          'SELECT * FROM customers ORDER BY name, customer_id',
+          `SELECT customer_id, name, phone, address, outstanding_baskets,
+                  lifetime_orders, lifetime_sales, price_history
+           FROM customers ORDER BY name, customer_id`,
         )
         return response.status(200).json(rows.map(mapCustomerRow))
       } catch (error) {

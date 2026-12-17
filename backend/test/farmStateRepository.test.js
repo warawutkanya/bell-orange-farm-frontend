@@ -87,3 +87,152 @@ test('persists orchard basket movements and their audit entry with matching SQL 
   assert.equal(auditInsert.values[0], movement.id)
   assert.equal(auditInsert.values[12], JSON.stringify(state.auditLogs[0]))
 })
+
+test('differential sync skips unchanged projections and updates only the changed record', async () => {
+  const statements = []
+  const connection = {
+    async execute(query, values = []) {
+      statements.push({ query, values })
+      return [{ affectedRows: 1 }]
+    },
+  }
+  const previousState = createInitialData()
+  await syncFarmStateTables(connection, previousState, previousState)
+  assert.deepEqual(statements, [])
+
+  const nextState = structuredClone(previousState)
+  nextState.customers[0].name = 'Updated customer name'
+  await syncFarmStateTables(connection, nextState, previousState)
+
+  assert.equal(statements.length, 1)
+  assert.match(statements[0].query, /^UPDATE customers SET name = \?/)
+  assert.equal(statements[0].values[0], 'Updated customer name')
+  assert.equal(statements[0].values.at(-1), previousState.customers[0].id)
+  assert.equal(statements.some(({ query }) => /^DELETE FROM \w+$/.test(query)), false)
+})
+
+test('differential sync inserts new audit events once and deletes only removed records', async () => {
+  const statements = []
+  const connection = {
+    async execute(query, values = []) {
+      statements.push({ query, values })
+      return [{ affectedRows: 1 }]
+    },
+  }
+  const previousState = createInitialData()
+  const nextState = structuredClone(previousState)
+  const removedCustomer = nextState.customers.pop()
+  const auditEntry = {
+    id: 'AUD-DIFF-1',
+    action: 'customer_updated',
+    entityType: 'customer',
+    entityId: 'CUS-DIFF-1',
+  }
+  nextState.auditLogs.push(auditEntry)
+
+  await syncFarmStateTables(connection, nextState, previousState)
+
+  const deletes = statements.filter(({ query }) => query.startsWith('DELETE FROM'))
+  const auditInserts = statements.filter(({ query }) =>
+    query.startsWith('INSERT IGNORE INTO audit_logs'),
+  )
+  assert.deepEqual(deletes, [{
+    query: 'DELETE FROM customers WHERE customer_id = ?',
+    values: [removedCustomer.id],
+  }])
+  assert.equal(auditInserts.length, 1)
+  assert.equal(auditInserts[0].values[0], auditEntry.id)
+  assert.equal(statements.some(({ query }) => query === 'DELETE FROM audit_logs'), false)
+})
+
+test('differential sync stages unique-key changes before applying a valid customer swap', async () => {
+  const statements = []
+  const connection = {
+    async execute(query, values = []) {
+      statements.push({ query, values })
+      return [{ affectedRows: 1 }]
+    },
+  }
+  const previousState = createInitialData()
+  const nextState = structuredClone(previousState)
+  const [first, second] = nextState.customers
+  const firstPhone = first.phone
+  first.phone = second.phone
+  second.phone = firstPhone
+
+  await syncFarmStateTables(connection, nextState, previousState)
+
+  const stagingUpdates = statements.filter(({ query, values }) =>
+    query.startsWith('UPDATE customers SET phone = ? WHERE customer_id = ?') &&
+    String(values[0]).startsWith('__ru_sync_'),
+  )
+  const finalUpdates = statements.filter(({ query }) =>
+    query.startsWith('UPDATE customers SET phone = ?'),
+  )
+  assert.equal(stagingUpdates.length, 2)
+  assert.equal(finalUpdates.length, 4)
+  assert.ok(stagingUpdates.every(({ values }) => String(values[0]).startsWith('__ru_sync_')))
+})
+
+test('differential sync rebuilds reservations only for the order whose reservation changed', async () => {
+  const statements = []
+  const connection = {
+    async execute(query, values = []) {
+      statements.push({ query, values })
+      return [{ affectedRows: 1 }]
+    },
+  }
+  const previousState = createInitialData()
+  const nextState = structuredClone(previousState)
+  nextState.orders[0].stockReservation.lotAllocations[0].quantityKg += 1
+
+  await syncFarmStateTables(connection, nextState, previousState)
+
+  const reservationDeletes = statements.filter(({ query }) =>
+    query === 'DELETE FROM stock_reservations WHERE order_id = ?',
+  )
+  const reservationInserts = statements.filter(({ query }) =>
+    query.startsWith('INSERT INTO stock_reservations'),
+  )
+  assert.deepEqual(reservationDeletes, [{
+    query: 'DELETE FROM stock_reservations WHERE order_id = ?',
+    values: [previousState.orders[0].id],
+  }])
+  assert.equal(reservationInserts.length, 1)
+  assert.equal(reservationInserts[0].values[1], previousState.orders[0].id)
+  assert.equal(statements.some(({ query }) => /^DELETE FROM \w+$/.test(query)), false)
+})
+
+test('differential sync preserves reservations on status changes unless the order is cancelled', async () => {
+  const statements = []
+  const connection = {
+    async execute(query, values = []) {
+      statements.push({ query, values })
+      return [{ affectedRows: 1 }]
+    },
+  }
+  const previousState = createInitialData()
+  const nextState = structuredClone(previousState)
+  nextState.orders[0].status = 'ready'
+
+  await syncFarmStateTables(connection, nextState, previousState)
+
+  assert.equal(statements.some(({ query }) =>
+    query === 'DELETE FROM stock_reservations WHERE order_id = ?',
+  ), false)
+  assert.equal(statements.some(({ query }) =>
+    query.startsWith('INSERT INTO stock_reservations'),
+  ), false)
+
+  statements.length = 0
+  const cancelledState = structuredClone(previousState)
+  cancelledState.orders[0].status = 'cancelled'
+  await syncFarmStateTables(connection, cancelledState, previousState)
+
+  assert.deepEqual(statements.filter(({ query }) =>
+    query === 'DELETE FROM stock_reservations WHERE order_id = ?',
+  ), [{
+    query: 'DELETE FROM stock_reservations WHERE order_id = ?',
+    values: [previousState.orders[0].id],
+  }])
+})
