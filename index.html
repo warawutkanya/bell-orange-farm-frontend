@@ -50379,8 +50379,24 @@
       const targetDate = getFutureDate(offsetDays);
       inp.value = targetDate;
       syncThaiDateLabel(inputId);
+      syncPreOrderDeliveryDateFromChannel(inputId);
       inp.dispatchEvent(new Event('change'));
       showToast(`ตั้งกำหนดวันจัดส่งเป็น ${formatThaiDate(targetDate)} เรียบร้อย`);
+    }
+
+    function syncPreOrderDeliveryDateFromChannel(inputId) {
+      if (!/^(gen|kg|tt|mall|radna|custch)-delivery-date$/.test(inputId)) return;
+      const preorderToggle = document.getElementById('order-modal-is-preorder');
+      const preorderDate = document.getElementById('order-modal-preorder-delivery-date');
+      const channelDate = document.getElementById(inputId);
+      if (
+        preorderToggle?.checked &&
+        channelDate?.value &&
+        preorderDate &&
+        preorderDate.value !== channelDate.value
+      ) {
+        onPreOrderBannerDeliveryDateChange(channelDate.value);
+      }
     }
 
     function openUniversalDatePicker(inputId) {
@@ -62692,6 +62708,18 @@
       if (inp && typeof syncSingleDateInputDmyMirror === 'function') {
         syncSingleDateInputDmyMirror(inp);
       }
+      const preorderEnabled = document.getElementById('order-modal-is-preorder')?.checked;
+      const preorderDateInput = document.getElementById('order-modal-preorder-delivery-date');
+      if (
+        preorderEnabled &&
+        inp &&
+        inputId === getActiveChannelDateInputId(activeChannel) &&
+        inp.value &&
+        preorderDateInput &&
+        preorderDateInput.value !== inp.value
+      ) {
+        onPreOrderBannerDeliveryDateChange(inp.value);
+      }
       // If a channel delivery date changed while credit order is active, keep credit due date synced with credit days!
       const mDeliv = String(inputId || '').match(/^(gen|kg|tt|mall|radna|custch)-delivery-date$/);
       if (mDeliv) {
@@ -62790,6 +62818,7 @@
       }
       if (inp) {
         inp.value = dateStr;
+        syncPreOrderDeliveryDateFromChannel(targetId);
         if (typeof syncSingleDateInputDmyMirror === 'function') syncSingleDateInputDmyMirror(inp);
         syncThaiDateLabel(targetId);
         renderUniversalCalendarGrid();
