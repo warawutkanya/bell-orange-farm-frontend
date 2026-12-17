@@ -62758,7 +62758,11 @@
     onPreOrderBannerDeliveryDateChange = function(isoDate) {
       _origOnPreOrderBannerDeliveryDateChange(isoDate);
       const poIn = document.getElementById('order-modal-preorder-delivery-date');
-      if (poIn && typeof syncSingleDateInputDmyMirror === 'function') syncSingleDateInputDmyMirror(poIn);
+      if (poIn) {
+        if (typeof syncSingleDateInputDmyMirror === 'function') syncSingleDateInputDmyMirror(poIn);
+        const poMirror = document.getElementById(`dmy-mirror-${poIn.id}`);
+        if (poMirror && poIn.value) poMirror.textContent = formatDateDMY(poIn.value);
+      }
       syncAllQuickDateAndCreditHighlights();
     };
 
