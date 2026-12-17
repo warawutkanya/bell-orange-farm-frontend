@@ -111,6 +111,77 @@ test('differential sync skips unchanged projections and updates only the changed
   assert.equal(statements.some(({ query }) => /^DELETE FROM \w+$/.test(query)), false)
 })
 
+test('differential sync batches inserts and applies multiple updates and deletes by key', async () => {
+  const statements = []
+  const connection = {
+    async execute(query, values = []) {
+      statements.push({ query, values })
+      return [{ affectedRows: 1 }]
+    },
+  }
+  const previousState = createInitialData()
+  const template = previousState.customers[0]
+  previousState.customers.push(
+    { ...structuredClone(template), id: 'CUS-REMOVED-1', phone: '080-000-2001' },
+    { ...structuredClone(template), id: 'CUS-REMOVED-2', phone: '080-000-2002' },
+  )
+  const nextState = structuredClone(previousState)
+  nextState.customers[0].name = 'Updated customer in mixed sync'
+  nextState.customers = nextState.customers.filter((customer) =>
+    !customer.id.startsWith('CUS-REMOVED-'),
+  )
+  nextState.customers.push(
+    { ...structuredClone(template), id: 'CUS-ADDED-1', phone: '080-000-3001' },
+    { ...structuredClone(template), id: 'CUS-ADDED-2', phone: '080-000-3002' },
+  )
+
+  await syncFarmStateTables(connection, nextState, previousState)
+
+  assert.deepEqual(
+    statements.filter(({ query }) => query.startsWith('DELETE FROM customers')),
+    [
+      { query: 'DELETE FROM customers WHERE customer_id = ?', values: ['CUS-REMOVED-1'] },
+      { query: 'DELETE FROM customers WHERE customer_id = ?', values: ['CUS-REMOVED-2'] },
+    ],
+  )
+  assert.equal(
+    statements.filter(({ query }) => query.startsWith('UPDATE customers SET name = ?')).length,
+    1,
+  )
+  const customerInsertBatches = statements.filter(({ query }) =>
+    query.startsWith('INSERT INTO customers'),
+  )
+  assert.equal(customerInsertBatches.length, 1)
+  assert.equal((customerInsertBatches[0].query.match(/\(\?/g) || []).length, 2)
+  assert.deepEqual(customerInsertBatches[0].values.filter((value) =>
+    ['CUS-ADDED-1', 'CUS-ADDED-2'].includes(value),
+  ), ['CUS-ADDED-1', 'CUS-ADDED-2'])
+})
+
+test('differential sync deletes the final records when a collection becomes empty', async () => {
+  const statements = []
+  const connection = {
+    async execute(query, values = []) {
+      statements.push({ query, values })
+      return [{ affectedRows: 1 }]
+    },
+  }
+  const previousState = createInitialData()
+  const nextState = structuredClone(previousState)
+  nextState.customers = []
+
+  await syncFarmStateTables(connection, nextState, previousState)
+
+  assert.deepEqual(
+    statements.filter(({ query }) => query.startsWith('DELETE FROM customers')),
+    previousState.customers.map((customer) => ({
+      query: 'DELETE FROM customers WHERE customer_id = ?',
+      values: [customer.id],
+    })),
+  )
+  assert.equal(statements.some(({ query }) => query === 'DELETE FROM customers'), false)
+})
+
 test('differential sync inserts new audit events once and deletes only removed records', async () => {
   const statements = []
   const connection = {
@@ -172,6 +243,56 @@ test('differential sync stages unique-key changes before applying a valid custom
   assert.equal(stagingUpdates.length, 2)
   assert.equal(finalUpdates.length, 4)
   assert.ok(stagingUpdates.every(({ values }) => String(values[0]).startsWith('__ru_sync_')))
+})
+
+test('differential sync stages basket and receiving unique-key swaps', async () => {
+  const scenarios = [
+    {
+      table: 'baskets',
+      collection: 'baskets',
+      key: 'customerId',
+      rows: [
+        { id: 'BASKET-SWAP-1', customerId: 'CUS-SWAP-1', customer: 'One', quantityOutstanding: 1 },
+        { id: 'BASKET-SWAP-2', customerId: 'CUS-SWAP-2', customer: 'Two', quantityOutstanding: 2 },
+      ],
+    },
+    {
+      table: 'receiving_records',
+      collection: 'receivingRecords',
+      key: 'lotId',
+      rows: [
+        { id: 'RCV-SWAP-1', lotId: 'LOT-SWAP-1', date: '2026-12-17', receivedKg: 1 },
+        { id: 'RCV-SWAP-2', lotId: 'LOT-SWAP-2', date: '2026-12-17', receivedKg: 2 },
+      ],
+    },
+  ]
+
+  for (const scenario of scenarios) {
+    const statements = []
+    const connection = {
+      async execute(query, values = []) {
+        statements.push({ query, values })
+        return [{ affectedRows: 1 }]
+      },
+    }
+    const previousState = createInitialData()
+    previousState[scenario.collection] = structuredClone(scenario.rows)
+    const nextState = structuredClone(previousState)
+    const previousValue = nextState[scenario.collection][0][scenario.key]
+    nextState[scenario.collection][0][scenario.key] =
+      nextState[scenario.collection][1][scenario.key]
+    nextState[scenario.collection][1][scenario.key] = previousValue
+
+    await syncFarmStateTables(connection, nextState, previousState)
+
+    const keyUpdates = statements.filter(({ query }) =>
+      query.startsWith(`UPDATE ${scenario.table} SET ${scenario.key === 'customerId' ? 'customer_id' : 'lot_id'} = ?`),
+    )
+    assert.equal(keyUpdates.length, 4)
+    assert.equal(keyUpdates.filter(({ values }) =>
+      String(values[0]).startsWith('__ru_sync_'),
+    ).length, 2)
+  }
 })
 
 test('differential sync rebuilds reservations only for the order whose reservation changed', async () => {

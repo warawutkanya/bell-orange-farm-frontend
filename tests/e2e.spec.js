@@ -886,6 +886,7 @@ test.describe('Orange Farm active HTML app E2E', () => {
 
     const orderModal = page.locator('#modal-add-order')
     await orderModal.locator('#gen-customer-name').fill('E2E QA Order')
+    await orderModal.locator('#gen-customer-phone').fill('0812345678')
     await orderModal.locator('#gen-addr-detail').fill('QA E2E - DO NOT SHIP')
     const quantity = orderModal.locator('#gen-addon-boxes-grid input[data-role="qty"]').first()
     await quantity.fill('1')

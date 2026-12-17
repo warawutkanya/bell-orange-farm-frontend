@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { createInitialData } from '../../src/context/orangeFarmInitialData.js'
 import {
+  createFarmStateController,
   createFarmStateView,
   prepareFarmStateMutation,
   validateFarmState,
@@ -36,6 +38,21 @@ function createState() {
     harvestForecasts: [],
     users: [],
     customers: [],
+  }
+}
+
+function createResponseRecorder() {
+  return {
+    statusCode: null,
+    body: null,
+    status(code) {
+      this.statusCode = code
+      return this
+    },
+    json(body) {
+      this.body = body
+      return this
+    },
   }
 }
 
@@ -220,4 +237,128 @@ test('allows appending audit entries but keeps existing entries immutable', () =
   const modified = structuredClone(oldState)
   modified.auditLogs[0].action = 'CHANGED'
   assert.match(validateStateMutation('staff', oldState, modified), /แก้ไขหรือลบประวัติ Audit/)
+})
+
+test('rolls back the farm state transaction when differential sync fails', async () => {
+  const state = createInitialData()
+  state.users = state.users.map((user) => ({ ...user, active: true }))
+  const userRows = state.users.map((user) => ({
+    user_id: user.id,
+    username: user.username,
+    display_name: user.displayName,
+    role: user.role,
+    active: 1,
+  }))
+  const statements = []
+  let rolledBack = false
+  let committed = false
+  let released = false
+  let emitted = false
+  const connection = {
+    async beginTransaction() {},
+    async execute(query, values = []) {
+      statements.push({ query, values })
+      if (query.startsWith('SELECT revision, state_json')) {
+        return [[{ revision: 3, state_json: JSON.stringify(state) }]]
+      }
+      if (query.startsWith('SELECT user_id, username, display_name')) {
+        return [userRows]
+      }
+      if (query.startsWith('UPDATE farm_state')) {
+        return [{ affectedRows: 1 }]
+      }
+      if (query.startsWith('UPDATE customers SET name = ?')) {
+        throw new Error('simulated differential SQL failure')
+      }
+      return [{ affectedRows: 1 }]
+    },
+    async commit() {
+      committed = true
+    },
+    async rollback() {
+      rolledBack = true
+    },
+    release() {
+      released = true
+    },
+  }
+  const controller = createFarmStateController({
+    async getConnection() {
+      return connection
+    },
+  }, {
+    emit() {
+      emitted = true
+    },
+  })
+  const nextState = structuredClone(state)
+  nextState.customers[0].name = 'Change that fails to persist'
+  const errors = []
+
+  await controller.updateState({
+    body: { revision: 3, data: nextState },
+    user: { id: state.users[0].id, role: 'admin' },
+  }, createResponseRecorder(), (error) => errors.push(error))
+
+  assert.equal(statements.some(({ query }) => query.includes('FOR UPDATE')), true)
+  assert.equal(statements.some(({ query }) => query.startsWith('UPDATE farm_state')), true)
+  assert.equal(rolledBack, true)
+  assert.equal(committed, false)
+  assert.equal(released, true)
+  assert.equal(emitted, false)
+  assert.equal(errors.length, 1)
+  assert.match(errors[0].message, /simulated differential SQL failure/)
+})
+
+test('rejects stale farm revisions under the row lock without writing projection tables', async () => {
+  const state = createInitialData()
+  state.users = state.users.map((user) => ({ ...user, active: true }))
+  const userRows = state.users.map((user) => ({
+    user_id: user.id,
+    username: user.username,
+    display_name: user.displayName,
+    role: user.role,
+    active: 1,
+  }))
+  const statements = []
+  let rolledBack = false
+  let committed = false
+  const connection = {
+    async beginTransaction() {},
+    async execute(query, values = []) {
+      statements.push({ query, values })
+      if (query.startsWith('SELECT revision, state_json')) {
+        return [[{ revision: 4, state_json: JSON.stringify(state) }]]
+      }
+      if (query.startsWith('SELECT user_id, username, display_name')) {
+        return [userRows]
+      }
+      return [{ affectedRows: 1 }]
+    },
+    async commit() {
+      committed = true
+    },
+    async rollback() {
+      rolledBack = true
+    },
+    release() {},
+  }
+  const controller = createFarmStateController({
+    async getConnection() {
+      return connection
+    },
+  }, { emit() {} })
+  const errors = []
+
+  await controller.updateState({
+    body: { revision: 3, data: state },
+    user: { id: state.users[0].id, role: 'admin' },
+  }, createResponseRecorder(), (error) => errors.push(error))
+
+  assert.equal(statements[0].query.includes('FOR UPDATE'), true)
+  assert.equal(statements.some(({ query }) => query.startsWith('UPDATE farm_state')), false)
+  assert.equal(rolledBack, true)
+  assert.equal(committed, false)
+  assert.equal(errors.length, 1)
+  assert.equal(errors[0].status, 409)
 })

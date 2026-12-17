@@ -31947,7 +31947,7 @@
       renderAll();
       startClock();
       window.__appInitDone = true;
-      if (typeof switchView === 'function') {
+      if (currentUser && typeof switchView === 'function') {
         const startView = (!isCurrentUserAdmin() && !STAFF_ALLOWED_VIEWS.has(activeViewName))
           ? (currentUser?.role === 'staff' ? 'stock' : 'tv')
           : (activeViewName || 'tv');
