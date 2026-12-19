@@ -464,13 +464,13 @@ test.describe('Orange Farm active HTML app E2E', () => {
 
     const bankInfo = page.locator('#modal-invoice #inv-payment-bank-box')
     await expect(bankInfo).toBeVisible()
-    await expect(bankInfo).toContainText('ธนาคารกสิกรไทย • 242-8-86918-9')
+    await expect(bankInfo).toContainText('ธนาคารกสิกรไทย • 241-8-86918-9')
     await expect(bankInfo).toContainText('ชื่อบัญชี: กัลยกร อาวรณ์')
     await expect(bankInfo).toContainText('โอนเงินเข้าบัญชีนี้เท่านั้น')
     await expect(page.locator('#inv-order-notes')).toHaveText('หมายเหตุทดสอบ')
 
     await page.evaluate(() => window.executePrintInvoice())
-    await expect(page.locator('#print-receipt-sheet #inv-payment-bank-box')).toContainText('242-8-86918-9')
+    await expect(page.locator('#print-receipt-sheet #inv-payment-bank-box')).toContainText('241-8-86918-9')
 
     await page.evaluate(() => window.openInvoiceModal({
       id: 'E2E-AP-INVOICE',
