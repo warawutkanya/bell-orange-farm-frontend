@@ -2,7 +2,7 @@
   "rewrites": [
     {
       "source": "/api/(.*)",
-      "destination": "https://bell-orange-farm-frontend.onrender.com/api/$1"
+      "destination": "https://orange-farm-backend-production.up.railway.app/api/$1"
     },
     {
       "source": "/(.*)",

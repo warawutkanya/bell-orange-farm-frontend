@@ -9,4 +9,4 @@ COPY backend/sql ./sql
 COPY src/context/orangeFarmDefaults.js /src/context/orangeFarmDefaults.js
 USER node
 EXPOSE 3000
-CMD ["npm", "start"]
+CMD ["node", "src/server.js"]
